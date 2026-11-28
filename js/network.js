@@ -9,13 +9,14 @@ const BROKER_URLS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt'
 ];
-const TOPIC_PREFIX = 'tankrounds/v11/room/';
+const TOPIC_PREFIX = 'tankrounds/v12/room/';
 
 const Net = {
   active: false,
   isHost: true,
   myId: 0, // Host = 0 (P1), 참가자 = 1~3 (P2~P4)
   mode: '1v1',
+  profiles: {}, // 자리 번호별 닉네임·꾸미기
   peers: {}, // 호스트: clientId -> { id, seen } / 참가자: 미사용
   hostId: null,
   welcomed: false,
@@ -43,6 +44,7 @@ const Net = {
     if (this.welcomed || (this.isHost && Object.keys(this.peers).length)) this.send({ type: '_leave' }, 1);
     if (this.helloTimer) { clearInterval(this.helloTimer); this.helloTimer = null; }
     this.peers = {};
+    this.profiles = {};
     this.hostId = null;
     this.welcomed = false;
     if (this.connectTimeout) { clearTimeout(this.connectTimeout); this.connectTimeout = null; }
@@ -176,9 +178,9 @@ const Net = {
           status.textContent = '방 입장 실패. 네트워크를 확인하세요.';
           return;
         }
-        this.send({ type: '_hello' }, 1);
+        this.send({ type: '_hello', profile: publicProfile() }, 1);
         if (this.helloTimer) clearInterval(this.helloTimer);
-        this.helloTimer = setInterval(() => { if (!this.welcomed) this.send({ type: '_hello' }, 1); }, 1500);
+        this.helloTimer = setInterval(() => { if (!this.welcomed) this.send({ type: '_hello', profile: publicProfile() }, 1); }, 1500);
       });
 
       this.connectTimeout = setTimeout(() => {
@@ -228,7 +230,9 @@ const Net = {
     this.active = true;
     const now = performance.now();
     for (const peer of Object.values(this.peers)) peer.seen = now;
-    this.send({ type: '_start', mode: this.mode }, 1);
+    this.profiles = { 0: publicProfile() };
+    for (const peer of Object.values(this.peers)) this.profiles[peer.id] = peer.profile;
+    this.send({ type: '_start', mode: this.mode, profiles: this.profiles }, 1);
     document.getElementById('p2p-modal').style.display = 'none';
     canvas.focus();
     startMatch(this.mode);
@@ -319,7 +323,7 @@ const Net = {
           this.send({ type: '_full', to: msg.sender }, 1);
           return;
         }
-        this.peers[msg.sender] = { id, seen: performance.now() };
+        this.peers[msg.sender] = { id, seen: performance.now(), profile: cleanPublic(msg.profile) };
         this.send({ type: '_welcome', to: msg.sender, id, mode: this.mode }, 1);
         this.checkStart();
         return;
@@ -368,6 +372,8 @@ const Net = {
         if (msg.type === '_start' && !this.active) {
           this.active = true;
           this.mode = msg.mode;
+          this.profiles = {};
+          for (let i = 0; i < 4; i++) if (msg.profiles && msg.profiles[i]) this.profiles[i] = cleanPublic(msg.profiles[i]);
           document.getElementById('p2p-modal').style.display = 'none';
           canvas.focus();
           startMatch(this.mode);

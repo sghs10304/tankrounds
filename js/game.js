@@ -46,7 +46,11 @@ const G = {
   choices: [], sel: 1, picked: -1, cardLoser: 0, cardQueue: [], winner: -1,
 };
 
-function setState(s) { G.state = s; G.stateT = 0; }
+function setState(s) {
+  const changed = G.state !== s;
+  G.state = s; G.stateT = 0;
+  if (changed) trackState(s);
+}
 
 function setBiome(key) {
   G.biome = BIOME_DEFS[key] ? key : 'grass';
@@ -186,6 +190,7 @@ function startMatch(mode = '1v1') {
     }
     return p;
   });
+  applyProfiles(players, mode);
   if (aiOn() && mode === '1v1') players[AI_ID].name = `AI (${AI_LEVELS[G.ai].name})`;
   G.bot = null; G.legendCool = 0; G.camClose = false;
   G.teamScores = [0, 0];
@@ -609,7 +614,7 @@ function stepShell(s, dt) {
   s.trailT += dt;
   while (s.trailT > 0.022) {
     s.trailT -= 0.022;
-    P(s.x + fxRand(-1.5, 1.5), s.y + fxRand(-1.5, 1.5), fxRand(-10, 10), fxRand(-12, 6),
+    if (!customTrail(s)) P(s.x + fxRand(-1.5, 1.5), s.y + fxRand(-1.5, 1.5), fxRand(-10, 10), fxRand(-12, 6),
       { life: fxRand(0.6, 0.9), size: s.r * fxRand(0.9, 1.3), grow: 10, color: s.isLava ? '#ff7043' : '#bdbdbd', grav: -0.03, kind: 'smoke', drag: 0.8 });
   }
   if (!s.apex && s.vy > 0) {
@@ -1035,6 +1040,7 @@ canvas.addEventListener('click', e => {
 
 window.addEventListener('keydown', e => {
   if (document.getElementById('p2p-modal').style.display === 'flex') return;
+  if (profileOpen()) { if (e.code === 'Escape') closeProfile(); return; }
   if (BLOCK_KEYS.has(e.code)) e.preventDefault();
   Sfx.init();
   const was = keys[e.code];
@@ -1042,7 +1048,7 @@ window.addEventListener('keydown', e => {
   if (!e.repeat && !was) onKeyDown(e.code);
 });
 window.addEventListener('keyup', e => {
-  if (document.getElementById('p2p-modal').style.display === 'flex') return;
+  if (document.getElementById('p2p-modal').style.display === 'flex' || profileOpen()) return;
   if (BLOCK_KEYS.has(e.code)) e.preventDefault();
   keys[e.code] = false;
   onKeyUp(e.code);
@@ -1297,6 +1303,10 @@ function pickCard(i, fromRemote = false) {
   p.stats = buildStats(p);
   G.picked = i; G.sel = i;
   const gotId = G.choices[i];
+  if (p.id === myPlayerId() && !isAi(p)) {
+    if (countCards(p)[gotId] === MAX_STACK) addStat('stars');
+    if (rarityOf(gotId) === 'legend') addStat('legends');
+  }
   if (countCards(p)[gotId] === MAX_STACK) {
     Sfx.victory();
     const star = star3Of(gotId);
@@ -1516,11 +1526,12 @@ function drawTank(p) {
   ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.ellipse(-3.5, -27.2, 6, 2.1, -0.25, 0, TAU); ctx.fill();
   ctx.fillStyle = lo; rr(-8, -33.4, 9, 3.4, 1.6); ctx.fill();
   if (alive) { ctx.strokeStyle = '#c8ccd6'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-10, -29); ctx.lineTo(-14, -46); ctx.stroke(); }
+  if (alive && p.cos) drawHat(p.cos.hat);
   ctx.restore();
   ctx.restore();
 
   // 탱크 머리 위 이름표 (4인전에서 식별 용이)
-  if (players.length > 2 && alive) {
+  if (players.length > 2 && alive && !p.preview) {
     ctx.save();
     ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center';
     const teamTag = G.mode === '2v2' ? (p.team === 0 ? '[블루] ' : '[레드] ') : '';
@@ -2274,6 +2285,7 @@ function draw() {
   else if (G.state === 'title') drawTitle();
   else if (G.state === 'matchOver') drawMatchOver();
   drawStar3Fx();
+  drawUnlockToast();
 }
 
 /* ============================ 메인 루프 ============================ */

@@ -344,6 +344,7 @@ function checkSatelliteHit(px, py, shell) {
   if (Math.hypot(px - p.x, py - p.y) > SAT_RADIUS + Math.min(shell.r, 5)) return false;
   G.satDown = satWindow();
   const owner = shell.owner;
+  if (owner.id === myPlayerId() && !isAi(owner)) addStat('sats');
   owner.laser = 1;
   burst(p.x, p.y, 40, { colors: ['#fff', '#80d8ff', '#ffd54f'], speed: 430, life: 1.1, size: 4, grav: 0.8, kind: 'spark' });
   G.flashes.push({ x: p.x, y: p.y, r: 90, t: 0, life: 0.35 });
@@ -442,9 +443,10 @@ const TITLE_BTNS = [
   { mode: '1v1', icon: '⚔️', title: '로컬 1 : 1 결투', color: '#4fc3f7', lines: ['한 기기에서 즐기는 클래식 듀얼', 'P1  WASD + Space', 'P2  방향키 + Enter'] },
   { mode: '2v2', icon: '🛡️', title: '로컬 2 : 2 팀전', color: '#ff8a65', lines: ['블루(P1·P3)  vs  레드(P2·P4)', 'P3  IJKL + U   ·   P4  넘패드 4856 + 0', '아군 폭발 피해 없음'] },
   { mode: 'online', icon: '🌐', title: '온라인 멀티', color: '#69f0ae', lines: ['1:1 · 2:2 팀전 · 4인 난투', '4자리 방 코드로 친구 초대', 'PC와 휴대폰이 함께 대전'] },
+  { mode: 'profile', icon: '👤', title: '내 프로필', color: '#80deea', lines: ['닉네임 설정 · 탱크 꾸미기', '업적을 달성하면 새 장식 해금', '겉모습만 바뀌고 성능은 같아요'] },
   { mode: 'codex', icon: '📖', title: '카드 도감', color: '#e040fb', lines: ['모든 카드와 등급 둘러보기', '3번 겹치면 각성 형태로 진화'] },
   { mode: 'help', icon: '❔', title: '게임 방법', color: '#ffd54f', lines: ['규칙과 새 기능 안내'] }
-].map((b, i) => Object.assign(b, { x: 96, y: 302 + i * 82, w: 500, h: 72 }));
+].map((b, i) => Object.assign(b, { x: 96, y: 300 + i * 72, w: 500, h: 63 }));
 if (IS_TOUCH) {
   // 터치 기기는 키보드 안내 대신 터치 설명
   TITLE_BTNS[1].lines = ['휴대폰 하나를 번갈아 잡고 대결', '자기 차례에 화면 버튼으로 조작'];
@@ -476,6 +478,7 @@ function activateMenu(mode) {
   Sfx.cardPick();
   if (mode !== 'ai') G.ai = null;
   if (mode === 'online') Net.openModal();
+  else if (mode === 'profile') openProfile();
   else if (mode === 'codex' || mode === 'help' || mode === 'ai') { G.menuPage = mode; G.codexPage = 0; }
   else { Net.active = false; startMatch(mode); }
 }
@@ -505,7 +508,7 @@ function menuKey(code) {
     return;
   }
   const n = TITLE_BTNS.length;
-  const num = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5 }[code];
+  const num = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Digit7: 6 }[code];
   if (num !== undefined) activateMenu(TITLE_BTNS[num].mode);
   else if (code === 'ArrowUp' || code === 'KeyW') { G.menuSel = (G.menuSel + n - 1) % n; Sfx.cardMove(); }
   else if (code === 'ArrowDown' || code === 'KeyS') { G.menuSel = (G.menuSel + 1) % n; Sfx.cardMove(); }
@@ -751,10 +754,10 @@ function drawTitle() {
     ctx.strokeStyle = on ? b.color : 'rgba(255,255,255,0.18)'; ctx.lineWidth = on ? 3.5 : 1.5; ctx.stroke();
     ctx.fillStyle = b.color; ctx.fillRect(x + 8, b.y + 14, 7, b.h - 28);
     ctx.textAlign = 'left';
-    ctx.font = `34px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(b.icon, x + 36, b.y + 48);
-    ctx.font = `italic 900 28px ${FONT}`; ctx.fillStyle = on ? '#fff' : '#c9cdee'; ctx.fillText(b.title, x + 102, b.y + 46);
+    ctx.font = `34px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(b.icon, x + 36, b.y + 43);
+    ctx.font = `italic 900 28px ${FONT}`; ctx.fillStyle = on ? '#fff' : '#c9cdee'; ctx.fillText(b.title, x + 102, b.y + 42);
     ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = b.color;
-    ctx.textAlign = 'right'; ctx.fillText(on ? `▶▶` : String(i + 1), x + b.w - 40 + (on ? Math.sin(G.time * 8) * 5 : 0), b.y + 44);
+    ctx.textAlign = 'right'; ctx.fillText(on ? `▶▶` : String(i + 1), x + b.w - 40 + (on ? Math.sin(G.time * 8) * 5 : 0), b.y + 39);
   });
 
   drawShowcase(TITLE_BTNS[G.menuSel]);

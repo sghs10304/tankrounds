@@ -105,6 +105,34 @@
     .mode-btn,.btn{padding:7px 10px;font-size:14px}
     .input-row input{padding:6px;font-size:17px;min-width:0}
   }
+  /* ---------- 프로필 ---------- */
+  #profile-modal{position:fixed;inset:0;background:rgba(4,5,16,0.9);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;z-index:100;touch-action:pan-y}
+  .pf-box{background:#151833;border:2px solid #80deea;border-radius:20px;padding:18px 22px;margin:20px auto;width:760px;max-width:calc(100vw - 32px);box-sizing:border-box;color:#fff}
+  .pf-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .pf-head h2{margin:0;color:#ffd54f;font-size:24px}
+  .pf-box h3{margin:16px 0 8px;font-size:15px;color:#80deea}
+  .pf-top{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
+  .pf-top canvas{width:360px;max-width:100%;aspect-ratio:2/1;height:auto;display:block;border-radius:12px;background:linear-gradient(#1b1750,#6a2c6f 70%,#2c1c52 71%);box-shadow:none}
+  .pf-name{flex:1;min-width:200px}
+  .pf-box input,.pf-box textarea{width:100%;box-sizing:border-box;background:#0b0d1e;border:2px solid #394075;border-radius:10px;color:#fff;padding:10px;font-family:inherit;outline:none;-webkit-user-select:text;user-select:text}
+  .pf-box input{font-size:20px;font-weight:800}
+  .pf-box textarea{font-size:11px;resize:none;word-break:break-all}
+  .pf-box small{display:block;color:#9aa0c8;margin-top:6px;line-height:1.4}
+  .pf-grid{display:flex;flex-wrap:wrap;gap:8px}
+  .pf-item{width:84px;min-height:62px;background:#0b0d1e;border:2px solid #394075;border-radius:12px;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px;font-family:inherit}
+  .pf-item b{font-size:22px;font-weight:400}
+  .pf-item i{width:24px;height:24px;border-radius:50%;display:block}
+  .pf-item span{font-size:11px;font-weight:800;line-height:1.2}
+  .pf-item.on{border-color:#69f0ae;background:#16324a}
+  .pf-item.locked{opacity:0.45}
+  #pf-status{position:sticky;bottom:0;min-height:20px;margin-top:10px;font-size:13px;font-weight:800;color:#ffd54f;background:#151833;padding:4px 0}
+  .pf-ach{display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:10px;background:#0b0d1e;margin-bottom:5px;font-size:13px;color:#9aa0c8}
+  .pf-ach.done{color:#fff;border:1px solid #ffd54f}
+  .pf-ach b{font-size:18px;font-weight:400}
+  .pf-ach span{flex:1}
+  .pf-ach em{font-style:normal;font-weight:800}
+  .pf-backup{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .pf-backup .btn{padding:9px 14px;font-size:14px}
 </style>
 </head>
 <body>
@@ -156,16 +184,41 @@
   </div>
 </div>
 
+<!-- 프로필: 닉네임 · 탱크 꾸미기 · 업적 -->
+<div id="profile-modal">
+  <div class="pf-box">
+    <div class="pf-head"><h2>👤 내 프로필</h2><button type="button" class="btn" id="pf-close">완료</button></div>
+    <div class="pf-top">
+      <canvas id="pf-preview" width="360" height="180" aria-label="탱크 미리보기"></canvas>
+      <div class="pf-name">
+        <h3>닉네임</h3>
+        <input id="pf-nick" type="text" maxlength="8" placeholder="P1" autocomplete="off">
+        <small>최대 8자. 로컬·AI 대전에서는 P1, 온라인에서는 내 탱크에 적용돼요. 팀전은 팀 색을 사용해요.</small>
+      </div>
+    </div>
+    <h3>🎨 색상</h3><div class="pf-grid" id="pf-color"></div>
+    <h3>🎩 머리 장식</h3><div class="pf-grid" id="pf-hat"></div>
+    <h3>☄️ 포탄 궤적</h3><div class="pf-grid" id="pf-trail"></div>
+    <div id="pf-status" role="status"></div>
+    <h3 id="pf-ach-title">🏅 업적</h3><div id="pf-achievements"></div>
+    <h3>💾 기록 백업</h3>
+    <textarea id="pf-code" rows="3" placeholder="백업 코드를 만들거나, 보관해 둔 코드를 여기에 붙여넣으세요" aria-label="백업 코드"></textarea>
+    <div class="pf-backup"><button type="button" class="btn" id="pf-export">백업 코드 만들기</button><button type="button" class="btn btn-orange" id="pf-import">코드 불러오기</button></div>
+    <small>기록은 이 브라우저에 저장돼요. 사이트 데이터를 지우거나 게스트 모드를 끝내면 사라질 수 있어요.</small>
+  </div>
+</div>
+
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=11"></script>
-<script src="js/cards.js?v=11"></script>
-<script src="js/extras.js?v=11"></script>
-<script src="js/mobile.js?v=11"></script>
-<script src="js/ai.js?v=11"></script>
-<script src="js/features.js?v=11"></script>
-<script src="js/camera.js?v=11"></script>
-<script src="js/legends.js?v=11"></script>
-<script src="js/network.js?v=11"></script>
-<script src="js/game.js?v=11"></script>
+<script src="js/core.js?v=12"></script>
+<script src="js/cards.js?v=12"></script>
+<script src="js/extras.js?v=12"></script>
+<script src="js/mobile.js?v=12"></script>
+<script src="js/ai.js?v=12"></script>
+<script src="js/features.js?v=12"></script>
+<script src="js/camera.js?v=12"></script>
+<script src="js/legends.js?v=12"></script>
+<script src="js/profile.js?v=12"></script>
+<script src="js/network.js?v=12"></script>
+<script src="js/game.js?v=12"></script>
 </body>
 </html>

@@ -96,7 +96,7 @@ function initTouchUI() {
       if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
     }).catch(() => {});
   });
-  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) releaseTouch(); });
 }
 
