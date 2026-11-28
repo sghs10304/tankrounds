@@ -187,6 +187,7 @@ function startMatch(mode = '1v1') {
       p.color = p.team === 0 ? (i === 0 ? '#4fc3f7' : '#00e5ff') : (i === 1 ? '#ff8a65' : '#ff5252');
       p.startAngle = p.team === 0 ? 45 : 135;
       p.aimDir = p.team === 0 ? 1 : -1;
+      p.keys = PLAYER_DEFS[p.team].keys; // 같은 팀은 같은 키 (블루: P1 키, 레드: P2 키)
     }
     return p;
   });
@@ -286,7 +287,7 @@ function beginTurn(i, forcedWind = null, forcedSeed = null) {
     if (players.length === 2) {
       G.floaters.push({ x: players[1].x, y: players[1].y - 95, text: '💡 P2 조작: 방향키(←→↑↓) + Enter!', color: '#ff8a65', t: 0, life: 3.8 });
     } else {
-      G.floaters.push({ x: camCenterX(), y: 210, text: '💡 4인 조작: P1(WASD+Space) · P2(방향키+Enter) · P3(IJKL+U) · P4(넘패드4856+0)', color: '#ffd54f', t: 0, life: 4.5 });
+      G.floaters.push({ x: camCenterX(), y: 210, text: '💡 팀 조작: 블루팀 WASD+Space · 레드팀 방향키+Enter', color: '#ffd54f', t: 0, life: 4.5 });
     }
   }
 
@@ -2045,7 +2046,7 @@ function drawHUD() {
   } else if (Net.active) {
     ctx.fillText(`A/D 또는 ←/→ 이동 · W/S 또는 ↑/↓ 각도 · Space/Enter 꾹→떼면 발사 · 방 코드: ${Net.roomCode}`, 24, H - 12);
   } else {
-    ctx.fillText('P1: WASD+Space  |  P2: 방향키+Enter  |  P3: IJKL+U  |  P4: 넘패드(4,8,5,6)+0', 24, H - 12);
+    ctx.fillText('블루팀: WASD+Space  |  레드팀: 방향키+Enter', 24, H - 12);
   }
 }
 

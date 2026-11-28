@@ -441,7 +441,7 @@ function drawChatBubbles() {
 const TITLE_BTNS = [
   { mode: 'ai', icon: '🤖', title: 'AI 1 : 1 대전', color: '#ff5fa2', lines: ['혼자서도 즐기는 컴퓨터와의 결투', '난이도 3단계 (쉬움 · 보통 · 어려움)', 'AI도 카드를 고르며 강해집니다'] },
   { mode: '1v1', icon: '⚔️', title: '로컬 1 : 1 결투', color: '#4fc3f7', lines: ['한 기기에서 즐기는 클래식 듀얼', 'P1  WASD + Space', 'P2  방향키 + Enter'] },
-  { mode: '2v2', icon: '🛡️', title: '로컬 2 : 2 팀전', color: '#ff8a65', lines: ['블루(P1·P3)  vs  레드(P2·P4)', 'P3  IJKL + U   ·   P4  넘패드 4856 + 0', '아군 폭발 피해 없음'] },
+  { mode: '2v2', icon: '🛡️', title: '로컬 2 : 2 팀전', color: '#ff8a65', lines: ['블루(P1·P3)  vs  레드(P2·P4)', '블루팀  WASD + Space  ·  레드팀  방향키 + Enter', '아군 폭발 피해 없음'] },
   { mode: 'online', icon: '🌐', title: '온라인 멀티', color: '#69f0ae', lines: ['1:1 · 2:2 팀전 · 4인 난투', '4자리 방 코드로 친구 초대', 'PC와 휴대폰이 함께 대전'] },
   { mode: 'profile', icon: '👤', title: '내 프로필', color: '#80deea', lines: ['닉네임 설정 · 탱크 꾸미기', '업적을 달성하면 새 장식 해금', '겉모습만 바뀌고 성능은 같아요'] },
   { mode: 'codex', icon: '📖', title: '카드 도감', color: '#e040fb', lines: ['모든 카드와 등급 둘러보기', '3번 겹치면 각성 형태로 진화'] },
