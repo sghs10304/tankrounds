@@ -394,6 +394,7 @@ const Net = {
         G.round = msg.round;
         G.turnCount = 0;
         G.nextFirst = msg.nextFirst;
+        if (typeof msg.coresOn === 'boolean') G.coresOn = msg.coresOn;
         applyRule(msg.rule);
         setWorld(worldWidthFor(G.mode, G.round));
         if (msg.biome) setBiome(msg.biome);
@@ -491,6 +492,14 @@ const Net = {
           p.charge = msg.power;
           fire(p, true);
         }
+        break;
+      }
+      case 'loadout': {
+        receiveLoadout(msg);
+        break;
+      }
+      case 'coreOpt': {
+        if (!this.isHost && msg.sender === this.hostId) G.coresOn = !!msg.on;
         break;
       }
       case 'vote': {

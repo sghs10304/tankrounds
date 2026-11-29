@@ -36,7 +36,8 @@ const COMEBACK_WEIGHTS = { common: 16, rare: 36, epic: 28, legend: 20 };
 // 이미 가진 카드는 같은 등급 안에서 더 잘 나옴 (3성 노리기)
 const OWNED_WEIGHT = { common: 4, rare: 3.2, epic: 1.8, legend: 1 };
 
-function rollCard(exclude, boost = false, allowLegend = false, owned = {}) {
+function rollCard(exclude, boost = false, allowLegend = false, owned = {}, player = null) {
+  const favs = player ? favsOf(player) : [];
   const entries = Object.keys(RARITY)
     .filter(k => k !== 'legend' || allowLegend)
     .map(k => [k, boost ? COMEBACK_WEIGHTS[k] : RARITY[k].weight]);
@@ -47,7 +48,10 @@ function rollCard(exclude, boost = false, allowLegend = false, owned = {}) {
   }
   let list = RARITY_LIST[tier].filter(id => !exclude.includes(id));
   if (!list.length) list = CARD_POOL.filter(id => !exclude.includes(id) && rarityOf(id) !== 'legend');
-  const weights = list.map(id => owned[id] ? OWNED_WEIGHT[rarityOf(id)] : 1);
+  const weights = list.map(id => {
+    const base = owned[id] ? OWNED_WEIGHT[rarityOf(id)] : 1;
+    return favs.includes(id) ? Math.max(base * 1.15, player.favW || FAV_WEIGHT) : base;
+  });
   let pick = RNG.next() * weights.reduce((sum, w) => sum + w, 0);
   for (let i = 0; i < list.length; i++) {
     pick -= weights[i];
@@ -61,23 +65,30 @@ function drawChoices(p, boost = false) {
   const count = boost ? 4 : 3;
   // 선택창 하나에 전설은 최대 1장
   const hasLegend = () => choices.some(id => rarityOf(id) === 'legend');
-  while (choices.length < count) choices.push(rollCard([...choices, ...maxed], boost, false, countCards(p)));
+  while (choices.length < count) choices.push(rollCard([...choices, ...maxed], boost, false, countCards(p), p));
+  // 전술 교본: 시작 선택창의 일반 카드가 절반 확률로 희귀 카드가 됨
+  if (G.round === 0 && coresActive(p) && p.core === 'manual') {
+    choices.forEach((id, i) => {
+      const pool = RARITY_LIST.rare.filter(r => !choices.includes(r));
+      if (rarityOf(id) === 'common' && pool.length && RNG.next() < 0.5) choices[i] = pickFav(pool, p);
+    });
+  }
   const legends = () => RARITY_LIST.legend.filter(id => !choices.includes(id) && !maxed.includes(id));
   if (RNG.next() < LEGEND_SCREEN_CHANCE && legends().length) {
     const pool = legends();
-    choices[(RNG.next() * count) | 0] = pool[(RNG.next() * pool.length) | 0];
+    choices[(RNG.next() * count) | 0] = pickFav(pool, p);
   }
   let deal = null;
   if (!hasLegend() && G.round >= 2 && RNG.next() < DEAL_CHANCE && legends().length) {
     const index = (RNG.next() * count) | 0, pool = legends();
-    choices[index] = pool[(RNG.next() * pool.length) | 0];
+    choices[index] = pickFav(pool, p);
     const costs = Object.keys(DEAL_COSTS);
     deal = { index, cost: costs[(RNG.next() * costs.length) | 0] };
   }
   G.pity = false;
   if (!hasLegend() && p.legendDry >= LEGEND_PITY && legends().length) {
     const pool = legends();
-    choices[(RNG.next() * count) | 0] = pool[(RNG.next() * pool.length) | 0];
+    choices[(RNG.next() * count) | 0] = pickFav(pool, p);
     G.pity = true;
   }
   p.legendDry = hasLegend() ? 0 : p.legendDry + 1;
@@ -87,6 +98,7 @@ function drawChoices(p, boost = false) {
 function buildStats(p) {
   const s = computeStats(p.cards);
   applyAwaken(s, p.cards);
+  applyCore(s, p);
   for (const d of p.deals) DEAL_COSTS[d].apply(s);
   return s;
 }

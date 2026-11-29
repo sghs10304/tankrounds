@@ -134,6 +134,27 @@
   .pf-backup{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
   .pf-backup .btn{padding:9px 14px;font-size:14px}
   .pf-dev{display:flex;gap:8px;align-items:center}
+  .pf-level{display:flex;gap:14px;align-items:center}
+  .pf-level canvas{width:64px;height:64px;background:none;box-shadow:none;border-radius:0}
+  .pf-level>div{flex:1}
+  .pf-xp{height:14px;background:#0b0d1e;border-radius:7px;overflow:hidden;margin-top:6px}
+  .pf-xp i{display:block;height:100%}
+  .pf-list{display:flex;flex-wrap:wrap;gap:8px}
+  .pf-chip{flex:1 1 220px;text-align:left;background:#0b0d1e;border:2px solid #394075;border-radius:12px;color:#fff;cursor:pointer;padding:8px 10px;font-family:inherit}
+  .pf-chip b{display:block;font-size:14px}
+  .pf-chip span{display:block;font-size:11px;color:#9aa0c8;margin-top:3px;line-height:1.35}
+  .pf-chip.on{border-color:#69f0ae;background:#16324a}
+  .pf-chip.locked{opacity:0.45}
+  .pf-records{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+  .pf-records div{background:#0b0d1e;border-radius:10px;padding:7px 10px;font-size:12px;color:#9aa0c8}
+  .pf-records b{display:block;font-size:18px;color:#fff}
+  #god-modal{position:fixed;inset:0;background:rgba(4,5,16,0.9);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;z-index:101;touch-action:pan-y}
+  #god-modal .pf-box{border-color:#e040fb;width:620px}
+  .god-row{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+  .god-row label{flex:1;font-size:13px;color:#c8ccec}
+  .pf-box .god-row input{width:170px;font-size:15px;padding:7px}
+  .god-row .btn{padding:8px 14px;font-size:14px}
+  #god-status{min-height:20px;margin-top:8px;font-size:13px;font-weight:800;color:#ffd54f}
   .pf-box .pf-dev input{flex:1;min-width:0;font-size:15px;padding:9px}
   .pf-dev .btn{padding:9px 14px;font-size:14px;white-space:nowrap}
 </style>
@@ -199,6 +220,11 @@
         <small>최대 8자. 로컬·AI 대전에서는 P1, 온라인에서는 내 탱크에 적용돼요. 팀전은 팀 색을 사용해요.</small>
       </div>
     </div>
+    <h3>🎖️ 레벨</h3>
+    <div class="pf-level"><canvas id="pf-badge" width="64" height="64" aria-hidden="true"></canvas><div><b id="pf-lv"></b><div class="pf-xp"><i id="pf-xpbar"></i></div><small id="pf-xptext"></small></div></div>
+    <h3>🧩 전술 코어 (1개만 장착)</h3><div class="pf-list" id="pf-core"></div>
+    <h3>🏷️ 대표 칭호</h3><div class="pf-list" id="pf-titles"></div>
+    <h3>📊 전적</h3><div class="pf-records" id="pf-records"></div>
     <h3>🎨 색상</h3><div class="pf-grid" id="pf-color"></div>
     <h3>🎩 머리 장식</h3><div class="pf-grid" id="pf-hat"></div>
     <h3>☄️ 포탄 궤적</h3><div class="pf-grid" id="pf-trail"></div>
@@ -214,22 +240,45 @@
   </div>
 </div>
 
+<!-- 신 모드: 개발자 코드를 넣으면 메인 메뉴에서 열 수 있음 -->
+<div id="god-modal">
+  <div class="pf-box">
+    <div class="pf-head"><h2>👑 신 모드</h2><button type="button" class="btn" id="god-close">완료</button></div>
+    <h3>🎖️ 레벨 · XP</h3>
+    <div class="god-row"><label for="god-level">레벨 (1~100)</label><input id="god-level" type="number" min="1" max="100"><button type="button" class="btn" id="god-level-apply">적용</button></div>
+    <div class="god-row"><label for="god-xp">총 XP</label><input id="god-xp" type="number" min="0"><button type="button" class="btn" id="god-xp-apply">적용</button></div>
+    <div class="pf-backup"><button type="button" class="btn" data-xp="500">+500 XP</button><button type="button" class="btn" data-xp="5000">+5000 XP</button><button type="button" class="btn btn-orange" data-xp="-500">-500 XP</button></div>
+    <h3>⚙️ 설정</h3>
+    <div class="god-row"><label for="god-xpMul">XP 배율 (0~100)</label><input id="god-xpMul" type="number" min="0" max="100" step="0.1"></div>
+    <div class="god-row"><label for="god-favSlots">선호 카드 칸 (0~5)</label><input id="god-favSlots" type="number" min="0" max="5"></div>
+    <div class="god-row"><label for="god-favWeight">선호 카드 가중치 (1~10)</label><input id="god-favWeight" type="number" min="1" max="10" step="0.1"></div>
+    <div class="god-row"><label for="god-customTitle">나만의 칭호 (비우면 선택한 칭호)</label><input id="god-customTitle" type="text" maxlength="12"></div>
+    <h3>📖 도감</h3>
+    <div class="pf-backup"><button type="button" class="btn" id="god-codex-all">전부 해금</button><button type="button" class="btn btn-orange" id="god-codex-reset">초기화</button></div>
+    <h3>📊 전적 · 기록 수정</h3><div id="god-records"></div>
+    <div class="pf-backup"><button type="button" class="btn btn-orange" id="god-reset">레벨·전적·도감 전부 초기화</button></div>
+    <div id="god-status" role="status"></div>
+  </div>
+</div>
+
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=17"></script>
-<script src="js/cards.js?v=17"></script>
-<script src="js/extras.js?v=17"></script>
-<script src="js/mobile.js?v=17"></script>
-<script src="js/ai.js?v=17"></script>
-<script src="js/features.js?v=17"></script>
-<script src="js/camera.js?v=17"></script>
-<script src="js/legends.js?v=17"></script>
-<script src="js/newcards.js?v=17"></script>
-<script src="js/anime.js?v=17"></script>
-<script src="js/action.js?v=17"></script>
-<script src="js/stars.js?v=17"></script>
-<script src="js/match.js?v=17"></script>
-<script src="js/profile.js?v=17"></script>
-<script src="js/network.js?v=17"></script>
-<script src="js/game.js?v=17"></script>
+<script src="js/core.js?v=18"></script>
+<script src="js/cards.js?v=18"></script>
+<script src="js/extras.js?v=18"></script>
+<script src="js/mobile.js?v=18"></script>
+<script src="js/ai.js?v=18"></script>
+<script src="js/features.js?v=18"></script>
+<script src="js/camera.js?v=18"></script>
+<script src="js/legends.js?v=18"></script>
+<script src="js/newcards.js?v=18"></script>
+<script src="js/anime.js?v=18"></script>
+<script src="js/action.js?v=18"></script>
+<script src="js/stars.js?v=18"></script>
+<script src="js/match.js?v=18"></script>
+<script src="js/progress.js?v=18"></script>
+<script src="js/profile.js?v=18"></script>
+<script src="js/god.js?v=18"></script>
+<script src="js/network.js?v=18"></script>
+<script src="js/game.js?v=18"></script>
 </body>
 </html>

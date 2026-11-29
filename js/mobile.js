@@ -151,6 +151,11 @@ function drawMobileHUD() {
     }
     const hp = Math.max(0, p.hp), frac = clamp(hp / p.roundMaxHp, 0, 1);
     drawHpBar(p, x0, 46, pw, 34, frac > 0.5 ? '#66bb6a' : frac > 0.25 ? '#ffca28' : '#ef5350', two && i === 1);
+    drawRankFrame(p, x0, 46, pw, 34);
+    if (p.prog) {
+      if (two) drawPlayerBadge(p, x0 + 395, 24, 34, 0);
+      else drawRankBadge(x0 + pw - 16, 24, p.prog.level, 30);
+    }
     ctx.textAlign = 'center'; ctx.font = `900 24px ${FONT}`; ctx.fillStyle = '#fff';
     ctx.fillText(p.alive ? `${Math.ceil(hp)} / ${p.roundMaxHp}` : '👻 유령', x0 + pw / 2, 72);
 

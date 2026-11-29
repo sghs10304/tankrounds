@@ -153,7 +153,7 @@ function rerollCard(i, remote = null) {
   if (id === null) {
     if (!canReroll() || G.stateT < 0.5) return;
     RNG.setSeed((Date.now() ^ ((Math.random() * 0xFFFFFFFF) >>> 0)) >>> 0);
-    id = rollCard([...G.choices, ...maxedCards(p)], G.comeback, false, countCards(p));
+    id = rollCard([...G.choices, ...maxedCards(p)], G.comeback, false, countCards(p), p);
     if (Net.active) Net.send({ type: 'cardReroll', index: i, id }, 1);
   }
   p.rerolls--;
@@ -183,7 +183,7 @@ function drawRerollButtons() {
     rr(cx - REROLL_W / 2, REROLL_Y, REROLL_W, REROLL_H, 20); ctx.fill();
     ctx.strokeStyle = able ? '#69f0ae' : '#555a77'; ctx.lineWidth = 2; ctx.stroke();
     ctx.font = `900 ${IS_TOUCH ? 25 : 16}px ${FONT}`; ctx.fillStyle = able ? '#d7ffe9' : '#7b7f9e';
-    ctx.fillText(p.rerolls > 0 ? '🔄 이 카드만 교체' : '🔄 리롤 사용 완료', cx, REROLL_Y + REROLL_H / 2 + (IS_TOUCH ? 9 : 6));
+    ctx.fillText(p.rerolls > 1 ? `🔄 이 카드만 교체 (${p.rerolls}회)` : p.rerolls > 0 ? '🔄 이 카드만 교체' : '🔄 리롤 사용 완료', cx, REROLL_Y + REROLL_H / 2 + (IS_TOUCH ? 9 : 6));
   }
 }
 
@@ -283,7 +283,7 @@ function updateBarrels(dt) {
       if (b.fuse <= 0) {
         G.barrels.splice(i, 1);
         burst(b.x, b.y - 14, 18, { colors: FIRE_COLORS, speed: 380, life: 0.7, size: 4, grav: 0.5, kind: 'spark' });
-        explode({ x: b.x, y: b.y - 10, radius: BARREL_RADIUS, damage: BARREL_DAMAGE }, null);
+        explode({ x: b.x, y: b.y - 10, radius: BARREL_RADIUS, damage: BARREL_DAMAGE, by: b.by }, null);
       }
     }
   }
@@ -338,7 +338,7 @@ function checkSatelliteHit(px, py, shell) {
   if (Math.hypot(px - p.x, py - p.y) > SAT_RADIUS + Math.min(shell.r, 5)) return false;
   G.satDown = satWindow();
   const owner = shell.owner;
-  if (owner.id === myPlayerId() && !isAi(owner)) addStat('sats');
+  if (owner.id === myPlayerId() && !isAi(owner)) { addStat('sats'); trackEvent(owner, 'sats'); }
   owner.laser = 1;
   burst(p.x, p.y, 40, { colors: ['#fff', '#80d8ff', '#ffd54f'], speed: 430, life: 1.1, size: 4, grav: 0.8, kind: 'spark' });
   G.flashes.push({ x: p.x, y: p.y, r: 90, t: 0, life: 0.35 });
@@ -437,8 +437,8 @@ const TITLE_BTNS = [
   { mode: '1v1', icon: '⚔️', title: '로컬 1 : 1 결투', color: '#4fc3f7', lines: ['한 기기에서 즐기는 클래식 듀얼', 'P1  WASD + Space', 'P2  방향키 + Enter'] },
   { mode: '2v2', icon: '🛡️', title: '로컬 2 : 2 팀전', color: '#ff8a65', lines: ['블루(P1·P3)  vs  레드(P2·P4)', '블루팀  WASD + Space  ·  레드팀  방향키 + Enter', '아군 폭발 피해 없음'] },
   { mode: 'online', icon: '🌐', title: '온라인 멀티', color: '#69f0ae', lines: ['1:1 · 2:2 팀전 · 4인 난투', '4자리 방 코드로 친구 초대', 'PC와 휴대폰이 함께 대전'] },
-  { mode: 'profile', icon: '👤', title: '내 프로필', color: '#80deea', lines: ['닉네임 설정 · 탱크 꾸미기', '업적을 달성하면 새 장식 해금', '겉모습만 바뀌고 성능은 같아요'] },
-  { mode: 'codex', icon: '📖', title: '카드 도감', color: '#e040fb', lines: ['모든 카드와 등급 둘러보기', '3번 겹치면 각성 형태로 진화'] },
+  { mode: 'profile', icon: '👤', title: '내 프로필', color: '#80deea', lines: ['레벨 · 전적 · 칭호', '전술 코어 장착', '닉네임 설정 · 탱크 꾸미기'] },
+  { mode: 'codex', icon: '📖', title: '카드 도감', color: '#e040fb', lines: ['직접 뽑은 카드가 도감에 등록', '선호 카드 2장 지정 가능'] },
   { mode: 'help', icon: '❔', title: '게임 방법', color: '#ffd54f', lines: ['규칙과 새 기능 안내'] }
 ].map((b, i) => Object.assign(b, { x: 96, y: 300 + i * 72, w: 500, h: 63 }));
 if (IS_TOUCH) {
@@ -454,6 +454,7 @@ const HELP_LINES = [
   '🔥 이긴 쪽은 1장, 진 쪽은 4장 중 선택으로 2장 · 연패마다 +1장!',
   '🔄 매치당 한 번, 원하는 카드 1장만 교체 (버튼 클릭 또는 R 키)',
   '✨ 같은 카드 3장 = 3성(최대) · 일반·희귀는 보너스가 특히 커요',
+  '🎖️ 매치를 끝내면 XP · 전술 코어는 1개만 장착 (시작 전 투표 화면에서 켜고 끄기)',
   '😈 가끔 등장하는 악마의 거래: 대가를 치르고 전설 카드 획득',
   '🗺️ 4라운드부터 맵 확장 · 한 턴 피해 65% 제한 · 전설은 가까우면 나도 절반 피해',
   '🛢️ 1턴부터 8턴마다 화약 드럼통 투하 · 서로 연쇄 폭발',
@@ -474,7 +475,7 @@ function activateMenu(mode) {
   if (mode !== 'ai') G.ai = null;
   if (mode === 'online') Net.openModal();
   else if (mode === 'profile') openProfile();
-  else if (mode === 'codex' || mode === 'help' || mode === 'ai') { G.menuPage = mode; G.codexPage = 0; }
+  else if (mode === 'codex' || mode === 'help' || mode === 'ai') { G.menuPage = mode; G.codexPage = 0; G.codexSel = null; }
   else { Net.active = false; startMatch(mode); }
 }
 
@@ -496,6 +497,11 @@ function menuKey(code) {
     return;
   }
   if (G.menuPage) {
+    if (G.codexSel) {
+      if (code === 'KeyF') toggleFav(G.codexSel);
+      else if (code === 'Escape' || code === 'Backspace' || code === 'Space' || code === 'Enter') G.codexSel = null;
+      return;
+    }
     if (code === 'Escape' || code === 'Backspace') G.menuPage = null;
     else if (G.menuPage === 'codex' && (code === 'ArrowRight' || code === 'KeyD')) G.codexPage = (G.codexPage + 1) % codexPages();
     else if (G.menuPage === 'codex' && (code === 'ArrowLeft' || code === 'KeyA')) G.codexPage = (G.codexPage + codexPages() - 1) % codexPages();
@@ -523,6 +529,8 @@ function menuClick(x, y) {
     else if (y > 740) G.menuPage = null;
     return;
   }
+  if (G.menuPage === 'codex' && codexClick(x, y)) return;
+  if (godButtonAt(x, y)) { openGod(); return; }
   if (G.menuPage) {
     if (G.menuPage === 'codex' && y > 770 && Math.abs(x - W / 2) > 150) {
       G.codexPage = (G.codexPage + (x > W / 2 ? 1 : codexPages() - 1)) % codexPages();
@@ -610,6 +618,10 @@ function drawShowcase(info) {
     ctx.rotate((i - 1) * 0.16);
     ctx.scale(0.47 * Math.max(0.05, k), 0.47);
     ctx.drawImage(getCardFace(id, 0), -CARD_W / 2, -CARD_H / 2);
+    if (!Profile.codex.includes(id)) { // 아직 못 뽑아 본 카드는 가려서
+      ctx.fillStyle = 'rgba(12,13,38,0.96)'; rr(-CARD_W / 2 + 8, -CARD_H / 2 + 8, CARD_W - 16, CARD_H - 16, 20); ctx.fill();
+      ctx.font = `900 170px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = RARITY[rarityOf(id)].color; ctx.fillText('?', 0, 55);
+    }
     ctx.restore();
   }
 }
@@ -618,27 +630,6 @@ function drawMenuPanel(title) {
   ctx.fillStyle = 'rgba(7,8,26,0.94)'; rr(70, 70, W - 140, H - 100, 26); ctx.fill();
   ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 3; ctx.stroke();
   bigText(title, W / 2, 142, 46, '#ffd54f');
-}
-
-function drawCodex() {
-  drawMenuPanel('📖 카드 도감');
-  const list = codexList(), per = CODEX_COLS * CODEX_ROWS, cw = 232, ch = 184;
-  const x0 = W / 2 - CODEX_COLS * cw / 2;
-  list.slice(G.codexPage * per, (G.codexPage + 1) * per).forEach((id, i) => {
-    const d = CARD_DEFS[id], r = RARITY[rarityOf(id)];
-    const x = x0 + (i % CODEX_COLS) * cw + 6, y = 180 + Math.floor(i / CODEX_COLS) * (ch + 8);
-    ctx.fillStyle = 'rgba(255,255,255,0.06)'; rr(x, y, cw - 12, ch, 14); ctx.fill();
-    ctx.strokeStyle = r.color; ctx.lineWidth = rarityOf(id) === 'legend' ? 4 : 2; ctx.stroke();
-    const mid = x + (cw - 12) / 2;
-    ctx.textAlign = 'center';
-    ctx.font = `46px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(d.icon, mid, y + 58);
-    ctx.font = `900 16px ${FONT}`; ctx.fillText(d.name, mid, y + 88, cw - 24);
-    ctx.font = `bold 12px ${FONT}`; ctx.fillStyle = r.color; ctx.fillText(`${'★'.repeat(r.stars)} ${r.name}`, mid, y + 108);
-    ctx.font = `12px ${FONT}`; ctx.fillStyle = '#cdd1f0'; ctx.fillText(d.desc[0], mid, y + 134, cw - 24);
-    ctx.fillStyle = '#ffd54f'; ctx.fillText(`✨ ${AWAKEN_NAMES[id] || d.name}`, mid, y + 166, cw - 24);
-  });
-  ctx.font = `bold 20px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#c8ccec';
-  ctx.fillText(`◀ 이전        [ ${G.codexPage + 1} / ${codexPages()} ]  여기를 누르면 닫기 (Esc)        다음 ▶`, W / 2, 815);
 }
 
 function drawHelp() {
@@ -756,6 +747,8 @@ function drawTitle() {
   });
 
   drawShowcase(TITLE_BTNS[G.menuSel]);
+  drawTitleProfile();
+  drawGodButton();
   ctx.textAlign = 'center'; ctx.font = `bold 17px ${FONT}`;
   ctx.globalAlpha = 0.6 + 0.4 * Math.sin(G.time * 3.5); ctx.fillStyle = '#fff';
   ctx.fillText(IS_TOUCH ? '원하는 메뉴를 터치하세요' : '↑↓ 선택  ·  Enter 시작  ·  마우스 클릭 가능', 346, 824);

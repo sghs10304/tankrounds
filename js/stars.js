@@ -350,6 +350,7 @@ STAR_ART.angel = {
 };
 
 /* 백호: 2성은 황금 기운과 뿔, 3성은 흑호가 함께 */
+const BLACK_TIGER = { fur: '#241a3d', shade: '#150e27', belly: '#3b2d5e', stripe: '#e040fb', line: '#8e6bd6', eye: '#ff1744', nose: '#ff4081', ear: '#7b2d6e' };
 STAR_ART.tiger = {
   under(f, star) {
     if (star < 3) return;
@@ -358,15 +359,7 @@ STAR_ART.tiger = {
     const x = tigerX(mirror), gy = groundAt(clamp(x, 0, WW - 1));
     ctx.save(); ctx.globalAlpha = clamp((ROAR_AT + 0.75 - f.t) / 0.4, 0, 1);
     ctx.translate(x, gy - 96); ctx.scale(-f.dir * 1.15, 1.15);
-    ctx.strokeStyle = '#1a1033'; ctx.lineWidth = 17; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-70, -8); ctx.quadraticCurveTo(-140, -10 + Math.sin(f.t * 10) * 22, -128, -62);
-    for (const [lx, sw] of [[-52, 1], [-22, -1], [32, 1], [58, -1]]) { ctx.moveTo(lx, 6); ctx.lineTo(lx + Math.sin(f.t * 18) * 20 * sw, 52); }
-    ctx.stroke();
-    ctx.fillStyle = '#1a1033'; ctx.beginPath(); ctx.ellipse(0, 0, 82, 35, 0, 0, TAU); ctx.fill();
-    for (let i = -3; i <= 3; i++) poly([i * 19 - 6, -31 + Math.abs(i) * 3, i * 19 + 6, -31 + Math.abs(i) * 3, i * 19 - 2, 2], '#e040fb');
-    for (const ex of [66, 96]) poly([ex - 11, -44, ex, -70, ex + 12, -44], '#1a1033');
-    dot(84, -24, 31, '#1a1033'); dot(95, -32, 6, '#ff1744');
-    poly([90, -16, 124, -22, 118, 8], '#ff4081'); poly([102, -18, 106, -6, 110, -19], '#ffffff');
+    tigerFigure(BLACK_TIGER, mirror.t, mirror.t < CLAWS[0], mirror.t >= ROAR_AT ? 1 : 0.3);
     ctx.restore();
   },
   over(f, star) {

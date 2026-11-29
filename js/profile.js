@@ -82,6 +82,7 @@ function cleanProfile(raw) {
   const dev = src.dev === true;
   const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && (dev || cosmeticUnlocked(type, key, stats)) ? key : fallback;
   return {
+    ...cleanProgress(src, dev),
     nick: cleanNick(src.nick), stats, dev,
     color: pick('color', src.color, 'auto'), hat: pick('hat', src.hat, 'none'), trail: pick('trail', src.trail, 'smoke')
   };
@@ -107,7 +108,9 @@ const myPlayerId = () => Net.active ? Net.myId : 0;
 
 function addStat(key) {
   const done = ACHIEVEMENTS.filter(a => Profile.stats[a.stat] >= a.goal).map(a => a.id);
+  const hadTitles = unlockedTitles();
   Profile.stats[key]++;
+  announceTitles(hadTitles);
   for (const a of ACHIEVEMENTS) {
     if (Profile.stats[a.stat] >= a.goal && !done.includes(a.id)) unlockQueue.push(a);
   }
@@ -117,17 +120,19 @@ function addStat(key) {
 // 게임 상태가 바뀔 때 호출
 function trackState(state) {
   if (state !== 'roundEnd' && state !== 'matchOver') return;
+  if (state === 'roundEnd') trackRoundScore();
   const me = players[myPlayerId()];
   if (!me || G.winner === -1) {
     if (state === 'matchOver') addStat('played');
     return;
   }
   const won = G.mode === '2v2' ? G.winner === me.team : G.winner === me.id;
-  if (state === 'roundEnd') { if (won) addStat('rounds'); return; }
+  if (state === 'roundEnd') { if (won) { addStat('rounds'); MStat.roundsWon++; } return; }
   addStat('played');
-  if (!won) return;
+  if (!won) { finishMatch(false); return; }
   addStat('wins');
   if (aiOn() && G.ai === 'hard') addStat('hardWins');
+  finishMatch(true);
 }
 
 function drawUnlockToast() {
@@ -149,20 +154,28 @@ function drawUnlockToast() {
   ctx.fillStyle = 'rgba(14,12,40,0.95)'; rr(x, y, w, 92, 18); ctx.fill();
   ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 3; ctx.stroke();
   ctx.textAlign = 'left'; ctx.font = `46px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(a.icon, x + 22, y + 62);
-  ctx.font = `900 24px ${FONT}`; ctx.fillStyle = '#ffd54f'; ctx.fillText(`업적 달성: ${a.name}`, x + 98, y + 40, w - 116);
+  ctx.font = `900 24px ${FONT}`; ctx.fillStyle = '#ffd54f'; ctx.fillText(a.kind === 'title' ? `칭호 해금: ${a.name}` : `업적 달성: ${a.name}`, x + 98, y + 40, w - 116);
   ctx.font = `bold 18px ${FONT}`; ctx.fillStyle = '#dfe2ff';
   ctx.fillText(rewards.length ? `🎁 해금: ${rewards.join(', ')}` : a.desc, x + 98, y + 70, w - 116);
   ctx.restore();
 }
 
 /* ---------------------------- 게임에 적용 ---------------------------- */
-const publicProfile = () => ({ nick: Profile.nick, color: Profile.color, hat: Profile.hat, trail: Profile.trail });
+const publicProfile = () => ({
+  nick: Profile.nick, color: Profile.color, hat: Profile.hat, trail: Profile.trail,
+  lv: myLevel(), titleText: myTitleText(), core: Profile.core, favs: Profile.favs.slice(), favW: Profile.dev ? Profile.god.favWeight : FAV_WEIGHT
+});
 
 // 상대가 보낸 값: 알고 있는 꾸미기만 허용 (해금 여부는 상대 기기의 기록이라 확인하지 않음)
 function cleanPublic(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const known = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) ? key : fallback;
-  return { nick: cleanNick(src.nick), color: known('color', src.color, 'auto'), hat: known('hat', src.hat, 'none'), trail: known('trail', src.trail, 'smoke') };
+  return {
+    nick: cleanNick(src.nick), color: known('color', src.color, 'auto'), hat: known('hat', src.hat, 'none'), trail: known('trail', src.trail, 'smoke'),
+    lv: Math.floor(num(src.lv, 1, MAX_LEVEL, 1)), titleText: cleanTitle(src.titleText),
+    core: typeof src.core === 'string' && Object.hasOwn(CORES, src.core) ? src.core : 'none',
+    favs: cardIds(src.favs, 5), favW: num(src.favW, 1, 10, FAV_WEIGHT)
+  };
 }
 
 function applyProfiles(list, mode) {
@@ -171,6 +184,7 @@ function applyProfiles(list, mode) {
   for (const p of list) {
     const prof = owned[p.id];
     p.cos = { hat: prof ? prof.hat : 'none', trail: prof ? prof.trail : 'smoke' };
+    applyLoadout(p, prof);
     if (!prof) continue;
     if (prof.nick) p.name = prof.nick;
     // 팀전은 편을 바로 알아볼 수 있게 팀 색을 고정
@@ -376,6 +390,7 @@ function renderProfile() {
     row.append(icon, text, prog);
     list.appendChild(row);
   }
+  renderProgress();
   el('pf-dev-off').hidden = !Profile.dev;
   el('pf-ach-title').textContent = `🏅 업적 ${count} / ${ACHIEVEMENTS.length}`;
 }
@@ -429,7 +444,7 @@ function submitDevCode() {
   if (!ok) { setProfileStatus('개발자 코드가 맞지 않아요.'); el('pf-dev-msg').textContent = '❌ 코드가 맞지 않아요.'; return; }
   Profile.dev = true;
   saveProfile(); renderProfile(); Sfx.synergy();
-  el('pf-dev-msg').textContent = '✅ 개발자 모드: 업적과 꾸미기가 모두 해금됐어요.';
+  el('pf-dev-msg').textContent = '✅ 개발자 모드: 업적·꾸미기·코어·칭호 해금! 메인 메뉴 오른쪽 아래 「👑 신 모드」에서 설정하세요.';
   setProfileStatus('✅ 모든 업적·꾸미기 해금!');
 }
 el('pf-dev-apply').addEventListener('click', submitDevCode);
@@ -438,6 +453,75 @@ el('pf-dev-off').addEventListener('click', () => {
   Profile.dev = false;
   Profile = cleanProfile(Profile); // 아직 해금하지 않은 장식은 기본으로 되돌림
   saveProfile(); renderProfile();
-  el('pf-dev-msg').textContent = '개발자 모드를 껐어요. 원래 기록은 그대로예요.';
+  el('pf-dev-msg').textContent = '개발자 모드를 껐어요. 신 모드에서 바꾼 레벨·기록은 남아 있어요.';
   setProfileStatus('');
 });
+
+/* ---------------------------- 레벨 · 코어 · 칭호 · 전적 ---------------------------- */
+function chipButton(on, locked, title, sub, onPick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'pf-chip' + (on ? ' on' : '') + (locked ? ' locked' : '');
+  b.disabled = locked;
+  const head = document.createElement('b'), body = document.createElement('span');
+  head.textContent = title; body.textContent = sub;
+  b.append(head, body);
+  b.onclick = () => { onPick(); saveProfile(); renderProfile(); Sfx.cardPick(); };
+  return b;
+}
+
+function renderProgress() {
+  const info = levelInfo(Profile.xp), rank = rankOf(info.level);
+  el('pf-lv').textContent = `Lv.${info.level} · ${rank.name}`;
+  el('pf-xpbar').style.width = `${info.need ? (info.into / info.need) * 100 : 100}%`;
+  el('pf-xpbar').style.background = rank.color;
+  el('pf-xptext').textContent = info.need ? `다음 레벨까지 ${info.need - info.into} XP (총 ${Profile.xp} XP)` : `만렙! (총 ${Profile.xp} XP)`;
+  const badge = el('pf-badge').getContext('2d'), main = ctx;
+  badge.clearRect(0, 0, 64, 64);
+  ctx = badge; drawRankBadge(32, 36, info.level, 44); ctx = main;
+
+  el('pf-core').replaceChildren(...Object.entries(CORES).map(([id, c]) => {
+    const open = coreUnlocked(id);
+    return chipButton(Profile.core === id, !open, `${c.icon} ${c.name}${open ? '' : ` 🔒 Lv.${c.lv}`}`, c.desc, () => { Profile.core = id; });
+  }));
+
+  el('pf-titles').replaceChildren(
+    chipButton(!Profile.title, false, '칭호 없음', '아무것도 표시하지 않음', () => { Profile.title = ''; }),
+    ...Object.entries(TITLES).filter(([, t]) => !t.devOnly || Profile.dev).map(([id, t]) => {
+      const open = titleUnlocked(id);
+      return chipButton(Profile.title === id, !open, `${open ? '🎖️' : '🔒'} ${t.name}`, open ? t.desc : `${t.desc} (${Math.min(t.val(), titleGoal(t))}/${titleGoal(t)})`, () => { Profile.title = id; });
+    }));
+
+  const s = Profile.stats, lost = Math.max(0, s.played - s.wins);
+  const rows = [
+    ['승 / 패', `${s.wins} / ${lost}`], ['승률', s.played ? `${Math.round((s.wins / s.played) * 100)}%` : '-'],
+    ['총 킬', rec('kills')], ['총 피해량', rec('damage')], ['최장거리 명중', `${rec('longest')}m`], ['위성 격추', s.sats],
+    ['롱 샷', rec('longshots')], ['퍼펙트 발사', rec('perfects')], ['드럼통 폭발', rec('barrels')], ['역전 우승', rec('comebacks')],
+    ['최대 콤보', rec('bestCombo')], ['도감', `${Profile.codex.length} / ${CARD_POOL.length}`],
+    ['선호 카드 (도감에서 지정)', Profile.favs.map(id => CARD_DEFS[id].icon).join(' ') || '없음']
+  ];
+  el('pf-records').replaceChildren(...rows.map(([label, value]) => {
+    const box = document.createElement('div'), v = document.createElement('b');
+    v.textContent = value;
+    box.append(label, v);
+    return box;
+  }));
+}
+
+// 메인 메뉴 왼쪽 위의 내 정보
+function drawTitleProfile() {
+  const info = levelInfo(Profile.xp), rank = rankOf(info.level), x = 22, y = 20;
+  const name = Profile.nick || '이름 없는 포수', title = myTitleText();
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,11,36,0.85)'; rr(x, y, 330, 88, 18); ctx.fill();
+  ctx.strokeStyle = rankColor(rank); ctx.lineWidth = 2.5; ctx.stroke();
+  drawRankBadge(x + 44, y + 47, info.level, 52);
+  ctx.textAlign = 'left';
+  ctx.font = `900 20px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(name, x + 86, y + 30, 230);
+  ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = title ? '#fff59d' : '#9aa0c8';
+  ctx.fillText(title ? `「${title}」` : `${rank.name} 계급`, x + 86, y + 52, 230);
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(x + 86, y + 62, 224, 12, 6); ctx.fill();
+  const frac = info.need ? info.into / info.need : 1;
+  if (frac > 0.03) { ctx.fillStyle = rankColor(rank); rr(x + 86, y + 62, 224 * frac, 12, 6); ctx.fill(); }
+  ctx.restore();
+}

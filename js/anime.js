@@ -135,13 +135,15 @@ function drawWire(f) {
 /* ---------------------------- 프리즘탄: 공중에서 깨지며 광선 7줄기 ---------------------------- */
 const PRISM_COLORS = ['#ff5252', '#ff9100', '#ffea00', '#69f0ae', '#40c4ff', '#7c4dff', '#e040fb'];
 function hookPrism(s, dt, owner) {
-  if (s.child || s.prismed || s.age < 0.35 || s.vy < -30) return;
+  // 산탄·분열·복제탄이 몇 발이든, 한 번 발사에 딱 1번만 발동
+  const shot = G.crescendo;
+  if (s.child || (shot && shot.prism) || s.age < 0.35 || s.vy < -30) return;
   const lv = owner.stats.prism;
   const e = enemyTank(owner, s.x, s.y);
   if (!e || Math.abs(e.x - s.x) > 190 + lv * 20 || e.y - s.y < 60 || e.y - s.y > 520) return;
-  s.prismed = true;
+  if (shot) shot.prism = true;
   const xs = PRISM_COLORS.map((c, i) => clamp(e.x + (i - 3) * 42, 14, WW - 14));
-  G.fields.push({ type: 'prism', x: s.x, y: s.y, t: 0, xs, lv, owner, done: {} });
+  G.fields.push({ type: 'prism', x: s.x, y: s.y, t: 0, xs, lv, owner, done: {}, full: true }); // 1번뿐이라 다발 감소 없음
   Sfx.portal();
 }
 function updatePrism(f) {
@@ -449,39 +451,138 @@ function updateTiger(f) {
   }
   return f.t < ROAR_AT + 0.75;
 }
+const WHITE_TIGER = { fur: '#f4f8fb', shade: '#b9cbd8', belly: '#ffffff', stripe: '#1f2a37', line: '#33495c', eye: '#00e5ff', nose: '#e58a9a', ear: '#f3a6b4' };
+
+// 다리: 허벅지 → 관절 → 발. 외곽선을 먼저 굵게 긋고 안을 채움
+function tigerLeg(pal, hip, knee, paw, color, wide) {
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const [grow, col] of [[4, pal.line], [0, color]]) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = wide + grow; ctx.beginPath(); ctx.moveTo(hip[0], hip[1]); ctx.quadraticCurveTo((hip[0] + knee[0]) / 2, (hip[1] + knee[1]) / 2, knee[0], knee[1]); ctx.stroke();
+    ctx.lineWidth = wide * 0.62 + grow; ctx.beginPath(); ctx.moveTo(knee[0], knee[1]); ctx.lineTo(paw[0], paw[1]); ctx.stroke();
+  }
+  ctx.fillStyle = color; ctx.strokeStyle = pal.line; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(paw[0] + 5, paw[1] + 1, wide * 0.55, wide * 0.36, 0, 0, TAU); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.8;
+  for (let k = 0; k < 3; k++) { const cx = paw[0] + 8 + k * 4; ctx.beginPath(); ctx.moveTo(cx, paw[1] + 3); ctx.quadraticCurveTo(cx + 5, paw[1] + 4, cx + 4, paw[1] + 8); ctx.stroke(); }
+  ctx.strokeStyle = pal.stripe; ctx.lineWidth = 3.5;
+  for (const k of [0.3, 0.62]) {
+    const x = lerp(knee[0], paw[0], k), y = lerp(knee[1], paw[1], k);
+    ctx.beginPath(); ctx.moveTo(x - wide * 0.28, y - 2); ctx.quadraticCurveTo(x, y + 3, x + wide * 0.14, y); ctx.stroke();
+  }
+}
+// 어깨·허벅지: 다리 윗부분 외곽선을 지워 몸통과 이어 보이게
+function tigerHaunch(pal, x, y, rx, ry, tilt) {
+  ctx.fillStyle = pal.fur; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, tilt, 0, TAU); ctx.fill();
+  ctx.strokeStyle = pal.line; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, tilt, 0.15, Math.PI * 0.85); ctx.stroke();
+  ctx.fillStyle = pal.stripe;
+  tigerStripe([x - rx * 0.55, y - ry * 0.65, x - rx * 0.05, y - ry * 0.2, x - rx * 0.6, y + ry * 0.4, 3.5]);
+  tigerStripe([x + rx * 0.1, y - ry * 0.8, x + rx * 0.55, y - ry * 0.25, x + rx * 0.05, y + ry * 0.25, 3.5]);
+}
+// 끝이 뾰족한 줄무늬
+function tigerStripe(pts) {
+  const [x0, y0, cx, cy, x1, y1, w] = pts;
+  ctx.beginPath(); ctx.moveTo(x0 - w, y0); ctx.quadraticCurveTo(cx - w * 0.4, cy, x1, y1); ctx.quadraticCurveTo(cx + w, cy, x0 + w, y0); ctx.closePath(); ctx.fill();
+}
+// 오른쪽을 보는 달리는 호랑이. 몸 중심이 (0,0), 발끝이 y=56
+function tigerFigure(pal, t, run, roar) {
+  const g = t * 15, swing = (off, amp) => run ? Math.sin(g + off) * amp : 0, hop = (off) => run ? Math.max(0, Math.cos(g + off)) * 13 : 0;
+  // 꼬리 (고리 무늬)
+  const wag = Math.sin(t * 7) * 9;
+  const tail = k => { const u = 1 - k; return [u * u * u * -70 + 3 * u * u * k * -128 + 3 * u * k * k * -150 + k * k * k * -112, u * u * u * -12 + 3 * u * u * k * 6 + 3 * u * k * k * (-52 + wag) + k * k * k * (-66 + wag)]; };
+  ctx.lineCap = 'round';
+  for (const [grow, col] of [[4, pal.line], [0, pal.fur]]) {
+    for (let i = 0; i < 20; i++) {
+      ctx.strokeStyle = col; ctx.lineWidth = 17 - i * 0.35 + grow;
+      ctx.beginPath(); ctx.moveTo(...tail(i / 20)); ctx.lineTo(...tail((i + 1) / 20)); ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = pal.stripe;
+  for (const i of [5, 9, 13, 17, 19]) { ctx.lineWidth = 17 - i * 0.35; ctx.lineCap = i === 19 ? 'round' : 'butt'; ctx.beginPath(); ctx.moveTo(...tail(i / 20)); ctx.lineTo(...tail((i + (i === 19 ? 1 : 0.9)) / 20)); ctx.stroke(); }
+  // 먼 쪽 다리
+  tigerLeg(pal, [-48, 4], [-62 + swing(2.6, 18), 30], [-50 + swing(2.6, 32), 51 - hop(2.6)], pal.shade, 19);
+  tigerLeg(pal, [46, 2], [52 + swing(0.5, 16), 29], [62 + swing(0.5, 30), 51 - hop(0.5)], pal.shade, 18);
+  // 몸통: 솟은 어깨, 잘록한 허리, 큰 뒷다리
+  const body = () => {
+    ctx.beginPath(); ctx.moveTo(-76, -8);
+    ctx.bezierCurveTo(-74, -38, -42, -40, -20, -29);
+    ctx.bezierCurveTo(2, -22, 20, -48, 48, -45);
+    ctx.bezierCurveTo(72, -43, 82, -24, 80, -2);
+    ctx.bezierCurveTo(78, 20, 58, 28, 38, 23);
+    ctx.bezierCurveTo(16, 17, -6, 11, -28, 17);
+    ctx.bezierCurveTo(-54, 30, -80, 16, -76, -8);
+    ctx.closePath();
+  };
+  body(); ctx.fillStyle = pal.fur; ctx.fill();
+  ctx.save(); body(); ctx.clip();
+  ctx.fillStyle = pal.shade; ctx.beginPath(); ctx.ellipse(-2, 34, 90, 22, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = pal.stripe;
+  for (const st of [[-62, -40, -50, -16, -68, 6, 6], [-42, -42, -30, -20, -46, 2, 7], [-20, -36, -12, -16, -24, -2, 5], [-2, -34, 8, -12, -6, 8, 6], [18, -44, 30, -20, 16, 4, 7], [40, -50, 50, -30, 38, -10, 6], [-10, 26, -4, 12, -12, 2, 5], [14, 28, 22, 14, 12, 6, 5], [-58, 28, -46, 14, -56, 4, 5]]) tigerStripe(st);
+  ctx.restore();
+  body(); ctx.strokeStyle = pal.line; ctx.lineWidth = 2.5; ctx.stroke();
+  // 가까운 쪽 다리 (앞발은 할퀼 때 치켜듦)
+  tigerLeg(pal, [-54, 2], [-38 + swing(Math.PI, 20), 28], [-52 + swing(Math.PI, 34), 53 - hop(Math.PI)], pal.fur, 22);
+  tigerHaunch(pal, -51, 1, 23, 22, 0.5);
+  const strike = run ? 0 : CLAWS.reduce((m, at) => Math.max(m, 1 - Math.abs(t - at) / 0.12), 0);
+  tigerLeg(pal, [54, -6], [lerp(60 + swing(3.7, 18), 104, strike), lerp(28, -6, strike)], [lerp(70 + swing(3.7, 32), 138, strike), lerp(53 - hop(3.7), 2, strike)], pal.fur, 21);
+  tigerHaunch(pal, 54, -7, 16, 20, -0.35);
+  // 머리
+  ctx.save(); ctx.translate(86, -28); ctx.rotate(-0.16 * roar + (run ? Math.sin(g) * 0.04 : 0));
+  ctx.lineJoin = 'round';
+  const shape = (pts, fill, line = 2.5) => { ctx.beginPath(); pts.forEach(([c, ...v], i) => { if (c === 'M') ctx.moveTo(...v); else if (c === 'L') ctx.lineTo(...v); else ctx.quadraticCurveTo(...v); }); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); if (line) { ctx.strokeStyle = pal.line; ctx.lineWidth = line; ctx.stroke(); } };
+  // 귀
+  for (const [ex, ey, col] of [[9, -27, pal.shade], [-17, -25, pal.fur]]) {
+    shape([['M', ex - 12, ey + 6], ['Q', ex - 12, ey - 18, ex + 1, ey - 17], ['Q', ex + 13, ey - 14, ex + 12, ey + 4]], col);
+    shape([['M', ex - 6, ey + 2], ['Q', ex - 6, ey - 10, ex + 1, ey - 10], ['Q', ex + 7, ey - 8, ex + 6, ey + 1]], pal.ear, 0);
+  }
+  // 벌린 입 (아래턱)
+  const jaw = 5 + roar * 22;
+  shape([['M', 6, 8], ['L', 46, 7], ['Q', 40, 12 + jaw, 24, 14 + jaw], ['Q', 8, 12 + jaw * 0.7, 2, 14]], '#8e1220');
+  shape([['M', 14, 12 + jaw * 0.7], ['Q', 26, 6 + jaw * 0.6, 36, 11 + jaw * 0.75], ['Q', 24, 14 + jaw, 14, 12 + jaw * 0.7]], '#ff6f81', 0);
+  shape([['M', 2, 14], ['Q', 12, 14 + jaw, 26, 15 + jaw], ['Q', 40, 13 + jaw, 44, 6 + jaw], ['Q', 43, 22 + jaw, 24, 23 + jaw], ['Q', 4, 22 + jaw * 0.7, -4, 18]], pal.fur);
+  ctx.fillStyle = '#ffffff';
+  for (const [tx, ty] of [[22, 15 + jaw], [35, 12 + jaw * 0.85]]) { ctx.beginPath(); ctx.moveTo(tx - 4, ty); ctx.lineTo(tx + 1, ty - 8 - roar * 4); ctx.lineTo(tx + 4, ty - 1); ctx.fill(); }
+  // 두상과 볼 갈기
+  shape([['M', -26, -18], ['Q', -8, -39, 16, -29], ['Q', 30, -22, 32, -10], ['Q', 50, -8, 51, 1], ['Q', 50, 12, 36, 10], ['L', 14, 11], ['L', 3, 15], ['L', 6, 25], ['L', -8, 20], ['L', -10, 33], ['L', -21, 22], ['L', -32, 29], ['L', -30, 13], ['L', -43, 12], ['L', -32, 1], ['Q', -36, -10, -26, -18]], pal.fur);
+  // 주둥이 · 송곳니
+  ctx.fillStyle = pal.belly; ctx.beginPath(); ctx.ellipse(34, 2, 17, 10, 0.08, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = pal.line; ctx.lineWidth = 1;
+  for (const tx of [22, 41]) { ctx.beginPath(); ctx.moveTo(tx - 4, 9); ctx.quadraticCurveTo(tx, 17, tx - 1, 23 + roar * 3); ctx.quadraticCurveTo(tx + 6, 15, tx + 5, 9); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  shape([['M', 40, -9], ['Q', 49, -12, 53, -6], ['Q', 51, 1, 46, 2], ['Q', 41, -2, 40, -9]], pal.nose, 2);
+  ctx.strokeStyle = pal.line; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(46, 2); ctx.lineTo(45, 7); ctx.quadraticCurveTo(36, 12, 28, 7); ctx.stroke();
+  // 콧등과 사나운 눈
+  ctx.beginPath(); ctx.moveTo(20, -20); ctx.quadraticCurveTo(28, -11, 41, -10); ctx.stroke();
+  ctx.save(); ctx.shadowColor = pal.eye; ctx.shadowBlur = 14;
+  shape([['M', 3, -11], ['Q', 12, -19, 24, -9], ['Q', 12, -4, 3, -11]], pal.eye, 0);
+  ctx.restore();
+  ctx.fillStyle = '#0b1620'; ctx.beginPath(); ctx.ellipse(15, -10.5, 1.8, 4.6, -0.15, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(11, -12.5, 1.6, 0, TAU); ctx.fill();
+  shape([['M', -1, -20], ['Q', 14, -21, 28, -10], ['Q', 13, -14, 1, -13]], pal.stripe, 0);
+  // 이마·볼 줄무늬
+  ctx.fillStyle = pal.stripe;
+  for (const st of [[-4, -33, 0, -27, -4, -22, 2.5], [6, -32, 10, -27, 8, -22, 2.5], [-16, -29, -9, -24, -14, -16, 3], [-33, -6, -22, -5, -12, -8, 3], [-38, 11, -24, 7, -12, 3, 3.5], [-26, 24, -18, 15, -8, 11, 3]]) tigerStripe(st);
+  ctx.strokeStyle = pal.stripe; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-3, -28); ctx.lineTo(13, -27); ctx.stroke();
+  // 수염
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 1.4;
+  for (const [dy, ex, ey] of [[0, 74, -3], [4, 73, 11], [7, 64, 23]]) { ctx.beginPath(); ctx.moveTo(37, dy); ctx.quadraticCurveTo(58, dy - 3, ex, ey); ctx.stroke(); }
+  ctx.fillStyle = pal.line;
+  for (const [dx, dy] of [[31, 0], [34, 4], [38, 1]]) { ctx.beginPath(); ctx.arc(dx, dy, 1.2, 0, TAU); ctx.fill(); }
+  ctx.restore();
+}
+
 function drawTiger(f) {
   if (f.t < 0) return;
   const x = tigerX(f), gy = groundAt(clamp(x, 0, WW - 1));
-  const lift = f.t < CLAWS[0] ? Math.abs(Math.sin(f.t * 9)) * 40 : 8;
+  const run = f.t < CLAWS[0];
+  const lift = run ? Math.abs(Math.sin(f.t * 9)) * 40 : 8;
   ctx.save();
   ctx.globalAlpha = clamp((ROAR_AT + 0.75 - f.t) / 0.4, 0, 1);
   ctx.translate(x, gy - 78 - lift); ctx.scale(f.dir * 1.35, 1.35);
-  ctx.shadowColor = '#80deea'; ctx.shadowBlur = 24;
-  // 꼬리 · 다리 · 몸통
-  ctx.strokeStyle = '#eceff1'; ctx.lineWidth = 15; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(-70, -8); ctx.quadraticCurveTo(-140, -10 + Math.sin(f.t * 10) * 22, -128, -62); ctx.stroke();
-  ctx.lineWidth = 19;
-  for (const [lx, sw] of [[-52, 1], [-22, -1], [32, 1], [58, -1]]) {
-    ctx.beginPath(); ctx.moveTo(lx, 6); ctx.lineTo(lx + Math.sin(f.t * 18) * 20 * sw, 52); ctx.stroke();
-  }
-  ctx.fillStyle = '#f5f7fa'; ctx.beginPath(); ctx.ellipse(0, 0, 80, 34, 0, 0, TAU); ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = '#263238';
-  for (let i = -3; i <= 3; i++) {
-    ctx.beginPath(); ctx.moveTo(i * 19 - 6, -31 + Math.abs(i) * 3); ctx.lineTo(i * 19 + 6, -31 + Math.abs(i) * 3); ctx.lineTo(i * 19 - 2, 2); ctx.closePath(); ctx.fill();
-  }
-  // 머리
-  const roar = f.t >= ROAR_AT ? 1 : 0.25;
-  ctx.translate(84, -24);
-  ctx.fillStyle = '#f5f7fa';
-  for (const ex of [-18, 12]) { ctx.beginPath(); ctx.moveTo(ex - 11, -20); ctx.lineTo(ex, -46); ctx.lineTo(ex + 12, -20); ctx.closePath(); ctx.fill(); }
-  ctx.beginPath(); ctx.arc(0, 0, 31, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#263238';
-  for (const [sx, sy] of [[-8, -30], [4, -31], [-28, -4]]) ctx.fillRect(sx, sy, 5, 13);
-  ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.ellipse(10, -8, 8, 4, -0.3, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#b71c1c'; ctx.beginPath(); ctx.moveTo(6, 8); ctx.lineTo(40, 2); ctx.lineTo(34, 10 + 22 * roar); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#fff';
-  for (const tx of [17, 29]) { ctx.beginPath(); ctx.moveTo(tx, 6); ctx.lineTo(tx + 4, 17); ctx.lineTo(tx + 8, 5); ctx.fill(); }
+  // 푸른 영기
+  const aura = ctx.createRadialGradient(10, -10, 10, 10, -10, 150);
+  aura.addColorStop(0, 'rgba(128,222,234,0.42)'); aura.addColorStop(1, 'rgba(128,222,234,0)');
+  ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(10, -10, 150, 0, TAU); ctx.fill();
+  tigerFigure(WHITE_TIGER, f.t, run, f.t >= ROAR_AT ? 1 : 0.3);
   ctx.restore();
   // 발톱 자국
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
@@ -759,7 +860,7 @@ const MORE_CARDS = {
   sticker: newCard('📌', '딱지 폭탄', '딱지', '연쇄 폭발', '#ff80ab', ['명중하면 딱지 부착, 3개가 모이면 대폭발', '★중첩: 대폭발 피해 증가'], 'sticker', { onExplode: hookSticker }),
   crescendo: newCard('🎺', '크레셴도', '크레셴도', '연쇄 폭발', '#ffd740', ['폭발이 이어질수록 점점 커짐: 팡, 퍼펑, 콰앙!', '★중첩: 커지는 폭 증가'], 'crescendo', { onExplode: hookCrescendo }),
   laserwire: newCard('✂️', '레이저 와이어', '와이어', '탄환 변형', '#18ffff', ['착탄점끼리 광선으로 이어 사이를 베기', '연발 카드와 찰떡 · ★중첩: 피해 증가'], 'laserwire', { onExplode: hookLaserWire }),
-  prism: newCard('💠', '프리즘탄', '프리즘', '비행 폭격', '#7c4dff', ['적 상공에서 깨지며 무지개 광선 7줄기', '★중첩: 광선 피해 증가'], 'prism', { onUpdate: hookPrism }),
+  prism: newCard('💠', '프리즘탄', '프리즘', '비행 폭격', '#7c4dff', ['적 상공에서 무지개 광선 7줄기 (발사당 1번)', '★중첩: 광선 피해 증가'], 'prism', { onUpdate: hookPrism }),
   timestop: newCard('⏱️', '시간 정지', '정지', '애니 필살기', '#b0bec5', ['시간을 멈추고 칼날을 깔아 한꺼번에!', '★중첩: 칼날 피해 증가'], 'timestop', { onExplode: hookTimeStop }),
   spiral: newCard('🌀', '나선 회전구', '회전구', '애니 필살기', '#80d8ff', ['푸른 회전구가 갈아버린 뒤 폭발', '★중첩: 회전·폭발 피해 증가'], 'spiral', { onExplode: hookSpiralOrb }),
   finale: newCard('🎆', '그랜드 피날레', '피날레', '전설 병기', '#ff4081', ['이번 발사의 모든 폭발 지점이 동시에 재폭발', '겹쳐 맞을수록 강함 · 적 체력 최대 62%'], 'finale', { onExplode: hookFinale }),

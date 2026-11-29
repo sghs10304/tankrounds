@@ -19,6 +19,7 @@ const WORD_GAP = 0.34;
 function resetCombo(p) { G.combo = { id: p.id, hits: 0, victims: {} }; }
 
 function showBadge(id) {
+  trackBadge(id);
   const def = BADGES[id], cur = G.badge;
   if (cur && cur.t < cur.dur - 0.35 && BADGES[cur.id].rank > def.rank) return;
   G.badge = { id, t: 0, dur: def.words ? def.words.length * WORD_GAP + 1.1 : 1.1, said: 0 };
@@ -30,6 +31,7 @@ function comboHit(attacker, victim) {
   const c = G.combo;
   if (!c || !attacker || c.id !== attacker.id || !isHostile(attacker, victim)) return;
   c.hits++; c.victims[victim.id] = true;
+  trackCombo(attacker, c.hits);
   if (Object.keys(c.victims).length >= 2 && !c.multi) { c.multi = true; showBadge('multi'); }
   const tier = { 2: 'double', 3: 'triple', 5: 'pang' }[c.hits];
   if (tier) showBadge(tier);
@@ -39,6 +41,7 @@ function comboHit(attacker, victim) {
 function comboDirect(s, victim) {
   const owner = s.owner;
   if (s.child || !isHostile(owner, victim)) return;
+  trackDirect(owner, victim);
   if (Math.abs(victim.x - owner.x) >= Math.max(1180, WW * 0.75)) showBadge('long');
   else if (s.banked) showBadge('bank');
 }

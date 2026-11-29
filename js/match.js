@@ -25,6 +25,7 @@ function startVote() {
   const voters = aiOn() ? [0] : players.map(p => p.id);
   G.vote = { voters, votes: {}, sel: 1, pick: null, tied: null, at: 0, started: false };
   setState('vote');
+  openLoadout();
 }
 
 function currentVoter() {
@@ -95,6 +96,9 @@ function updateVote() {
 
 // 시작할 때는 모두 1장씩
 function startOpeningDraft() {
+  // 접속 직후의 난수 초깃값은 고정이라, 첫 선택창 전에 꼭 새로 섞어야 함
+  RNG.setSeed((Date.now() ^ ((Math.random() * 0xFFFFFFFF) >>> 0)) >>> 0);
+  for (const p of players) { p.rerolls = startRerolls(p); p.stats = buildStats(p); }
   G.cardQueue = players.map(p => p.id);
   G.comebackIds = [];
   G.cardLoser = G.cardQueue[0];
@@ -103,6 +107,8 @@ function startOpeningDraft() {
 
 function voteKey(code) {
   if (code === 'Escape' && !Net.active) { backToMenu(); return; }
+  if (code === 'KeyK') { toggleCores(); return; }
+  if (code === 'KeyC') { cycleCore(Net.active ? Net.myId : currentVoter() ?? 0); return; }
   const num = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[code];
   if (num !== undefined) { castVote(num); return; }
   const v = G.vote;
@@ -153,6 +159,8 @@ function drawVote() {
     ctx.restore();
   });
   ctx.font = `18px ${FONT}`; ctx.fillStyle = '#9aa0c8';
-  if (!resolved) ctx.fillText(IS_TOUCH ? '원하는 승수를 눌러 주세요 · 표가 같으면 룰렛' : '클릭 / 숫자 1~3 / ← → 후 Space·Enter  ·  표가 같으면 룰렛' + (Net.active ? '' : '  ·  Esc: 메뉴'), W / 2, 760);
+  drawCoreSelect();
+  ctx.font = `18px ${FONT}`; ctx.fillStyle = '#9aa0c8';
+  if (!resolved) ctx.fillText(IS_TOUCH ? '원하는 승수를 눌러 주세요 · 표가 같으면 룰렛' : '클릭 / 숫자 1~3 / ← → 후 Space·Enter  ·  표가 같으면 룰렛' + (Net.active ? '' : '  ·  Esc: 메뉴'), W / 2, 795);
   ctx.restore();
 }

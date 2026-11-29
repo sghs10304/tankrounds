@@ -26,6 +26,7 @@ function makePlayer(i) {
 let players = [makePlayer(0), makePlayer(1)];
 
 const G = {
+  coresOn: true,
   mode: '1v1', // '1v1', '2v2', 'ffa4'
   state: 'title', stateT: 0, time: 0, timeScale: 1,
   round: 0, turn: 0, turnCount: 0, nextFirst: 0, wind: 0,
@@ -197,6 +198,7 @@ function startMatch(mode = '1v1') {
   });
   applyProfiles(players, mode);
   if (aiOn() && mode === '1v1') players[AI_ID].name = `AI (${AI_LEVELS[G.ai].name})`;
+  setupLoadouts();
   G.bot = null; G.camClose = false; G.badge = null;
   G.teamScores = [0, 0];
   G.round = 0; G.nextFirst = 0; G.winner = -1; G.localHintShown = false;
@@ -215,7 +217,7 @@ function startRound() {
   const wind = Math.round(rand(-MAX_WIND, MAX_WIND) * 10) / 10;
   if (Net.active && Net.isHost) {
     Net.send({
-      type: 'roundSetup', mode: G.mode, rule: G.rule, seed, biome: G.biome, round: G.round, nextFirst: G.nextFirst, turn: G.nextFirst, wind,
+      type: 'roundSetup', coresOn: G.coresOn, mode: G.mode, rule: G.rule, seed, biome: G.biome, round: G.round, nextFirst: G.nextFirst, turn: G.nextFirst, wind,
       steel: Terrain.steel, terrainTop: Array.from(Terrain.top), px: players.map(p => p.x), crates: G.crates, portals: G.portals
     }, 1);
   }
@@ -469,7 +471,7 @@ function withProc(k, fn) {
       if (d) d.damage *= k;
     }
     for (let i = marks[1]; i < G.shells.length; i++) if (G.shells[i].child) G.shells[i].damage *= k;
-    for (let i = marks[2]; i < G.fields.length; i++) if (!LEGEND_FIELDS[G.fields[i].type] || MINI_FIELDS.has(G.fields[i].type)) G.fields[i].k = k;
+    for (let i = marks[2]; i < G.fields.length; i++) if (G.fields[i].full) continue; else if (!LEGEND_FIELDS[G.fields[i].type] || MINI_FIELDS.has(G.fields[i].type)) G.fields[i].k = k;
     for (let i = marks[3]; i < G.poisons.length; i++) G.poisons[i].dmg *= k;
   }
   return result;
@@ -542,7 +544,9 @@ function fire(p, fromRemote = false) {
     const perfect = isPerfect(pp);
     if (perfect) perfectFx(p);
     muzzleFx(p, a);
-    const volley = { multi: totalShots > 1, k: procFactor(totalShots) * (perfect ? PERFECT_BONUS : 1), perfect };
+    if (perfect) trackEvent(p, 'perfects');
+    const bonus = perfectBonus(p, perfect);
+    const volley = { multi: totalShots > 1, k: procFactor(totalShots) * bonus, perfect, bonus };
     for (let i = 0; i < totalShots; i++) {
       const spread = (st.buckshot > 0 || st.synGatling) ? rand(-3.2, 3.2) : (i > 0 ? rand(-1.0, 1.0) : 0);
       G.pending.push({ t: i * st.shotDelay, owner: p, angle: a + spread * Math.PI / 180, power: pp, volley });
@@ -569,7 +573,7 @@ function spawnShell(owner, angle, power, opts = {}) {
   const shell = makeShell(owner, m.x, m.y, Math.cos(angle) * sp, -Math.sin(angle) * sp, Object.assign({ angle, volley: opts.volley, k: opts.volley ? opts.volley.k : 1 }, extra));
   // 탄이 여러 발이면 한 발당 폭발 범위가 조금 작아짐
   if (shell.volley && shell.volley.multi) shell.radius *= st.buckshot ? 0.72 : 0.84;
-  if (shell.volley && shell.volley.perfect) shell.damage *= PERFECT_BONUS;
+  if (shell.volley && shell.volley.bonus) shell.damage *= shell.volley.bonus;
   if (!shell.volley || !shell.volley.led) { shell.lead = true; if (shell.volley) shell.volley.led = true; }
   if (!opts.isDrawNuke) runHooks(owner, 'onFire', shell);
   G.shells.push(shell);
@@ -675,7 +679,7 @@ function stepShell(s, dt) {
     if (checkSatelliteHit(px, py, s)) { detonate(s, { type: 'air' }); return false; }
     const barrel = barrelHit(px, py, s.r);
     if (barrel) {
-      barrel.fuse = 0.02;
+      barrel.fuse = 0.02; barrel.by = owner.id; trackEvent(owner, 'barrels');
       Sfx.hit(); detonate(s, { type: 'terrain' }); return false;
     }
     for (const p of players) {
@@ -770,7 +774,15 @@ function explode(c, attacker) {
       comboHit(attacker, p);
     }
   }
+  const fresh = G.barrels.filter(b => !(b.fuse > 0));
   igniteBarrels(x, y, radius);
+  // 내 폭발로 불이 붙은 드럼통은 연쇄까지 내 기록
+  const by = attacker ? attacker.id : c.by;
+  for (const b of fresh) {
+    if (!(b.fuse > 0)) continue;
+    b.by = by;
+    if (players[by]) trackEvent(players[by], 'barrels');
+  }
   if (c.raise) Terrain.raise(x, y, c.raiseRadius);
   else if (!c.noCarve) Terrain.carve(x, y, radius);
   blastFX(x, y, radius, c.raise);
@@ -789,6 +801,7 @@ function damageTank(p, amt, col = '#ff5252', attacker = null, uncapped = false) 
   if (amt <= 0) return;
 
   p.turnDmgTaken += amt;
+  trackDamage(attacker, p, Math.min(amt, Math.max(0, p.hp)), p.hp <= amt && !(p.phoenixCharges > 0));
   p.hp -= amt; p.hitFlash = 0.25;
   G.floaters.push({ x: p.x, y: p.y - 56 * p.stats.tankScale, text: '-' + amt, color: col, t: 0, life: 1.0 });
 
@@ -966,7 +979,7 @@ canvas.addEventListener('mousemove', e => {
   const hov = G.menuPage ? -1 : menuButtonAt(x, y);
   if (hov !== -1 && hov !== G.menuSel) { G.menuSel = hov; Sfx.cardMove(); }
   hoverTitleBtn = hov;
-  canvas.style.cursor = hov !== -1 || (G.menuPage && y > 770) ? 'pointer' : 'default';
+  canvas.style.cursor = hov !== -1 || godButtonAt(x, y) || G.menuPage === 'codex' || (G.menuPage && y > 770) ? 'pointer' : 'default';
 });
 
 canvas.addEventListener('click', e => {
@@ -987,6 +1000,7 @@ canvas.addEventListener('click', e => {
     return;
   }
   if (G.state === 'vote') {
+    if (coreClick(x, y)) return;
     const i = voteBoxAt(x, y);
     if (i !== -1) castVote(i);
     return;
@@ -1001,6 +1015,7 @@ canvas.addEventListener('click', e => {
 window.addEventListener('keydown', e => {
   if (document.getElementById('p2p-modal').style.display === 'flex') return;
   if (profileOpen()) { if (e.code === 'Escape') closeProfile(); return; }
+  if (godOpen()) { if (e.code === 'Escape') closeGod(); return; }
   if (BLOCK_KEYS.has(e.code)) e.preventDefault();
   Sfx.init();
   const was = keys[e.code];
@@ -1008,7 +1023,7 @@ window.addEventListener('keydown', e => {
   if (!e.repeat && !was) onKeyDown(e.code);
 });
 window.addEventListener('keyup', e => {
-  if (document.getElementById('p2p-modal').style.display === 'flex' || profileOpen()) return;
+  if (document.getElementById('p2p-modal').style.display === 'flex' || profileOpen() || godOpen()) return;
   if (BLOCK_KEYS.has(e.code)) e.preventDefault();
   keys[e.code] = false;
   onKeyUp(e.code);
@@ -1263,8 +1278,9 @@ function pickCard(i, fromRemote = false) {
   G.picked = i; G.sel = i;
   const gotId = G.choices[i];
   if (p.id === myPlayerId() && !isAi(p)) {
-    if (countCards(p)[gotId] === MAX_STACK) addStat('stars');
-    if (rarityOf(gotId) === 'legend') addStat('legends');
+    unlockCodex(gotId);
+    if (countCards(p)[gotId] === MAX_STACK) { addStat('stars'); trackEvent(p, 'stars'); }
+    if (rarityOf(gotId) === 'legend') { addStat('legends'); trackEvent(p, 'legends'); }
   }
   if (countCards(p)[gotId] === MAX_STACK) {
     Sfx.victory();
@@ -1866,11 +1882,15 @@ function drawHUD() {
       const active = (G.state === 'aiming' || G.state === 'resolving') && G.turn === i;
       const tag = Net.active ? (i === Net.myId ? ' (나)' : ' (상대)') : '';
       ctx.textAlign = 'left'; ctx.font = `bold 20px ${FONT}`;
-      ctx.fillStyle = p.color; ctx.fillText(p.name + tag + (active ? '  ▶' : ''), x0, 28);
-      for (let k = 0; k < WINS_TO_MATCH; k++) { ctx.fillStyle = k < p.score ? '#ffd54f' : 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(x0 + 115 + k * 18, 21, 5.5, 0, TAU); ctx.fill(); }
+      const label = p.name + tag + (active ? '  ▶' : ''), dots = x0 + Math.max(115, ctx.measureText(label).width + 16);
+      ctx.fillStyle = p.color; ctx.fillText(label, x0, 28);
+      for (let k = 0; k < WINS_TO_MATCH; k++) { ctx.fillStyle = k < p.score ? '#ffd54f' : 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.arc(dots + k * 18, 21, 5.5, 0, TAU); ctx.fill(); }
+      const badgeX = Math.max(x0 + 300, dots + WINS_TO_MATCH * 18 + 10);
+      drawPlayerBadge(p, badgeX, 20, 27, x0 + pw - badgeX - 34);
       const hp = Math.max(0, p.hp), frac = clamp(hp / p.roundMaxHp, 0, 1);
       const col = frac > 0.5 ? '#66bb6a' : frac > 0.25 ? '#ffca28' : '#ef5350';
       drawHpBar(p, x0, 38, pw, 20, col, i === 1);
+      drawRankFrame(p, x0, 38, pw, 20);
       ctx.textAlign = 'center'; ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = '#fff';
       ctx.fillText(`${Math.ceil(hp)} / ${p.roundMaxHp}`, x0 + pw / 2, 53);
       const ff = clamp(p.fuel / (p.stats.maxFuel * mapSpeed()), 0, 1);
@@ -1880,6 +1900,7 @@ function drawHUD() {
 
       let statusTxt = '';
       if (p.stats.synergies.length) statusTxt += p.stats.synergies.map(s => `${s.icon}${s.name}`).join(' ') + '  ';
+      if (coresActive(p)) statusTxt += `${coreLabel(p)}  `;
       if (p.phoenixCharges > 0) statusTxt += `🔥부활×${p.phoenixCharges}  `;
       if (p.dmgBoost > 1) statusTxt += `⚡+40%  `;
       if (p.laser > 0) statusTxt += `🛰️궤도 강타 장전  `;
@@ -1925,6 +1946,8 @@ function drawHUD() {
       const hp = Math.max(0, p.hp), frac = clamp(hp / p.roundMaxHp, 0, 1);
       const col = frac > 0.5 ? '#66bb6a' : frac > 0.25 ? '#ffca28' : '#ef5350';
       drawHpBar(p, x0, 32, pw, 16, col, false);
+      drawRankFrame(p, x0, 32, pw, 16);
+      if (p.prog) drawRankBadge(x0 + pw - 12, 17, p.prog.level, 24);
       ctx.textAlign = 'center'; ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = '#fff';
       ctx.fillText(p.alive ? `${Math.ceil(hp)} / ${p.roundMaxHp}` : '👻 유령', x0 + pw / 2, 44);
 
@@ -1943,9 +1966,10 @@ function drawHUD() {
         ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, cx + 5, 68);
         cx += w + 4;
       }
-      if (p.stats.synergies.length) {
+      const extra = [p.prog && p.prog.titleText ? `「${p.prog.titleText}」` : '', coreLabel(p), p.stats.synergies.length ? '✨' + p.stats.synergies.map(s => s.name).join('·') : ''].filter(Boolean).join('  ');
+      if (extra) {
         ctx.textAlign = 'left'; ctx.font = `bold 11px ${FONT}`; ctx.fillStyle = '#ffd54f';
-        ctx.fillText('✨' + p.stats.synergies.map(s => s.name).join('·'), x0, 92);
+        ctx.fillText(extra, x0, 92, pw);
       }
     });
   }
@@ -2247,7 +2271,7 @@ function draw() {
   if (G.state === 'cards' || G.state === 'cardPicked') drawCards();
   else if (G.state === 'vote') drawVote();
   else if (G.state === 'title') drawTitle();
-  else if (G.state === 'matchOver') drawMatchOver();
+  else if (G.state === 'matchOver') { drawMatchOver(); drawXpPanel(); }
   drawStar3Fx();
   drawUnlockToast();
 }
