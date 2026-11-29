@@ -6,7 +6,7 @@
 
 const CUTIN_TIME = 1.05;
 function legendCutin(owner, id) {
-  G.cutin = { id, color: owner.color, name: owner.name, t: 0, dur: CUTIN_TIME + 0.1 };
+  G.cutin = { id, color: owner.color, name: owner.name, star: cardStar(owner, id), t: 0, dur: CUTIN_TIME + 0.1 };
   Sfx.synergy();
 }
 
@@ -79,6 +79,13 @@ function dragonPoint(f, t) {
 
 function drawDragon(f) {
   const fade = f.t < DRAGON_HIT ? 1 : clamp(1 - (f.t - DRAGON_HIT) / 0.35, 0, 1);
+  // 별이 오를수록 비늘색이 바뀌고 뿔이 늘어남: 홍룡 → 황금룡 → 흑룡
+  const star = f.star || cardStar(f.owner, 'dragon');
+  const C = [
+    { spike: '#ffd54f', a: '#d84315', b: '#bf360c', belly: '#ffab40', wingA: '#8e1c00', wingB: '#e64a19', edge: '#ffca28', head: '#e64a19', jaw: '#bf360c', horn: '#ffe082', eye: '#ffff00' },
+    { spike: '#ffffff', a: '#ffb300', b: '#ff8f00', belly: '#fff59d', wingA: '#b71c1c', wingB: '#ff6f00', edge: '#fff59d', head: '#ffa000', jaw: '#e65100', horn: '#fffde7', eye: '#ff1744' },
+    { spike: '#ffd740', a: '#263238', b: '#11181c', belly: '#7c4dff', wingA: '#12001f', wingB: '#4a148c', edge: '#ffd740', head: '#1c262b', jaw: '#0d1316', horn: '#ffd740', eye: '#18ffff' }
+  ][star - 1];
   ctx.save();
   if (fade > 0) {
     ctx.globalAlpha = fade;
@@ -87,37 +94,47 @@ function drawDragon(f) {
       const p = dragonPoint(f, Math.min(f.t, DRAGON_HIT) - i * 0.026);
       if (f.t - i * 0.026 < 0) continue;
       const r = 30 - i * 0.85;
-      ctx.fillStyle = '#ffd54f';
-      ctx.beginPath(); ctx.moveTo(p.x - 7, p.y - r + 3); ctx.lineTo(p.x, p.y - r - 14); ctx.lineTo(p.x + 7, p.y - r + 3); ctx.fill();
-      ctx.fillStyle = i % 2 ? '#d84315' : '#bf360c';
+      ctx.fillStyle = C.spike;
+      ctx.beginPath(); ctx.moveTo(p.x - 7, p.y - r + 3); ctx.lineTo(p.x, p.y - r - 14 - (star - 1) * 9); ctx.lineTo(p.x + 7, p.y - r + 3); ctx.fill();
+      ctx.fillStyle = i % 2 ? C.a : C.b;
       ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#ffab40'; ctx.beginPath(); ctx.arc(p.x, p.y + r * 0.42, r * 0.5, 0, TAU); ctx.fill();
+      ctx.fillStyle = C.belly; ctx.beginPath(); ctx.arc(p.x, p.y + r * 0.42, r * 0.5, 0, TAU); ctx.fill();
     }
     const head = dragonPoint(f, f.t), prev = dragonPoint(f, f.t - 0.05);
     const ang = Math.atan2(head.y - prev.y, head.x - prev.x);
     // 날개
     const wing = dragonPoint(f, Math.max(0, Math.min(f.t, DRAGON_HIT) - 0.2));
     const flap = Math.sin(f.t * 17) * 0.45;
-    for (const side of [-1, 1]) {
-      ctx.save(); ctx.translate(wing.x, wing.y); ctx.rotate(ang + side * (1.75 + flap));
-      ctx.fillStyle = side < 0 ? '#8e1c00' : '#e64a19';
+    for (const [side, back] of star >= 3 ? [[-1, 1], [1, 1], [-1, 0], [1, 0]] : [[-1, 0], [1, 0]]) {
+      ctx.save(); ctx.translate(wing.x, wing.y); ctx.rotate(ang + side * (1.75 + flap + back * 0.75)); ctx.scale(1 + (star - 1) * 0.18 - back * 0.3, 1 + (star - 1) * 0.18 - back * 0.3);
+      ctx.fillStyle = side < 0 ? C.wingA : C.wingB;
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(80, -50 * side, 160, -8 * side);
       ctx.lineTo(118, 8 * side); ctx.lineTo(126, 42 * side); ctx.lineTo(80, 26 * side); ctx.lineTo(70, 58 * side); ctx.lineTo(30, 22 * side); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#ffca28'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = C.edge; ctx.lineWidth = 3; ctx.stroke();
       ctx.restore();
     }
     // 머리
     ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(ang);
     if (Math.cos(ang) < 0) ctx.scale(1, -1);
-    ctx.fillStyle = '#ffe082';
-    for (const oy of [-26, -12]) { ctx.beginPath(); ctx.moveTo(-10, oy); ctx.lineTo(-62, oy - 24); ctx.lineTo(-24, oy + 10); ctx.fill(); }
-    ctx.fillStyle = '#e64a19';
+    ctx.fillStyle = C.horn;
+    for (const oy of [-26, -12]) { ctx.beginPath(); ctx.moveTo(-10, oy); ctx.lineTo(-62 - (star - 1) * 14, oy - 24 - (star - 1) * 10); ctx.lineTo(-24, oy + 10); ctx.fill(); }
+    if (star >= 2) { // 이마의 큰 뿔
+      ctx.beginPath(); ctx.moveTo(2, -24); ctx.quadraticCurveTo(14, -66, -22, -94); ctx.quadraticCurveTo(0, -62, -18, -26); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(44, -16); ctx.lineTo(62, -46); ctx.lineTo(58, -12); ctx.fill();
+    }
+    if (star >= 3) { // 갈래 뿔과 수염
+      ctx.beginPath(); ctx.moveTo(-4, -56); ctx.lineTo(30, -84); ctx.lineTo(4, -48); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-26, -20); ctx.lineTo(-104, -30); ctx.lineTo(-28, -4); ctx.fill();
+      ctx.strokeStyle = C.horn; ctx.lineWidth = 3;
+      for (const dy of [-4, 6]) { ctx.beginPath(); ctx.moveTo(58, dy); ctx.quadraticCurveTo(24, dy + 46 + Math.sin(f.t * 14) * 10, -40, dy + 40); ctx.stroke(); }
+    }
+    ctx.fillStyle = C.head;
     ctx.beginPath(); ctx.moveTo(-30, -28); ctx.lineTo(20, -24); ctx.lineTo(66, -10); ctx.lineTo(62, 0); ctx.lineTo(10, 2); ctx.lineTo(-30, 12); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#bf360c';
+    ctx.fillStyle = C.jaw;
     ctx.beginPath(); ctx.moveTo(-18, 8); ctx.lineTo(54, 20); ctx.lineTo(38, 32); ctx.lineTo(-24, 24); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#fff';
     for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(14 + i * 10, 0); ctx.lineTo(19 + i * 10, 11); ctx.lineTo(24 + i * 10, 0); ctx.fill(); }
-    ctx.fillStyle = '#ffff00'; ctx.beginPath(); ctx.ellipse(8, -13, 9, 6, 0.2, 0, TAU); ctx.fill();
+    ctx.fillStyle = C.eye; ctx.beginPath(); ctx.ellipse(8, -13, 9, 6, 0.2, 0, TAU); ctx.fill();
     ctx.fillStyle = '#210000'; ctx.fillRect(9, -18, 3, 10);
     // 입에서 뿜는 불
     ctx.globalCompositeOperation = 'lighter';
@@ -748,6 +765,12 @@ function drawLegendDim() {
   }
   const stop = G.fields.find(x => x.type === 'timestop' && x.t < STOP_RESUME);
   if (stop) { ctx.fillStyle = 'rgba(40,44,52,0.62)'; ctx.fillRect(0, 0, W, H); return; }
+  const show = G.fields.find(x => x.type === 'finale' && x.marks);
+  if (show) {
+    const t = show.t - show.markAt;
+    ctx.fillStyle = `rgba(6,2,24,${0.68 * Math.min(1, t / 0.35) * clamp((FINALE_MARK + FINALE_TAIL - t) / 0.4, 0, 1)})`; ctx.fillRect(0, 0, W, H);
+    return;
+  }
   const f = G.fields.find(x => x.type === 'judgement' || x.type === 'excalibur' || x.type === 'thor' || x.type === 'circle8');
   if (!f || f.t <= 0) return;
   const end = f.type === 'judgement' ? JUDGE_HIT : f.type === 'thor' ? HAMMER_HIT + 0.6 : f.type === 'circle8' ? METEOR_HIT : SWORD_HIT;
@@ -758,7 +781,8 @@ function drawLegendDim() {
 function drawCutin() {
   const c = G.cutin;
   if (!c) return;
-  const d = CARD_DEFS[c.id];
+  const d = CARD_DEFS[c.id], star = c.star || 1;
+  const title = star >= 3 ? AWAKEN_NAMES[c.id] : d.name;
   const inK = 1 - (1 - clamp(c.t / 0.22, 0, 1)) ** 3, outK = clamp((c.t - (c.dur - 0.25)) / 0.25, 0, 1);
   const slide = (1 - inK) * -W + outK * W;
   ctx.save();
@@ -772,8 +796,8 @@ function drawCutin() {
   for (let i = 0; i < 14; i++) ctx.fillRect((i * 331 + c.t * 2600) % (W + 300) - 300, 205 + (i * 41) % 80, 150 + (i % 3) * 60, 2);
   ctx.textAlign = 'center';
   ctx.font = `92px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(d.icon, W / 2 - 380, 278);
-  ctx.font = `900 24px ${FONT}`; ctx.fillStyle = c.color; ctx.fillText(`★★★★  ${c.name}의 전설 발동`, W / 2 + 60, 222);
-  bigText(d.name, W / 2 + 60, 268, 64, '#ffd54f');
+  ctx.font = `900 24px ${FONT}`; ctx.fillStyle = c.color; ctx.fillText(star >= 3 ? `✦✦✦ 3성 각성 · ${c.name}` : star === 2 ? `✦✦ 2성 강화 · ${c.name}` : `★★★★  ${c.name}의 전설 발동`, W / 2 + 60, 222);
+  bigText(title, W / 2 + 60, 268, 64, star >= 3 ? `hsl(${(c.t * 300) % 360},100%,68%)` : star === 2 ? '#ff80ab' : '#ffd54f');
   ctx.restore();
 }
 

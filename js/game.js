@@ -136,7 +136,7 @@ function resetPlayersForRound() {
     p.empDebuff = 0;
     p.laser = 0; p.chat = null; p.stickers = 0;
   }
-  G.badge = null; G.combo = null;
+  G.badge = null; G.combo = null; G.fx = [];
   G.barrels = []; G.satDown = -1; G.satT = 0; G.orbital = null;
   G.shells.length = G.pending.length = G.particles.length = G.rings.length = G.floaters.length = G.flashes.length = G.fields.length = G.poisons.length  = G.lightnings.length = G.events.length = 0;
   G.screenFlash = 0; G.shake = 0;
@@ -477,7 +477,7 @@ function withProc(k, fn) {
 function makeShell(owner, x, y, vx, vy, o = {}) {
   const st = owner.stats;
   return Object.assign({
-    x, y, vx, vy, owner, r: 4 * st.shellSize, age: 0, trailT: 0, bouncesLeft: st.bounces,
+    x, y, vx, vy, owner, r: 4 * Math.min(st.shellSize, 4.5), age: 0, trailT: 0, bouncesLeft: st.bounces,
     hops: G.rule === 'bouncy' ? 1 : 0,
     damage: st.damage * owner.dmgBoost, radius: st.blastRadius * owner.radiusBoost * mapBlast(), child: false, apex: false, split: false, dead: false,
     homeTarget: null, drilling: false, drilled: false, sawing: false, portalCd: 0, angle: 0
@@ -541,6 +541,7 @@ function fire(p, fromRemote = false) {
     const totalShots = st.shots + p.bonusShots;
     const perfect = isPerfect(pp);
     if (perfect) perfectFx(p);
+    muzzleFx(p, a);
     const volley = { multi: totalShots > 1, k: procFactor(totalShots) * (perfect ? PERFECT_BONUS : 1), perfect };
     for (let i = 0; i < totalShots; i++) {
       const spread = (st.buckshot > 0 || st.synGatling) ? rand(-3.2, 3.2) : (i > 0 ? rand(-1.0, 1.0) : 0);
@@ -750,6 +751,7 @@ function detonate(s, hit) {
   runHooks(owner, 'onDetonate', c, owner);
   explode(c, owner);
   withProc(s.k || 1, () => runHooks(owner, 'onExplode', c));
+  cardImpactFx(s, c);
 }
 function explode(c, attacker) {
   recordBlast(c.x, c.y, attacker);
@@ -803,6 +805,7 @@ function damageTank(p, amt, col = '#ff5252', attacker = null, uncapped = false) 
       Sfx.phoenix();
       burst(p.x, p.y - 16, 35, { colors: FIRE_COLORS, speed: 360, life: 0.9, size: 4, kind: 'spark' });
       G.rings.push({ x: p.x, y: p.y - 16, max: 110, t: 0, life: 0.45, color: '255,109,0' });
+      spawnFx('phoenix', p.x, p.y - 20, p, 1.4);
       G.floaters.push({ x: p.x, y: p.y - 75, text: '🔥 불사조 부활!', color: '#ff9100', t: 0, life: 1.4 });
       return;
     }
@@ -1296,6 +1299,7 @@ function update(raw) {
   if (G.state === 'aiming') updateActivePlayer(dt);
   updateWindStreaks(dt);
   updateBadge(raw);
+  updateFx(dt);
   if (G.cutin) { G.cutin.t += raw; if (G.cutin.t >= G.cutin.dur) G.cutin = null; }
   updateCamera(raw);
   G.satT += dt;
@@ -1696,6 +1700,7 @@ function drawShell(s) {
     ctx.restore();
     return;
   }
+  if (!s.child && !s.icon) drawGiantShell(s);
   ctx.fillStyle = s.isLava ? '#ff3d00' : (s.child ? '#ffd180' : '#ffffff');
   ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU);
   if (!s.iconSize) { ctx.fill(); ctx.strokeStyle = s.owner.color; ctx.lineWidth = 2; ctx.stroke(); }
@@ -1703,7 +1708,9 @@ function drawShell(s) {
     // 큰 아이콘(고래·망치)은 빙글빙글 돌지 않고 흔들리기만 함
     ctx.translate(s.x, s.y); ctx.rotate(s.iconSize ? Math.sin(s.age * 7) * 0.2 : s.age * 8);
     ctx.fillStyle = '#fff';
-    ctx.font = `${s.iconSize || 24}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
+    // 거대화 등으로 커진 포탄은 아이콘도 같이 커짐
+    const grow = s.child ? 1 : clamp(s.owner.stats.shellSize, 1, 2.4);
+    ctx.font = `${Math.round((s.iconSize || 24) * grow)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff';
     ctx.fillText(s.icon, 0, 0);
     ctx.restore();
     return;
@@ -1746,8 +1753,9 @@ function drawWorld() {
   drawPoisons();
   drawBarrels();
   drawSatellite();
-  for (const p of players) { drawTank(p); drawAngelAura(p); drawArmorPlate(p); drawStickers(p); }
+  for (const p of players) { drawTank(p); drawDecor(p); drawAngelAura(p); drawArmorPlate(p); drawStickers(p); }
   for (const f of G.fields) drawField(f);
+  drawFx();
   for (const ev of G.events) if (ev.draw) ev.draw(ctx);
   if (G.state === 'aiming') {
     const p = players[G.turn];

@@ -267,7 +267,11 @@ function drawSpiral(f) {
 function recordBlast(x, y, attacker) {
   if (G.blasts && attacker && G.blasts.id === attacker.id && G.blasts.list.length < 80) G.blasts.list.push({ x, y });
 }
-const FINALE_MARK = 0.75;
+const FINALE_MARK = 1.95, FINALE_TAIL = 1.55;
+const finaleSky = (f, i) => ({
+  x: clamp(f.x + ((i * 137) % 9 - 4) * 78 + Math.sin(i * 7.3) * 30, 40, WW - 40),
+  y: 190 + ((i * 89) % 5) * 52
+});
 function updateFinale(f) {
   if (f.t < 0) return true;
   if (!f.marks) {
@@ -278,47 +282,138 @@ function updateFinale(f) {
       if (pts.length < 24 && !pts.some(o => Math.hypot(o.x - q.x, o.y - q.y) < 40)) pts.push({ x: q.x, y: q.y });
     }
     // 폭발이 적었으면 착탄 지점 주변에 불꽃을 더 심음
-    for (let i = 0; pts.length < 7 && i < 12; i++) {
+    for (let i = 0; pts.length < 11 && i < 16; i++) {
       const x = clamp(f.x + (i % 2 ? 1 : -1) * (46 + i * 17), 14, WW - 14);
       pts.push({ x, y: groundAt(x) - 8 });
     }
     f.marks = pts; f.markAt = f.t;
     Sfx.siren();
   }
-  if (f.t >= f.markAt + FINALE_MARK && once(f, 'boom')) {
+  const t = f.t - f.markAt, n = f.marks.length;
+  // 북소리처럼 점점 빠르게 불이 켜짐
+  const lit = Math.min(n, Math.floor(((t / 0.8) ** 1.5) * n) + 1);
+  if (t < 0.9 && lit > (f.lit || 0)) { f.lit = lit; Sfx.thud(); G.shake = Math.max(G.shake, 4 + lit * 0.6); }
+  if (t >= 0.75 && once(f, 'launch')) Sfx.airstrike();
+  f.marks.forEach((q, i) => {
+    if (t < 1.3 + (i / n) * 0.55 || !once(f, 'sky' + i)) return;
+    const p = finaleSky(f, i);
+    burst(p.x, p.y, 22, { colors: [PRISM_COLORS[i % 7], '#ffffff'], speed: 300, life: 0.8, size: 3.5, grav: 0.35, kind: 'spark' });
+    G.flashes.push({ x: p.x, y: p.y, r: 70, t: 0, life: 0.22 });
+    if (i % 2 === 0) Sfx.pop();
+    G.shake = Math.max(G.shake, 10);
+  });
+  if (t >= FINALE_MARK && once(f, 'boom')) {
     for (const e of legendFoes(f.owner)) {
-      const n = f.marks.filter(q => Math.hypot(e.x - q.x, (e.y - 15) - q.y) < 72 + 18 * e.stats.tankScale).length;
-      if (n) legendHit(f.owner, e, 0.34 + Math.min(4, n - 1) * 0.07, f.lv, '#ff4081');
+      const c = f.marks.filter(q => Math.hypot(e.x - q.x, (e.y - 15) - q.y) < 72 + 18 * e.stats.tankScale).length;
+      if (c) legendHit(f.owner, e, 0.34 + Math.min(4, c - 1) * 0.07, f.lv, '#ff4081');
     }
-    for (const q of f.marks) crater(q.x, q.y, 52 + f.lv * 5, true);
-    Sfx.nuke(); G.screenFlash = 0.9; G.shake = Math.max(G.shake, 40);
-    toast(f.x, f.y - 150, '🎆 GRAND FINALE!', '#ffd740');
+    f.marks.forEach((q, i) => {
+      crater(q.x, q.y, 52 + f.lv * 5, true);
+      burst(q.x, q.y, 14, { colors: [PRISM_COLORS[i % 7], '#ffd740'], speed: 520, life: 1.0, size: 4, grav: 0.6, kind: 'spark' });
+    });
+    for (let i = 0; i < 4; i++) ringAt(f.x, f.y - 60, 220 + i * 110, i % 2 ? '255,64,129' : '255,215,64', 0.5 + i * 0.14);
+    Sfx.nuke(); Sfx.ko(); Sfx.victory(); G.screenFlash = 1; G.shake = Math.max(G.shake, 52);
   }
-  return f.t < f.markAt + FINALE_MARK + 0.8;
+  if (t >= FINALE_MARK + 0.35 && once(f, 'encore')) { Sfx.explosion(90); G.screenFlash = Math.max(G.screenFlash, 0.45); G.shake = Math.max(G.shake, 24); }
+  return t < FINALE_MARK + FINALE_TAIL;
+}
+// 국화 모양 대형 불꽃: 꼬리가 길게 늘어지며 퍼졌다가 아래로 흘러내림
+function chrysanthemum(x, y, R, age, color, spokes, spin) {
+  if (age < 0 || age > 1.2) return;
+  const k = 1 - (1 - clamp(age / 0.5, 0, 1)) ** 3, drip = age * age * 70;
+  ctx.globalAlpha = clamp((1.2 - age) / 0.55, 0, 1);
+  ctx.lineCap = 'round';
+  for (let j = 0; j < spokes; j++) {
+    const a = j / spokes * TAU + spin;
+    for (const [from, to, w, col] of [[0.45, 1, 4.5, color], [0.82, 1, 2, '#ffffff'], [0.2, 0.55, 2.5, color]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * R * k * from, y + Math.sin(a) * R * k * from + drip * from);
+      ctx.quadraticCurveTo(x + Math.cos(a) * R * k * (from + to) / 2, y + Math.sin(a) * R * k * (from + to) / 2 + drip * 0.5, x + Math.cos(a) * R * k * to, y + Math.sin(a) * R * k * to + drip * 1.4);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * R * k, y + Math.sin(a) * R * k + drip * 1.4, 3, 0, TAU); ctx.fill();
+  }
 }
 function drawFinale(f) {
   if (!f.marks) return;
-  const after = f.t - f.markAt - FINALE_MARK;
+  const t = f.t - f.markAt, after = t - FINALE_MARK, n = f.marks.length;
+  const star = cardStar(f.owner, 'finale');
   ctx.save();
-  f.marks.forEach((q, i) => {
-    const col = PRISM_COLORS[i % 7];
-    if (after < 0) {
-      const k = 1 + after / FINALE_MARK;
-      ctx.globalAlpha = 0.55 + 0.45 * Math.sin(f.t * 30 + i);
-      ctx.strokeStyle = col; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.arc(q.x, q.y, 44 - 26 * k, 0, TAU); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(q.x, q.y, 4 + 3 * k, 0, TAU); ctx.fill();
-    } else {
-      ctx.globalAlpha = clamp(1 - after / 0.8, 0, 1);
-      ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round';
-      const r = 100 * (1 - (1 - clamp(after / 0.55, 0, 1)) ** 3);
-      for (let j = 0; j < 12; j++) {
-        const a = j / 12 * TAU + i;
-        ctx.beginPath(); ctx.moveTo(q.x + Math.cos(a) * r * 0.55, q.y + Math.sin(a) * r * 0.55 + after * 40);
-        ctx.lineTo(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r + after * 60); ctx.stroke();
-      }
+  ctx.globalCompositeOperation = 'lighter';
+  if (after < 0) {
+    // 객석 조명: 하늘에서 흔들리는 스포트라이트
+    for (let i = 0; i < 2 + star; i++) {
+      const sx = f.x + (i - (1 + star) / 2) * 230, sway = Math.sin(t * 3.2 + i * 2) * 150;
+      ctx.globalAlpha = 0.13 * clamp(t / 0.4, 0, 1);
+      ctx.fillStyle = PRISM_COLORS[(i * 2) % 7];
+      ctx.beginPath(); ctx.moveTo(sx - 12, -200); ctx.lineTo(sx + 12, -200); ctx.lineTo(f.x + sway + 90, f.y + 20); ctx.lineTo(f.x + sway - 90, f.y + 20); ctx.fill();
     }
-  });
+    // 폭발 지점을 별자리처럼 이음
+    const lit = f.lit || 0;
+    ctx.globalAlpha = 0.8; ctx.strokeStyle = '#ffd740'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let i = 0; i < lit; i++) { const q = f.marks[i]; if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); }
+    ctx.stroke();
+    f.marks.slice(0, lit).forEach((q, i) => {
+      const beat = 1 + 0.25 * Math.sin(t * 22 + i);
+      ctx.globalAlpha = 1; ctx.strokeStyle = PRISM_COLORS[i % 7]; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(q.x, q.y, 22 * beat, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; starShape(q.x, q.y, 15 * beat, t * 4 + i);
+      // 불꽃 로켓이 하늘로
+      const rise = clamp((t - 0.75 - (i / n) * 0.55) / 0.55, 0, 1);
+      if (rise > 0 && rise < 1) {
+        const p = finaleSky(f, i), e = 1 - (1 - rise) ** 2;
+        const x = lerp(q.x, p.x, e), y = lerp(q.y, p.y, e);
+        const tx = lerp(q.x, p.x, Math.max(0, e - 0.2)), ty = lerp(q.y, p.y, Math.max(0, e - 0.2));
+        ctx.strokeStyle = PRISM_COLORS[i % 7]; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill();
+      }
+    });
+  } else {
+    // 모든 지점에서 빛기둥
+    const k = clamp(after / 0.65, 0, 1);
+    f.marks.forEach((q, i) => {
+      if (k >= 1) return;
+      const w = 52 * (1 - k) * (1 + 0.15 * Math.sin(after * 60 + i));
+      for (const [mul, col, al] of [[1.7, PRISM_COLORS[i % 7], 0.35], [0.8, PRISM_COLORS[i % 7], 0.75], [0.28, '#ffffff', 0.95]]) {
+        ctx.globalAlpha = al * (1 - k); ctx.fillStyle = col; ctx.fillRect(q.x - w * mul / 2, q.y - 640, w * mul, 660);
+      }
+    });
+  }
+  // 하늘에 연달아 피는 불꽃
+  for (let i = 0; i < n; i++) {
+    const p = finaleSky(f, i);
+    chrysanthemum(p.x, p.y, 78 + (i % 3) * 16, t - 1.3 - (i / n) * 0.55, PRISM_COLORS[i % 7], 14, i);
+  }
+  const cy = Math.max(290, f.y - 300);
+  chrysanthemum(f.x, cy, 330, after, '#ffd740', 30, 0.1);
+  chrysanthemum(f.x, cy, 225, after - 0.12, '#ff4081', 24, 0.25);
+  chrysanthemum(f.x, cy, 130, after - 0.24, '#40c4ff', 18, 0);
+  // 앵콜 불꽃 (별이 많을수록 더 많이)
+  for (let i = 0; i < 2 + (star - 1) * 3; i++) {
+    const side = i % 2 ? 1 : -1;
+    chrysanthemum(f.x + side * (250 + Math.floor(i / 2) * 130), cy - 20 + (i % 3) * 70, 150, after - 0.35 - i * 0.07, PRISM_COLORS[(i * 3) % 7], 20, i);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // 색종이
+  if (after > 0) {
+    ctx.globalAlpha = clamp((FINALE_TAIL - after) / 0.4, 0, 1);
+    for (let i = 0; i < 110; i++) {
+      const x = f.x + ((i * 73) % 900) - 450 + Math.sin(after * 5 + i) * 22;
+      const y = cy - 190 + ((i * 41) % 260) + after * (170 + (i % 7) * 38);
+      ctx.fillStyle = PRISM_COLORS[i % 7]; ctx.fillRect(x, y, 5 + 6 * Math.abs(Math.sin(after * 9 + i)), 9);
+    }
+  }
+  // 글자가 한 마디씩 찍힘
+  ctx.globalAlpha = clamp((FINALE_MARK + FINALE_TAIL - t) / 0.35, 0, 1);
+  const ty = Math.max(230, f.y - 400), mid = clamp(f.x, 450, WW - 450); // 맵 끝에서도 글자가 잘리지 않게
+  if (after < 0) {
+    if (t > 0.2) stamp('GRAND', mid - 175, ty, 76, '#ffd740', t - 0.2, -0.06);
+    if (t > 0.65) stamp('FINALE', mid + 175, ty + 14, 76, '#ffd740', t - 0.65, 0.05);
+  } else {
+    stamp('GRAND FINALE!!', mid, cy + 25, 104, '#ff4081', after, -0.05);
+  }
   ctx.restore();
 }
 
@@ -536,7 +631,8 @@ function drawCircle8(f) {
     ctx.restore();
     if (f.t < METEOR_START) {
       ctx.globalAlpha = 1;
-      bigText(`${Math.min(8, Math.floor(rings))} 서클`, cx, cy - 215, 46, '#e1bee7');
+      const shown = Math.min(8, Math.floor(rings));
+      bigText(`${shown === 8 ? 7 + cardStar(f.owner, 'circle8') : shown} 서클`, cx, cy - 215, 46, '#e1bee7');
     } else {
       ctx.globalAlpha = fade; bigText('메 · 테 · 오', cx, cy - 215, 66, '#ffab40');
     }
@@ -617,7 +713,8 @@ function drawKiBeam(f) {
     const w = (96 + f.lv * 12) * fade * (1 + Math.sin(f.t * 53) * 0.07);
     ctx.globalCompositeOperation = 'lighter';
     ctx.translate(f.line.a.x, f.line.a.y); ctx.rotate(f.line.ang);
-    for (const [mul, col] of [[1.5, 'rgba(41,98,255,0.35)'], [1, 'rgba(64,196,255,0.65)'], [0.6, 'rgba(179,229,252,0.85)'], [0.27, '#ffffff']]) {
+    const gold = cardStar(f.owner, 'kibeam') >= 3;
+    for (const [mul, col] of [[1.5, gold ? 'rgba(255,111,0,0.4)' : 'rgba(41,98,255,0.35)'], [1, gold ? 'rgba(255,196,0,0.7)' : 'rgba(64,196,255,0.65)'], [0.6, gold ? 'rgba(255,241,160,0.9)' : 'rgba(179,229,252,0.85)'], [0.27, '#ffffff']]) {
       ctx.fillStyle = col; rr(0, -w * mul / 2, Math.max(w * mul, f.line.reach * grow), w * mul, w * mul / 2); ctx.fill();
       ctx.beginPath(); ctx.arc(0, 0, w * mul * 0.75, 0, TAU); ctx.fill();
     }

@@ -457,8 +457,8 @@ const CARD_DEFS = {
   },
   giant: {
     icon: '🦖', name: '거대화', short: '거대', cat: '탱크 개조', color: '#ffa726',
-    desc: ['최대 체력·폭발 반경 ×1.35 증가', '★중첩: 초거대 보스 탱크로 진화'],
-    apply(s) { s.maxHp *= 1.35; s.blastRadius *= 1.35; s.tankScale *= 1.35; s.shellSize *= 1.2; }
+    desc: ['체력·폭발 반경 ×1.35 · 포탄도 거대화', '★중첩: 장갑·가시·포신을 두른 보스 탱크'],
+    apply(s) { s.maxHp *= 1.35; s.blastRadius *= 1.35; s.tankScale *= 1.35; s.shellSize *= 1.45; }
   },
   glass: {
     icon: '🔮', name: '유리 대포', short: '유리대포', cat: '하이리스크', color: '#e040fb', curse: true,

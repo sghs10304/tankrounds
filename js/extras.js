@@ -26,8 +26,8 @@ const DEAL_COSTS = {
   fuel: { text: '이동 연료 -55%', apply(s) { s.maxFuel = Math.round(s.maxFuel * 0.45); } }
 };
 const DEAL_CHANCE = 0.05;
-// 선택창에 전설이 1장 섞일 확률 (악마의 거래까지 합치면 약 30%)
-const LEGEND_SCREEN_CHANCE = 0.28;
+// 선택창에 전설이 1장 섞일 확률 (악마의 거래·보장까지 합치면 약 20%)
+const LEGEND_SCREEN_CHANCE = 0.12;
 const LEGEND_PITY = 8; // 전설이 없는 선택창이 이만큼 이어지면 다음에 1장 보장
 
 // 패배자 컴백 보너스 확률 (합계 100)
