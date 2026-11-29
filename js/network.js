@@ -9,7 +9,7 @@ const BROKER_URLS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt'
 ];
-const TOPIC_PREFIX = 'tankrounds/v12/room/';
+const TOPIC_PREFIX = 'tankrounds/v13/room/';
 
 const Net = {
   active: false,
@@ -408,7 +408,7 @@ const Net = {
         beginTurn(msg.turn, msg.wind, msg.seed);
         updateCamera(0, true);
         const b = BIOME_DEFS[G.biome];
-        const sub = G.round === 1 ? `⚡ 초고속 1R (체력 50) · ${b.icon} ${b.name}` : G.round === 2 ? `⚡ 스피드 2R (체력 90) · ${b.icon} ${b.name}` : G.round === 3 ? `⚡ 3R (체력 120) · ${b.icon} ${b.name}` : `${b.icon} ${b.name} · ${players[G.turn].name} 선공`;
+        const sub = G.round === 1 ? `⚡ 초고속 1R (체력 80) · ${b.icon} ${b.name}` : G.round === 2 ? `⚡ 스피드 2R (체력 115) · ${b.icon} ${b.name}` : G.round === 3 ? `⚡ 3R (체력 150) · ${b.icon} ${b.name}` : `${b.icon} ${b.name} · ${players[G.turn].name} 선공`;
         showRoundBanner(sub);
         break;
       }
@@ -493,7 +493,16 @@ const Net = {
         }
         break;
       }
+      case 'vote': {
+        receiveVote(msg.id, msg.v);
+        break;
+      }
+      case 'voteResult': {
+        applyVoteResult(msg.pick, msg.tied);
+        break;
+      }
       case 'cardChoices': {
+        if (G.vote && G.vote.pick !== null) WINS_TO_MATCH = G.vote.pick;
         G.choices = msg.choices;
         G.deal = msg.deal || null;
         G.comeback = !!msg.comeback;

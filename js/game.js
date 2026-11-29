@@ -17,7 +17,7 @@ function makePlayer(i) {
     x: 0, y: 0, vx: 0, vy: 0, air: false, tilt: 0, hp: 150, roundMaxHp: 150, alive: true,
     angle: d.startAngle, side: d.startAngle < 90 ? 1 : -1,
     lastShotAngle: null, lastShotPower: null,
-    dmgBoost: 1, radiusBoost: 1, bonusShots: 0, turnDmgTaken: 0,
+    dmgBoost: 1, radiusBoost: 1, bonusShots: 0, turnDmgTaken: 0, lossStreak: 0,
     phoenixCharges: 0, empDebuff: 0, deals: [], hpLag: 0, rerolls: 1, laser: 0, chat: null, legendDry: 0,
     power: 55, charging: false, chargeT: 0, charge: 0, fuel: 0,
     recoil: 0, hitFlash: 0, wheel: 0, tread: 0, lastX: 0
@@ -44,6 +44,7 @@ const G = {
   events: [],
   shake: 0, screenFlash: 0, banner: null, settleT: 0, resolveT: 0,
   choices: [], sel: 1, picked: -1, cardLoser: 0, cardQueue: [], winner: -1,
+  procScale: 1, vote: null,
 };
 
 function setState(s) {
@@ -114,8 +115,9 @@ function generateSkyGimmicksData() {
 }
 
 function getRoundMaxHp(p) {
-  // 4라운드부터는 라운드마다 체력이 크게 늘어 증강을 오래 써볼 수 있음 (최대 3배)
-  const base = G.round === 1 ? 50 : G.round === 2 ? 90 : G.round === 3 ? 120 : p.stats.maxHp * Math.min(3, 1.35 + 0.35 * (G.round - 4));
+  // 강한 카드가 터져도 몇 턴은 주고받도록 체력을 넉넉하게 (체력 카드는 1라운드부터 반영)
+  const early = [80, 115, 150][G.round - 1];
+  const base = early ? early * p.stats.maxHp / 150 : p.stats.maxHp * Math.min(2.4, 1.4 + 0.25 * (G.round - 4));
   return Math.max(20, Math.round(base * 0.75 ** p.deals.filter(d => d === 'hp').length));
 }
 
@@ -134,7 +136,7 @@ function resetPlayersForRound() {
     p.laser = 0; p.chat = null;
   }
   G.barrels = []; G.satDown = -1; G.satT = 0; G.orbital = null;
-  G.shells.length = G.pending.length = G.particles.length = G.rings.length = G.floaters.length = G.flashes.length = G.fields.length = G.poisons.length = G.mines.length = G.lightnings.length = G.events.length = 0;
+  G.shells.length = G.pending.length = G.particles.length = G.rings.length = G.floaters.length = G.flashes.length = G.fields.length = G.poisons.length  = G.lightnings.length = G.events.length = 0;
   G.screenFlash = 0; G.shake = 0;
   G.cutin = null; cam.follow = null;
   G.slowmo = 0; G.nukeFx = null; G.ghost = false;
@@ -196,7 +198,8 @@ function startMatch(mode = '1v1') {
   G.bot = null; G.legendCool = 0; G.camClose = false;
   G.teamScores = [0, 0];
   G.round = 0; G.nextFirst = 0; G.winner = -1; G.localHintShown = false;
-  startRound();
+  G.banner = null; G.cardQueue = []; G.comebackIds = [];
+  startVote();
 }
 
 function startRound() {
@@ -217,7 +220,7 @@ function startRound() {
   beginTurn(G.nextFirst, wind, seed);
   const b = BIOME_DEFS[G.biome];
   const modeLabel = G.mode === '2v2' ? ' [2:2 팀전]' : (G.mode === 'ffa4' ? ' [4인 난투]' : '');
-  const sub = G.round === 1 ? `⚡ 초고속 1R (체력 50) · ${b.icon} ${b.name}${modeLabel}` : G.round === 2 ? `⚡ 스피드 2R (체력 90) · ${b.icon} ${b.name}${modeLabel}` : G.round === 3 ? `⚡ 3R (체력 120) · ${b.icon} ${b.name}${modeLabel}` : `${b.icon} ${b.name}${modeLabel} · ${players[G.nextFirst].name} 선공`;
+  const sub = G.round === 1 ? `⚡ 초고속 1R (체력 80) · ${b.icon} ${b.name}${modeLabel}` : G.round === 2 ? `⚡ 스피드 2R (체력 115) · ${b.icon} ${b.name}${modeLabel}` : G.round === 3 ? `⚡ 3R (체력 150) · ${b.icon} ${b.name}${modeLabel}` : `${b.icon} ${b.name}${modeLabel} · ${players[G.nextFirst].name} 선공`;
   showRoundBanner(sub);
 }
 
@@ -230,7 +233,7 @@ function showRoundBanner(sub) {
 function applySuddenDeath() {
   if (G.turnCount <= sdStart()) return;
   const sdLevel = G.turnCount - sdStart();
-  const sdDmg = 8 + sdLevel * 4;
+  const sdDmg = 12 + sdLevel * 8;
   for (const pl of players) {
     if (pl.alive) {
       damageTank(pl, sdDmg, '#ff1744', null);
@@ -302,11 +305,6 @@ function beginTurn(i, forcedWind = null, forcedSeed = null) {
     }
     pz.turnsLeft--;
     if (pz.turnsLeft <= 0) G.poisons.splice(idx, 1);
-  }
-
-  for (let idx = G.mines.length - 1; idx >= 0; idx--) {
-    G.mines[idx].life--;
-    if (G.mines[idx].life <= 0) G.mines.splice(idx, 1);
   }
 
   dropBarrels();
@@ -437,18 +435,6 @@ function updateTank(p, dt) {
     }
   }
 
-  if (p.alive) {
-    for (let i = G.mines.length - 1; i >= 0; i--) {
-      const m = G.mines[i];
-      const owner = players[m.ownerId];
-      if (!isHostile(owner, p)) continue;
-      if (Math.hypot(p.x - m.x, p.y - m.y) < 28 * s) {
-        G.mines.splice(i, 1);
-        explode({ x: m.x, y: m.y, radius: m.radius, damage: m.damage }, owner);
-      }
-    }
-  }
-
   const tg = Terrain.sampleTank(p.x, s).tilt;
   p.tilt += (tg - p.tilt) * (1 - Math.exp(-(p.air ? 8 : 24) * dt));
   const dx = p.x - p.lastX; p.lastX = p.x;
@@ -464,6 +450,27 @@ function tanksSettled() {
 }
 
 /* ============================ 발사 & 충돌 & 폭발 로직 ============================ */
+const TURN_DAMAGE_CAP = 0.65;
+// 모든 탄이 카드 능력을 발동하는 대신, 탄이 많을수록 한 발의 능력 피해는 낮아짐
+const procFactor = n => Math.pow(Math.max(1, n), -0.35);
+// 능력으로 생긴 피해(바로 주는 것과 나중에 터지는 것 모두)에 배율 k 를 적용
+function withProc(k, fn) {
+  const marks = [G.pending.length, G.shells.length, G.fields.length, G.poisons.length];
+  const prev = G.procScale;
+  G.procScale = k;
+  const result = fn();
+  G.procScale = prev;
+  if (k !== 1) {
+    for (let i = marks[0]; i < G.pending.length; i++) {
+      const d = G.pending[i].custom || G.pending[i].chainBoom;
+      if (d) d.damage *= k;
+    }
+    for (let i = marks[1]; i < G.shells.length; i++) if (G.shells[i].child) G.shells[i].damage *= k;
+    for (let i = marks[2]; i < G.fields.length; i++) if (!LEGEND_FIELDS[G.fields[i].type]) G.fields[i].k = k;
+    for (let i = marks[3]; i < G.poisons.length; i++) G.poisons[i].dmg *= k;
+  }
+  return result;
+}
 function makeShell(owner, x, y, vx, vy, o = {}) {
   const st = owner.stats;
   return Object.assign({
@@ -524,9 +531,9 @@ function fire(p, fromRemote = false) {
     showBanner('💥 불발탄 발생!', '2% 확률 포신 내부 점화!', '#ff5252', 1.5);
   } else {
     const totalShots = st.shots + p.bonusShots;
-    const volley = { used: false, radius: 0, multi: totalShots > 1 };
+    const volley = { multi: totalShots > 1, k: procFactor(totalShots) };
     for (let i = 0; i < totalShots; i++) {
-      const spread = (st.buckshot > 0 || st.synGatling) ? rand(-5.5, 5.5) : (i > 0 ? rand(-1.0, 1.0) : 0);
+      const spread = (st.buckshot > 0 || st.synGatling) ? rand(-3.2, 3.2) : (i > 0 ? rand(-1.0, 1.0) : 0);
       G.pending.push({ t: i * st.shotDelay, owner: p, angle: a + spread * Math.PI / 180, power: pp, volley });
     }
   }
@@ -548,12 +555,9 @@ function spawnShell(owner, angle, power, opts = {}) {
   const extra = opts.isDrawNuke ? {
     r: 12, radius: 520, damage: 9999, isDrawNuke: true, isLava: true
   } : {};
-  const shell = makeShell(owner, m.x, m.y, Math.cos(angle) * sp, -Math.sin(angle) * sp, Object.assign({ angle, volley: opts.volley }, extra));
-  if (shell.volley) {
-    shell.volley.radius = Math.max(shell.volley.radius, shell.radius);
-    // 탄이 여러 발이면 한 발당 폭발 범위가 조금 작아짐
-    if (shell.volley.multi) shell.radius *= st.buckshot ? 0.72 : 0.84;
-  }
+  const shell = makeShell(owner, m.x, m.y, Math.cos(angle) * sp, -Math.sin(angle) * sp, Object.assign({ angle, volley: opts.volley, k: opts.volley ? opts.volley.k : 1 }, extra));
+  // 탄이 여러 발이면 한 발당 폭발 범위가 조금 작아짐
+  if (shell.volley && shell.volley.multi) shell.radius *= st.buckshot ? 0.72 : 0.84;
   if (!opts.isDrawNuke) runHooks(owner, 'onFire', shell);
   G.shells.push(shell);
   owner.recoil = 1;
@@ -605,12 +609,11 @@ function stepShell(s, dt) {
   const owner = s.owner;
   s.age += dt;
   if (s.portalCd > 0) s.portalCd -= dt;
-  if (s.drilling) return stepDrill(s, dt);
   if (s.sawing) return stepSawblade(s, dt);
 
   const ox = s.x, oy = s.y;
   s.vx += G.wind * G.windAccel * dt; s.vy += G.gravity * dt;
-  runHooks(owner, 'onUpdate', s, dt);
+  withProc(s.k || 1, () => runHooks(owner, 'onUpdate', s, dt));
   s.x += s.vx * dt; s.y += s.vy * dt;
   s.trailT += dt;
   while (s.trailT > 0.022) {
@@ -698,40 +701,6 @@ function stepSawblade(s, dt) {
   }
   return true;
 }
-function stepDrill(s, dt) {
-  let remain = s.drillSpeed * dt;
-  while (remain > 0) {
-    const st = Math.min(3, remain); remain -= st;
-    // 땅속에서 가장 가까운 적을 향해 방향 전환
-    const e = enemyTank(s.owner, s.x, s.y);
-    if (e) {
-      const cur = Math.atan2(s.dy, s.dx);
-      let d = Math.atan2(e.y - 14 * e.stats.tankScale - s.y, e.x - s.x) - cur;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      const na = cur + clamp(d, -0.022 * st, 0.022 * st);
-      s.dx = Math.cos(na); s.dy = Math.sin(na);
-    }
-    s.x += s.dx * st; s.y += s.dy * st; s.drillLeft -= st; s.drillDug += st; s.drillAcc += st;
-    s.damage = s.baseDamage * (1 + 0.4 * Math.min(1, s.drillDug / 220));
-    for (const p of players) {
-      if (p.alive && isHostile(s.owner, p) && hitsTank(s.x, s.y, s.r + 8, p)) { Sfx.hit(); detonate(s, { type: 'tank', tank: p }); return false; }
-    }
-    if (s.drillAcc >= 5) {
-      s.drillAcc = 0;
-      Terrain.carve(s.x, s.y, s.drillR);
-      P(s.x, s.y, fxRand(-90, 90), fxRand(-120, 20), { life: 0.5, size: 3, color: getDirtColors()[(Math.random() * 4) | 0], kind: 'debris', ground: true });
-    }
-    const drum = barrelHit(s.x, s.y, s.r);
-    if (drum) drum.fuse = 0.05;
-    if (s.drillLeft <= 0 || Terrain.isSteel(s.x, s.y) || s.y >= H - BEDROCK || s.x < 0 || s.x >= WW) { detonate(s, { type: 'terrain' }); return false; }
-    const lx = s.x + s.dx * (s.drillR + 3), ly = s.y + s.dy * (s.drillR + 3);
-    if (s.drillDug > 30 && !Terrain.solid(lx, ly)) {
-      s.drilling = false; s.vx = s.dx * s.drillSpeed; s.vy = s.dy * s.drillSpeed; return true;
-    }
-  }
-  G.shake = Math.max(G.shake, 2.5);
-  return true;
-}
 function detonate(s, hit) {
   const owner = s.owner;
   if (s.isDrawNuke) {
@@ -755,14 +724,9 @@ function detonate(s, hit) {
   if (s.ghost) { explode(c, owner); return; }
   if (G.orbital === owner) fireOrbitalLaser(s.x);
   awakenBlast(s);
-  if (s.volley) {
-    s.child = s.volley.used; // 먼저 착탄한 한 발만 카드 능력 발동
-    s.volley.used = true;
-  }
   runHooks(owner, 'onDetonate', c, owner);
   explode(c, owner);
-  if (s.volley && !s.child) c.radius = Math.max(c.radius, s.volley.radius);
-  runHooks(owner, 'onExplode', c);
+  withProc(s.k || 1, () => runHooks(owner, 'onExplode', c));
 }
 function explode(c, attacker) {
   const { x, y, radius, damage } = c;
@@ -786,7 +750,9 @@ function explode(c, attacker) {
 }
 function damageTank(p, amt, col = '#ff5252', attacker = null, uncapped = false) {
   if (!p.alive) return;
-  const cap = uncapped ? Infinity : (G.round <= 3) ? p.roundMaxHp : Math.round(p.roundMaxHp * 0.75);
+  // 한 턴에 최대 체력의 65%까지만: 어떤 조합도 한 방에는 못 끝냄
+  const cap = uncapped ? Infinity : Math.round(p.roundMaxHp * TURN_DAMAGE_CAP);
+  amt *= G.procScale;
   const remainCap = Math.max(0, cap - p.turnDmgTaken);
   if (attacker && p.stats.armor > 0) {
     amt *= Math.max(0.45, Math.pow(0.82, p.stats.armor) * (p.stats.synFortress ? 0.85 : 1));
@@ -852,6 +818,7 @@ function updateFields(dt) {
   for (let i = G.fields.length - 1; i >= 0; i--) {
     const f = G.fields[i];
     f.t += dt;
+    G.procScale = f.k || 1;
     const special = LEGEND_FIELDS[f.type];
     if (special) {
       if (f.t >= 0 && !special.update(f, dt)) G.fields.splice(i, 1);
@@ -881,57 +848,6 @@ function updateFields(dt) {
       }
       continue;
     }
-    if (f.type === 'balloon') {
-      const e = f.target;
-      if (e.alive && f.t < f.life) {
-        e.air = true; e.vy = 0;
-        e.y = Math.max(170, e.y - 230 * dt);
-      } else {
-        G.fields.splice(i, 1);
-        if (e.alive) {
-          e.vy = 420;
-          Sfx.pop();
-          damageTank(e, f.damage, '#ff80ab', f.owner);
-        }
-      }
-      continue;
-    }
-    if (f.type === 'ufo') {
-      const e = enemyTank(f.owner, f.x, f.y + 210);
-      if (e && Math.abs(e.x - f.x) < f.R) {
-        e.air = true;
-        if (f.t < f.life * 0.68) {
-          e.y = Math.max(150, e.y - 340 * dt);
-          e.vy = 0;
-          e.x += (f.x - e.x) * 4.5 * dt;
-          const maxBeam = 6 + (f.power - 1) * 5;
-          if (f.beamTotal < maxBeam) {
-            f.beamAcc += (7 + (f.power - 1) * 4) * dt;
-            if (f.beamAcc >= 3) {
-              const deal = Math.min(Math.round(f.beamAcc), maxBeam - f.beamTotal);
-              if (deal > 0) {
-                damageTank(e, deal, '#ea80fc', f.owner);
-                f.beamTotal += deal;
-              }
-              f.beamAcc = 0;
-            }
-          }
-          P(e.x + fxRand(-18, 18), e.y - 16, fxRand(-40, 40), fxRand(-80, -20), { life: 0.35, size: 3, color: '#ea80fc', grav: 0, kind: 'spark' });
-        } else {
-          e.vy = 780;
-          if (!f.slammed) {
-            f.slammed = true;
-            const slamDmg = 11 + (f.power - 1) * 7;
-            damageTank(e, slamDmg, '#ff4081', f.owner);
-            G.floaters.push({ x: e.x, y: e.y - 72, text: '🛸 강제 추락!', color: '#ea80fc', t: 0, life: 1.2 });
-            G.shake = Math.max(G.shake, 14);
-          }
-        }
-      }
-      if (f.t >= f.life) G.fields.splice(i, 1);
-      continue;
-    }
-
     f.rot += dt * 6;
     const k = Math.min(1, f.t / 0.3) * Math.min(1, (f.life - f.t) / 0.35);
     for (const p of players) {
@@ -972,6 +888,7 @@ function updateFields(dt) {
       G.fields.splice(i, 1);
     }
   }
+  G.procScale = 1;
 }
 
 /* ============================ 입력 (로컬 2인/4인 + 온라인 멀티) ============================ */
@@ -1004,6 +921,12 @@ canvas.addEventListener('mousemove', e => {
     }
     return;
   }
+  if (G.state === 'vote') {
+    const v = getCanvasCoords(e.clientX, e.clientY), i = voteBoxAt(v.x, v.y);
+    canvas.style.cursor = i !== -1 && currentVoter() !== null ? 'pointer' : 'default';
+    if (i !== -1 && G.vote.pick === null && i !== G.vote.sel) { G.vote.sel = i; Sfx.cardMove(); }
+    return;
+  }
   if (G.state !== 'title') {
     if (hoverTitleBtn !== -1) { hoverTitleBtn = -1; canvas.style.cursor = 'default'; }
     return;
@@ -1030,6 +953,11 @@ canvas.addEventListener('click', e => {
       return;
     }
     canvas.style.cursor = 'default'; pickCard(i);
+    return;
+  }
+  if (G.state === 'vote') {
+    const i = voteBoxAt(x, y);
+    if (i !== -1) castVote(i);
     return;
   }
   if (G.state === 'title') { menuClick(x, y); return; }
@@ -1109,6 +1037,9 @@ function onKeyDown(code) {
       }
       break;
     }
+    case 'vote':
+      voteKey(code);
+      break;
     case 'cards': {
       if (G.stateT < 0.5) break;
       if (!humanCanPick()) break;
@@ -1260,9 +1191,7 @@ function endRound() {
     G.winner = winTeam;
     const losers = players.filter(p => p.team === loseTeam);
     G.nextFirst = losers[0].id;
-    G.comebackIds = losers.map(p => p.id);
-    G.cardQueue = G.comebackIds.concat(players.filter(p => p.team === winTeam).map(p => p.id));
-    G.cardLoser = G.cardQueue[0];
+    queueLoserDraft(losers);
     setState('roundEnd');
     return;
   }
@@ -1273,9 +1202,7 @@ function endRound() {
   G.winner = winner;
   const losers = players.filter(p => p.id !== winner);
   G.nextFirst = losers[0].id;
-  G.comebackIds = losers.map(p => p.id);
-  G.cardQueue = G.comebackIds.concat(winner);
-  G.cardLoser = G.cardQueue[0];
+  queueLoserDraft(losers);
   setState('roundEnd');
 }
 
@@ -1364,7 +1291,7 @@ function update(raw) {
             G.shells.push(makeShell(q.owner, c.x, skyDrop(c.y), c.vx, c.vy, { damage: c.damage, radius: c.radius, child: true, r: c.r || 3.5, icon: c.icon, iconSize: c.size, hops: (c.hops || 0) + (G.rule === 'bouncy' ? 1 : 0) }));
           } else if (q.chainBoom) {
             const cb = q.chainBoom;
-            explode({ x: cb.x, y: Terrain.h(cb.x), radius: cb.radius, damage: cb.damage }, q.owner);
+            explode({ x: cb.x, y: cb.y !== undefined ? cb.y : Terrain.h(cb.x), radius: cb.radius, damage: cb.damage, noCarve: cb.noCarve }, q.owner);
           } else if (q.owner.alive) {
             spawnShell(q.owner, q.angle, q.power, Object.assign({ isDrawNuke: q.isDrawNuke, isMisfire: q.isMisfire }, q.volley ? { volley: q.volley } : null));
           }
@@ -1374,7 +1301,7 @@ function update(raw) {
       for (let i = 0; i < n; i++) updateShells(h);
       const busy = G.pending.length || G.shells.length || G.fields.length || G.barrels.some(b => b.fuse > 0) || !tanksSettled();
       G.settleT = busy ? 0 : G.settleT + dt;
-      if (G.settleT > 0.7 || G.resolveT > 10) finishResolve();
+      if (G.settleT > 0.7 || G.resolveT > 16) finishResolve();
       break;
     }
     case 'roundEnd':
@@ -1397,6 +1324,9 @@ function update(raw) {
         // 무승부(G.winner === -1)이거나 매치가 아직 안 끝났으면 카드 선택창 오픈!
         openCards();
       }
+      break;
+    case 'vote':
+      updateVote();
       break;
     case 'cards':
       if (aiOn() && G.cardLoser === AI_ID && G.stateT > 1.7) pickCard(botCardChoice());
@@ -1474,6 +1404,25 @@ function makeBackground(biomeKey = 'grass') {
   return c;
 }
 let BG = null;
+
+// 장갑 카드를 가진 탱크는 방어막이 보임
+function drawArmorPlate(p) {
+  if (!p.alive || !p.stats.armor || p.stats.angel) return;
+  const s = p.stats.tankScale, lv = Math.min(5, p.stats.armor);
+  ctx.save();
+  ctx.translate(p.x, p.y - 17 * s);
+  ctx.globalAlpha = 0.45 + 0.1 * Math.sin(G.time * 3);
+  ctx.strokeStyle = '#b3e5fc'; ctx.lineWidth = 1.5 + lv * 0.8;
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    for (let i = -2; i <= 2; i++) {
+      const a = (side > 0 ? 0 : Math.PI) + i * 0.36;
+      ctx.lineTo(Math.cos(a) * 37 * s, Math.sin(a) * 31 * s);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 
 function drawTank(p) {
   const s = p.stats.tankScale, tl = tankTilt(p), alive = p.alive, flash = p.hitFlash > 0;
@@ -1659,22 +1608,13 @@ function drawSkyGimmicks() {
   }
 }
 
-function drawMinesAndPoisons() {
+function drawPoisons() {
   for (const pz of G.poisons) {
     ctx.save();
     ctx.fillStyle = 'rgba(118, 255, 3, 0.22)';
     ctx.beginPath(); ctx.arc(pz.x, pz.y, pz.r, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(118, 255, 3, 0.55)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
     ctx.beginPath(); ctx.arc(pz.x, pz.y, pz.r, 0, TAU); ctx.stroke();
-    ctx.restore();
-  }
-  for (const m of G.mines) {
-    ctx.save();
-    ctx.translate(m.x, m.y);
-    ctx.fillStyle = '#37474f';
-    ctx.beginPath(); ctx.arc(0, 0, 8, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = Math.sin(G.time * 10) > 0 ? '#ff1744' : '#ff8a80';
-    ctx.beginPath(); ctx.arc(0, -5, 3, 0, TAU); ctx.fill();
     ctx.restore();
   }
 }
@@ -1699,32 +1639,6 @@ function drawField(f) {
     ctx.restore();
     return;
   }
-  if (f.type === 'balloon') {
-    const e = f.target, y = e.y - 90 + Math.sin(f.t * 5) * 4;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(e.x, e.y - 30); ctx.lineTo(e.x, y); ctx.stroke();
-    ctx.font = `40px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-    ctx.fillText('🎈', e.x, y);
-    ctx.restore();
-    return;
-  }
-  if (f.type === 'ufo') {
-    ctx.save();
-    ctx.translate(f.x, f.y);
-    const g = ctx.createLinearGradient(0, 0, 0, 260);
-    g.addColorStop(0, 'rgba(234, 128, 252, 0.5)');
-    g.addColorStop(1, 'rgba(234, 128, 252, 0)');
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.moveTo(-25, 10); ctx.lineTo(25, 10); ctx.lineTo(120, 260); ctx.lineTo(-120, 260); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#b0bec5';
-    ctx.beginPath(); ctx.ellipse(0, 0, 44, 14, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#ea80fc';
-    ctx.beginPath(); ctx.arc(0, -6, 20, Math.PI, 0); ctx.fill();
-    ctx.restore();
-    return;
-  }
-
   const k = Math.min(1, f.t / 0.3) * Math.min(1, (f.life - f.t) / 0.35), R = 64 * k;
   ctx.save();
   ctx.strokeStyle = 'rgba(190,150,255,0.25)'; ctx.lineWidth = 2; ctx.setLineDash([8, 10]);
@@ -1799,10 +1713,10 @@ function drawWorld() {
 
   drawSkyGimmicks();
   ctx.drawImage(Terrain.cv, 0, 0);
-  drawMinesAndPoisons();
+  drawPoisons();
   drawBarrels();
   drawSatellite();
-  for (const p of players) { drawTank(p); drawAngelAura(p); }
+  for (const p of players) { drawTank(p); drawAngelAura(p); drawArmorPlate(p); }
   for (const f of G.fields) drawField(f);
   for (const ev of G.events) if (ev.draw) ev.draw(ctx);
   if (G.state === 'aiming') {
@@ -2189,7 +2103,10 @@ function drawCards() {
 
   ctx.textAlign = 'center';
   ctx.font = `900 46px ${FONT}`; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
-  const head = isMyPick ? `${loser.name} 카드를 고르세요!${remainCnt > 1 ? ` (대기 ${remainCnt}명)` : ''}` : `${loser.name}님이 카드를 고르는 중...`;
+  const mineLeft = G.cardQueue.filter(id => id === G.cardLoser).length;
+  const waiting = new Set(G.cardQueue.filter(id => id !== G.cardLoser)).size;
+  const extra = `${mineLeft > 1 ? ' (2장 중 첫 번째)' : ''}${waiting ? ` · 대기 ${waiting}명` : ''}`;
+  const head = isMyPick ? `${loser.name} 카드를 고르세요!${extra}` : `${loser.name}님이 카드를 고르는 중...${extra}`;
   ctx.strokeText(head, W / 2, 98); ctx.fillStyle = loser.color; ctx.fillText(head, W / 2, 98);
   ctx.font = `18px ${FONT}`; ctx.fillStyle = '#c8ccec';
   ctx.fillText(G.pity ? '🌟 오랜 기다림 끝에... 전설 카드 보장!' : G.deal ? '😈 악마의 거래 등장! 대가를 치르면 전설 카드를 얻습니다 (대가는 계속 유지)' : '특정 카드 2종을 조합하면 강력한 [시너지]가 각성합니다! · 중첩할수록 효과 진화', W / 2, 138);
@@ -2259,10 +2176,15 @@ function drawCards() {
   drawRerollButtons();
   ctx.textAlign = 'center'; ctx.font = `17px ${FONT}`; ctx.fillStyle = '#9aa0c8';
   if (G.state === 'cards' && isMyPick) ctx.fillText(IS_TOUCH ? '카드를 한 번 누르면 선택, 한 번 더 누르면 확정!' : `카드 클릭 / 숫자 1~${G.choices.length}  ·  ← → 이동 후 Space·Enter  ·  R: 선택한 카드 리롤`, W / 2, 800);
+  if (G.round === 0) {
+    ctx.fillStyle = '#3949ab'; rr(W / 2 - 230, 8, 460, 34, 17); ctx.fill();
+    ctx.font = `900 17px ${FONT}`; ctx.fillStyle = '#fff';
+    ctx.fillText(`🎴 ${WINS_TO_MATCH}승제 시작 카드: 모두 1장씩!`, W / 2, 31);
+  }
   if (G.comeback) {
     ctx.fillStyle = '#ff7043'; rr(W / 2 - 230, 8, 460, 34, 17); ctx.fill();
     ctx.font = `900 17px ${FONT}`; ctx.fillStyle = '#fff';
-    ctx.fillText('🔥 컴백 보너스: 4장 중 선택 · 희귀 확률 UP!', W / 2, 31);
+    ctx.fillText(loser.lossStreak >= 2 ? `🔥 ${loser.lossStreak}연패 보너스: 2장 획득! · 희귀 확률 UP` : '🔥 컴백 보너스: 4장 중 선택 · 희귀 확률 UP!', W / 2, 31);
   }
 }
 
@@ -2276,13 +2198,14 @@ function draw() {
   drawNukeFx();
   if (G.screenFlash > 0.01) { ctx.fillStyle = `rgba(255,250,235,${G.screenFlash})`; ctx.fillRect(0, 0, W, H); }
   drawCameraUI();
-  drawHUD();
+  if (G.round > 0) drawHUD();
   if (G.state !== 'title') drawEmotes();
   drawCutin();
   drawFinisher();
   if (G.state === 'roundEnd') drawRoundResult();
   else drawBanner();
   if (G.state === 'cards' || G.state === 'cardPicked') drawCards();
+  else if (G.state === 'vote') drawVote();
   else if (G.state === 'title') drawTitle();
   else if (G.state === 'matchOver') drawMatchOver();
   drawStar3Fx();

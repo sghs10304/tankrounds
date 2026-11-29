@@ -17,6 +17,31 @@ function spawnLegend(type, ctx_, owner, lv, extra = {}) {
   G.fields.push(Object.assign({ type, x, y: Math.min(ctx_.y, H - BEDROCK), owner, lv, t, focus: true, done: {} }, extra));
 }
 
+// 전설 피해는 맞는 탱크의 라운드 최대 체력 비율 (중첩당 +10%)
+function legendHit(owner, e, frac, lv, color) {
+  const prev = G.procScale;
+  G.procScale = 1; // 전설은 탄 수에 따른 감소 없음
+  damageTank(e, e.roundMaxHp * frac * (1 + 0.1 * (lv - 1)), color, owner);
+  G.procScale = prev;
+}
+// 전설은 한 번의 발사에서 먼저 착탄한 한 발만 발동 (대신 아주 강함)
+function legendOnce(ctx_, key) {
+  const sh = ctx_.shell;
+  if (sh.child) return false;
+  if (!sh.volley) return true;
+  const done = sh.volley.procs || (sh.volley.procs = {});
+  if (done[key]) return false;
+  done[key] = true;
+  return true;
+}
+// 피해 없이 지형만 부수는 전설용 폭발
+function crater(x, y, radius, quiet = false) {
+  Terrain.carve(x, y, radius);
+  igniteBarrels(x, y, radius);
+  blastFX(x, y, radius, false);
+  if (!quiet) Sfx.explosion(radius);
+}
+const within = (owner, x, y, r) => hostileTanks(owner).filter(e => Math.hypot(e.x - x, (e.y - 15) - y) <= r + 18 * e.stats.tankScale);
 const groundAt = x => Terrain.h(clamp(Math.round(x), 0, WW - 1));
 const dirToEnemy = (owner, x) => x >= owner.x ? 1 : -1;
 // 한 필드에서 같은 탱크는 한 번만 맞힘
@@ -126,13 +151,14 @@ function updateDragon(f, dt) {
     return true;
   }
   if (once(f, 'slam')) {
-    explode({ x: f.x, y: f.y, radius: 88 + f.lv * 12, damage: 34 + f.lv * 9 }, f.owner);
+    for (const e of within(f.owner, f.x, f.y, 100 + f.lv * 12)) legendHit(f.owner, e, 0.42, f.lv, '#ff3d00');
+    crater(f.x, f.y, 88 + f.lv * 12);
     G.screenFlash = 0.75; G.shake = Math.max(G.shake, 38); Sfx.nuke();
     burst(f.x, f.y - 20, 60, { colors: FIRE_COLORS, speed: 640, life: 1.1, size: 5, kind: 'spark' });
   }
   const reach = Math.min(1, (f.t - DRAGON_HIT) / 0.55) * (250 + f.lv * 30);
   for (const e of hostileTanks(f.owner)) {
-    if (Math.abs(e.x - f.x) <= reach && hitOnce(f, e, 12 + f.lv * 4, '#ff6d00')) launch(e, (e.x >= f.x ? 1 : -1) * 160, -260);
+    if (Math.abs(e.x - f.x) <= reach && hitOnce(f, e, e.roundMaxHp * 0.16, '#ff6d00')) launch(e, (e.x >= f.x ? 1 : -1) * 160, -260);
   }
   return f.t < DRAGON_HIT + 1.1;
 }
@@ -200,9 +226,14 @@ function updateJudgement(f) {
   for (let i = 0; i < JUDGE_STARS; i++) if (f.t >= i * 0.07 && once(f, 'ding' + i)) Sfx.pop();
   if (f.t >= 1.5 && once(f, 'charge')) Sfx.siren();
   if (f.t >= JUDGE_HIT && once(f, 'smite')) {
+    for (const e of hostileTanks(f.owner)) {
+      const off = Math.abs(e.x - f.x);
+      if (off < 120) legendHit(f.owner, e, 0.45, f.lv, '#fff176');
+      if (off < 270) legendHit(f.owner, e, 0.13, f.lv, '#80d8ff');
+    }
     for (let i = -2; i <= 2; i++) {
       const bx = clamp(f.x + i * 105, 10, WW - 10);
-      explode({ x: bx, y: groundAt(bx), radius: i ? 44 : 100 + f.lv * 10, damage: i ? 11 + f.lv * 3 : 34 + f.lv * 9 }, f.owner);
+      crater(bx, groundAt(bx), i ? 44 : 100 + f.lv * 10, i !== 0);
     }
     G.screenFlash = 0.9; G.shake = Math.max(G.shake, 34); Sfx.nuke();
     burst(f.x, f.y - 10, 50, { colors: ['#ffffff', '#fff59d', '#80d8ff'], speed: 620, life: 1.0, size: 4, grav: 0.4, kind: 'spark' });
@@ -253,7 +284,7 @@ function updateSweep(f) {
       }
     }
     for (const e of hostileTanks(f.owner)) {
-      if (Math.abs(e.x - x) < 24 + 20 * e.stats.tankScale) hitOnce(f, e, 36 + f.lv * 9, '#ff4081');
+      if (Math.abs(e.x - x) < 24 + 20 * e.stats.tankScale) hitOnce(f, e, e.roundMaxHp * (0.5 + 0.05 * (f.lv - 1)), '#ff4081');
     }
     G.shake = Math.max(G.shake, 12);
   }
@@ -312,14 +343,15 @@ function updateWhale(f) {
   if (once(f, 'call')) Sfx.ufo();
   if (f.t < WHALE_HIT) return true;
   if (once(f, 'crash')) {
-    explode({ x: f.x, y: f.y, radius: 115 + f.lv * 14, damage: 36 + f.lv * 10 }, f.owner);
+    for (const e of within(f.owner, f.x, f.y, 130 + f.lv * 14)) legendHit(f.owner, e, 0.42, f.lv, '#0288d1');
+    crater(f.x, f.y, 115 + f.lv * 14);
     G.screenFlash = 0.6; G.shake = Math.max(G.shake, 44); Sfx.nuke();
     burst(f.x, f.y - 20, 90, { colors: ['#e1f5fe', '#4fc3f7', '#0288d1', '#ffffff'], speed: 720, life: 1.3, size: 5, kind: 'spark' });
   }
   const reach = (f.t - WHALE_HIT) * 520;
   if (reach < 430) {
     for (const e of hostileTanks(f.owner)) {
-      if (Math.abs(e.x - f.x) <= reach && hitOnce(f, e, 10 + f.lv * 4, '#4fc3f7')) launch(e, (e.x >= f.x ? 1 : -1) * 380, -360);
+      if (Math.abs(e.x - f.x) <= reach && hitOnce(f, e, e.roundMaxHp * 0.16, '#4fc3f7')) launch(e, (e.x >= f.x ? 1 : -1) * 380, -360);
     }
   }
   return f.t < WHALE_HIT + 0.9;
@@ -376,12 +408,13 @@ function updateExcalibur(f) {
   if (once(f, 'sing')) Sfx.phoenix();
   if (f.t < SWORD_HIT) return true;
   if (once(f, 'stab')) {
-    explode({ x: f.x, y: f.y, radius: 82 + f.lv * 10, damage: 36 + f.lv * 10 }, f.owner);
+    for (const e of within(f.owner, f.x, f.y, 100 + f.lv * 10)) legendHit(f.owner, e, 0.43, f.lv, '#fff59d');
+    crater(f.x, f.y, 82 + f.lv * 10);
     G.screenFlash = 0.8; G.shake = Math.max(G.shake, 36); Sfx.lightning();
   }
   const reach = Math.min(440, (f.t - SWORD_HIT) * 760);
   for (const e of hostileTanks(f.owner)) {
-    if (Math.abs(e.x - f.x) <= reach) hitOnce(f, e, 15 + f.lv * 5, '#ffe082');
+    if (Math.abs(e.x - f.x) <= reach) hitOnce(f, e, e.roundMaxHp * 0.17, '#ffe082');
   }
   return f.t < SWORD_HIT + 1.2;
 }
@@ -431,7 +464,7 @@ function updateTitan(f) {
     G.screenFlash = 0.4; G.shake = Math.max(G.shake, 40); Sfx.explosion(130); Sfx.thud();
     burst(f.x, f.base, 60, { colors: getDirtColors(), speed: 560, life: 1.2, size: 7, ground: true, spread: 2.2, kind: 'debris' });
     for (const e of hostileTanks(f.owner)) {
-      if (Math.abs(e.x - f.x) < 105 && hitOnce(f, e, 42 + f.lv * 11, '#ffab40')) launch(e, (e.x >= f.x ? 1 : -1) * 90, -720);
+      if (Math.abs(e.x - f.x) < 105 && hitOnce(f, e, e.roundMaxHp * (0.58 + 0.06 * (f.lv - 1)), '#ffab40')) launch(e, (e.x >= f.x ? 1 : -1) * 90, -720);
     }
     Terrain.carve(f.x, f.base + 24, 52);
   }
@@ -480,7 +513,7 @@ function updateTrain(f) {
   const front = trainFront(f);
   for (const e of hostileTanks(f.owner)) {
     const passed = f.dir > 0 ? front >= e.x : front <= e.x;
-    if (passed && Math.abs(e.x - f.x) < 560 && hitOnce(f, e, 20 + f.lv * 7, '#ff8a65')) {
+    if (passed && Math.abs(e.x - f.x) < 560 && hitOnce(f, e, 28 + f.lv * 9, '#ff8a65')) {
       launch(e, f.dir * 420, -430);
       Sfx.explosion(60); G.shake = Math.max(G.shake, 22);
     }
@@ -630,32 +663,32 @@ const LEGEND_FIELDS = {
 
 /* ---------- 카드 훅 ---------- */
 function hookSatellite(ctx_, owner) {
-  if (ctx_.shell.child) return;
+  if (!legendOnce(ctx_, 'satellite')) return;
   spawnLegend('sweep', ctx_, owner, owner.stats.satellite, { dir: dirToEnemy(owner, ctx_.x) });
   legendCutin(owner, 'satellite');
 }
 function hookDragon(ctx_, owner) {
-  if (ctx_.shell.child) return;
+  if (!legendOnce(ctx_, 'dragon')) return;
   spawnLegend('dragon', ctx_, owner, owner.stats.dragon, { dir: dirToEnemy(owner, ctx_.x) });
   legendCutin(owner, 'dragon');
 }
 function hookStarfall(ctx_, owner) {
-  if (ctx_.shell.child) return;
+  if (!legendOnce(ctx_, 'starfall')) return;
   spawnLegend('judgement', ctx_, owner, owner.stats.starfall);
   legendCutin(owner, 'starfall');
 }
 function hookWhale(ctx_, owner) {
-  if (ctx_.shell.child) return;
+  if (!legendOnce(ctx_, 'whale')) return;
   spawnLegend('whale', ctx_, owner, owner.stats.whale, { dir: dirToEnemy(owner, ctx_.x) });
   legendCutin(owner, 'whale');
 }
 function hookExcalibur(ctx_, owner) {
-  if (ctx_.shell.child) return;
+  if (!legendOnce(ctx_, 'excalibur')) return;
   spawnLegend('excalibur', ctx_, owner, owner.stats.excalibur);
   legendCutin(owner, 'excalibur');
 }
 function hookTitan(ctx_, owner) {
-  if (ctx_.shell.child) return;
+  if (!legendOnce(ctx_, 'titan')) return;
   // 착탄 지점 가까이에 적이 있으면 그 발밑에서 솟아남
   const e = nearEnemy(ctx_, owner, 170 + owner.stats.titan * 30);
   const x = clamp(e ? e.x : ctx_.x, 30, WW - 30);
@@ -663,11 +696,11 @@ function hookTitan(ctx_, owner) {
   legendCutin(owner, 'titan');
 }
 function hookTrain(ctx_, owner) {
-  if (ctx_.shell.child) return;
+  if (!legendOnce(ctx_, 'train')) return;
   spawnLegend('train', ctx_, owner, owner.stats.train, { dir: dirToEnemy(owner, ctx_.x) });
 }
 function hookReaper(ctx_, owner) {
-  if (ctx_.shell.child) return;
+  if (!legendOnce(ctx_, 'reaper')) return;
   const e = nearEnemy(ctx_, owner, 130 + owner.stats.reaper * 30);
   if (!e) return;
   spawnLegend('reaper', { x: e.x, y: e.y }, owner, owner.stats.reaper, { target: e });
@@ -705,9 +738,9 @@ function drawLegendDim() {
     ctx.fillStyle = `rgba(24,6,0,${0.5 * a})`; ctx.fillRect(0, 0, W, H);
     return;
   }
-  const f = G.fields.find(x => x.type === 'judgement' || x.type === 'excalibur');
+  const f = G.fields.find(x => x.type === 'judgement' || x.type === 'excalibur' || x.type === 'thor');
   if (!f || f.t <= 0) return;
-  const end = f.type === 'judgement' ? JUDGE_HIT : SWORD_HIT;
+  const end = f.type === 'judgement' ? JUDGE_HIT : f.type === 'thor' ? HAMMER_HIT + 0.6 : SWORD_HIT;
   const a = Math.min(1, f.t / 0.35) * (f.t < end ? 1 : clamp(1 - (f.t - end) / 0.5, 0, 1));
   ctx.fillStyle = `rgba(3,4,26,${0.6 * a})`; ctx.fillRect(0, 0, W, H);
 }

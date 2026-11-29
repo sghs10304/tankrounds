@@ -13,8 +13,8 @@ const POWER_PERIOD = 2.4;
 const MAX_SHELL_SPEED = 1150;
 const BASE_HW = 16;
 const BARREL_LEN = 34, PIVOT_Y = 22;
-const WINS_TO_MATCH = 5;
-const SUDDEN_DEATH_TURN = 20; // 20턴 이후 서든데스 발동
+let WINS_TO_MATCH = 5; // 게임 시작 전 투표로 3·5·7 중에서 정함
+const SUDDEN_DEATH_TURN = 14; // 이 턴을 넘기면 서든데스 발동
 const TAU = Math.PI * 2;
 const FONT = "'Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',sans-serif";
 

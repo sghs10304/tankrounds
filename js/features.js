@@ -8,19 +8,15 @@
 const MAX_STACK = 3;
 const AWAKEN_NAMES = {
   cluster: '은하 확산탄', airstrike: '융단 폭격 사령부', homing: '추적의 신탄', poison: '역병의 근원', bouncer: '무한 탄성구',
-  burst: '폭풍 연사포', drill: '지핵 관통자', terraform: '대지 창조주', blackhole: '사건의 지평선', giant: '타이탄 코어',
-  sniper: '신궁의 눈', glass: '다이아몬드 대포', leech: '혈월의 송곳니', phoenix: '영원의 불사조', volcano: '태양의 화염구',
-  nuke: '종말의 태양', meteor: '혜성 군단', mine: '지뢰 제국', lightning: '천벌의 뇌신', buckshot: '철의 폭풍',
-  ufo: '외계 모함', chainbomb: '무한 연쇄핵', twister: '재앙의 태풍', jackpot: '황금 잭팟', wormhole: '차원 지배자',
-  magnet: '초전도 자기장', mirror: '만화경 분신', frost: '영겁의 빙결', chaos: '혼돈의 군주', sawblade: '지옥의 회전톱',
-  armor: '불괴의 성벽', engine: '음속 엔진', repair: '나노 재생체', heavy: '유성 철갑탄', knockback: '천둥 주먹',
-  swap: '차원 맞교환', duck: '황금 오리 군단', anvil: '신의 대장간', banana: '바나나 대폭발',
-  bee: '여왕벌의 분노', turtle: '현무의 진격', bowling: '퍼펙트 스트라이크', balloon: '무중력 납치극', frog: '개구리 대홍수',
-  firework: '불꽃 대축제',
-  penguin: '남극 대함대', chicken: '봉황의 알', cactus: '가시 지옥', snowman: '빙하 대붕괴', pinata: '디저트 대폭발',
-  excalibur: '약속된 새벽의 검', titan: '태초의 거신', train: '은하 급행', reaper: '죽음의 군주',
-  hammer: '묠니르', specter: '망령의 왕', whale: '리바이어던', mole: '지저 왕국', burger: '궁극의 만찬', octopus: '크라켄의 먹물', gift: '산타의 보따리',
-  satellite: '신의 심판 위성', dragon: '고룡 강림', angel: '대천사의 날개', starfall: '은하 종말'
+  burst: '폭풍 연사포', blackhole: '사건의 지평선', giant: '타이탄 코어', glass: '다이아몬드 대포', leech: '혈월의 송곳니',
+  phoenix: '영원의 불사조', volcano: '태양의 화염구', nuke: '종말의 태양', meteor: '혜성 군단', lightning: '천벌의 뇌신',
+  buckshot: '철의 폭풍', chainbomb: '무한 연쇄핵', jackpot: '황금 잭팟', mirror: '만화경 분신', sawblade: '지옥의 회전톱',
+  armor: '불괴의 성벽', heavy: '유성 철갑탄', knockback: '천둥 주먹', banana: '바나나 대폭발', bee: '여왕벌의 분노',
+  firework: '불꽃 대축제', chicken: '봉황의 알', cactus: '가시 지옥', linebomb: '지평선 불꽃길', popcorn: '팝콘 대폭주',
+  echo: '무한 메아리', carpet: '폭탄 장마', tesla: '테슬라 폭풍', pineapple: '파인애플 폭우', supernova: '은하 대폭발',
+  excalibur: '약속된 새벽의 검', titan: '태초의 거신', train: '은하 급행', reaper: '죽음의 군주', hammer: '묠니르',
+  whale: '리바이어던', satellite: '신의 심판 위성', dragon: '고룡 강림', angel: '대천사의 날개', starfall: '은하 종말',
+  jets: '하늘의 지배자', thor: '신들의 황혼', eruption: '세계의 종언', missiles: '천 발의 서커스'
 };
 // 3중첩에서 능력을 한 번 더 적용하면 지나치게 강해지는 카드는 공격력 보너스만 받음
 const NO_EXTRA_APPLY = ['homing', 'glass', 'buckshot', 'burst', 'nuke', 'giant', 'angel'];
@@ -30,21 +26,15 @@ const NO_EXTRA_APPLY = ['homing', 'glass', 'buckshot', 'burst', 'nuke', 'giant',
 const STAR3 = {
   // 일반
   bouncer: { text: '총 10번 튕기며 튕길수록 강해짐', again: 2 },
-  sniper: { text: '피해 ×1.8 · 가이드선 2.5배', again: 0, bonus(s) { s.damage *= 1.8; s.guideTime *= 2.5; } },
-  terraform: { text: '산맥 소환 · 피해 ×1.7', again: 1, bonus(s) { s.damage *= 1.7; } },
   giant: { text: '체력 ×1.8 · 폭발 범위 ×1.35', again: 0, bonus(s) { s.maxHp *= 1.8; s.blastRadius *= 1.35; } },
-  engine: { text: '무한급 연료 · 피해 ×1.5', again: 2, bonus(s) { s.damage *= 1.5; } },
   heavy: { text: '피해 약 3배의 초대형 철갑탄', again: 1, bonus(s) { s.blastRadius *= 1.2; } },
-  burger: { text: '회복량 29% + 모든 피해 25% 흡혈', again: 2, bonus(s) { s.leech += 0.25; } },
-  octopus: { text: '초대형 먹물 · 피해 ×1.45', again: 2, bonus(s) { s.damage *= 1.45; } },
   bee: { text: '꿀벌 8마리 대군 · 독침 강화', again: 2 },
   firework: { text: '폭죽 14발 대폭죽쇼', again: 2 },
   banana: { text: '바나나 7개 연쇄 폭발', again: 2 },
-  frost: { text: '빙결 피해 37 · 피해 ×1.35', again: 2, bonus(s) { s.damage *= 1.35; } },
-  mole: { text: '초대형 함정 · 피해 ×1.4', again: 2, bonus(s) { s.damage *= 1.4; } },
-  bowling: { text: '볼링공 3개 트리플 스트라이크', again: 2 },
   chicken: { text: '폭탄 달걀 8개 융단폭격', again: 2 },
   cactus: { text: '가시 15발 전방위 난사', again: 2 },
+  linebomb: { text: '양옆으로 8연발씩 타다다다닥', again: 2 },
+  popcorn: { text: '팝콘 17알 대폭주', again: 2 },
   // 희귀
   armor: { text: '철옹성: 체력 ×1.35 추가', again: 1, bonus(s) { s.maxHp *= 1.35; } },
   sawblade: { text: '전장을 가로지르는 지옥 톱날 · 피해 ×1.3', again: 2, bonus(s) { s.damage *= 1.3; } }
@@ -456,12 +446,12 @@ const AI_BTNS = Object.keys(AI_LEVELS).map((id, i) => ({ id, x: 250 + i * 380, y
 
 const HELP_LINES = [
   '🤖 AI 대전은 혼자서 · 휴대폰은 가로로 들고 화면 버튼으로 조작',
-  `🏆 ${WINS_TO_MATCH}승을 먼저 하면 최종 우승 · 라운드가 끝나면 모두 카드 선택`,
-  '🔥 직전 라운드 패배자는 카드 4장 중 선택 + 희귀 확률 상승 (승자는 3장)',
+  '🏆 시작 전에 3·5·7승제 투표 · 시작할 때는 모두 카드 1장',
+  '🔥 라운드가 끝나면 진 쪽만 4장 중 선택 · 2연패부터는 2장!',
   '🔄 매치당 한 번, 원하는 카드 1장만 교체 (버튼 클릭 또는 R 키)',
   '✨ 같은 카드 3장 = 3성(최대) · 일반·희귀는 보너스가 특히 커요',
   '😈 가끔 등장하는 악마의 거래: 대가를 치르고 전설 카드 획득',
-  '🗺️ 라운드마다 맵이 넓어지고 체력 증가 · V 키(또는 🔍)로 확대',
+  '🗺️ 4라운드부터 맵이 조금 넓어짐 · 한 턴 피해는 최대 체력의 65%까지',
   '🛢️ 1턴부터 8턴마다 화약 드럼통 투하 · 서로 연쇄 폭발',
   '🛰️ 5~6, 11~12, 17~18턴의 정찰 위성을 격추하면 궤도 강타 획득',
   '⬛ 강철 지반은 어떤 폭발에도 부서지지 않음',
@@ -743,7 +733,7 @@ function drawTitle() {
   drawLogo(W / 2, 44 + Math.sin(G.time * 1.8) * 5);
   ctx.textAlign = 'center';
   ctx.font = `bold 21px ${FONT}`; ctx.fillStyle = '#ffe7c2';
-  ctx.fillText(`CARD  ARTILLERY  BATTLE  ·  ${CARD_POOL.length}종 카드  ·  ${WINS_TO_MATCH}승 선취`, W / 2, 272);
+  ctx.fillText(`CARD  ARTILLERY  BATTLE  ·  ${CARD_POOL.length}종 카드  ·  3·5·7승제 투표`, W / 2, 272);
 
   TITLE_BTNS.forEach((b, i) => {
     const on = G.menuSel === i;

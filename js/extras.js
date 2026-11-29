@@ -6,16 +6,16 @@
 
 /* ---------------------------- 1. 카드 등급 ---------------------------- */
 const RARITY = {
-  common: { name: '일반', color: '#b0bec5', stars: 1, weight: 46 },
-  rare: { name: '희귀', color: '#40c4ff', stars: 2, weight: 35 },
-  epic: { name: '영웅', color: '#e040fb', stars: 3, weight: 18 },
-  legend: { name: '전설', color: '#ffca28', stars: 4, weight: 1 }
+  common: { name: '일반', color: '#b0bec5', stars: 1, weight: 40 },
+  rare: { name: '희귀', color: '#40c4ff', stars: 2, weight: 37 },
+  epic: { name: '영웅', color: '#e040fb', stars: 3, weight: 21 },
+  legend: { name: '전설', color: '#ffca28', stars: 4, weight: 2 }
 };
 const RARITY_LIST = {
-  common: ['bouncer', 'sniper', 'terraform', 'giant', 'engine', 'heavy', 'burger', 'octopus', 'bee', 'firework', 'banana', 'frost', 'mole', 'bowling', 'chicken', 'cactus'],
-  rare: ['cluster', 'poison', 'drill', 'armor', 'repair', 'knockback', 'meteor', 'mine', 'swap', 'duck', 'anvil', 'turtle', 'balloon', 'frog', 'magnet', 'sawblade', 'chainbomb', 'ufo', 'penguin', 'snowman', 'pinata'],
-  epic: ['airstrike', 'homing', 'burst', 'blackhole', 'glass', 'leech', 'phoenix', 'volcano', 'lightning', 'buckshot', 'twister', 'jackpot', 'wormhole', 'mirror', 'chaos', 'gift', 'hammer', 'specter', 'train', 'reaper'],
-  legend: ['nuke', 'satellite', 'dragon', 'angel', 'starfall', 'whale', 'excalibur', 'titan']
+  common: ['bouncer', 'giant', 'heavy', 'bee', 'firework', 'banana', 'chicken', 'cactus', 'linebomb', 'popcorn'],
+  rare: ['cluster', 'poison', 'armor', 'knockback', 'meteor', 'sawblade', 'chainbomb', 'echo', 'carpet', 'tesla'],
+  epic: ['airstrike', 'homing', 'burst', 'blackhole', 'glass', 'leech', 'phoenix', 'volcano', 'lightning', 'buckshot', 'jackpot', 'mirror', 'hammer', 'train', 'reaper', 'pineapple', 'supernova'],
+  legend: ['nuke', 'satellite', 'dragon', 'angel', 'starfall', 'whale', 'excalibur', 'titan', 'jets', 'thor', 'eruption', 'missiles']
 };
 const rarityOf = id => Object.keys(RARITY_LIST).find(k => RARITY_LIST[k].includes(id)) || 'common';
 
@@ -375,7 +375,7 @@ function drawRoundResult() {
   const pop = 1 + 0.6 * Math.max(0, 1 - t / 0.3);
   ctx.translate(W / 2, 390); ctx.scale(pop, pop); ctx.translate(-W / 2, -390);
   ctx.globalAlpha = k;
-  bigText(draw_ ? '⚖️ 무승부!' : `${info.name} 승리!`, W / 2, 400, 104, info.color);
+  bigText(draw_ ? '무승부!' : `${info.name} 승리!`, W / 2, 400, 104, info.color);
   ctx.font = `bold 24px ${FONT}`; ctx.fillStyle = '#fff';
   ctx.fillText(draw_ ? '전원 카드 1장씩 선택' : `ROUND ${G.round} WIN`, W / 2, 454);
   ctx.setTransform(1, 0, 0, 1, 0, 0);

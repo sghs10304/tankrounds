@@ -79,9 +79,10 @@ function cleanProfile(raw) {
     const n = Math.floor(Number(src.stats && src.stats[k]));
     stats[k] = Number.isFinite(n) && n > 0 ? Math.min(n, 999999) : 0;
   }
-  const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && cosmeticUnlocked(type, key, stats) ? key : fallback;
+  const dev = src.dev === true;
+  const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && (dev || cosmeticUnlocked(type, key, stats)) ? key : fallback;
   return {
-    nick: cleanNick(src.nick), stats,
+    nick: cleanNick(src.nick), stats, dev,
     color: pick('color', src.color, 'auto'), hat: pick('hat', src.hat, 'none'), trail: pick('trail', src.trail, 'smoke')
   };
 }
@@ -332,7 +333,7 @@ function renderProfile() {
     const box = el('pf-' + type);
     box.textContent = '';
     for (const [key, item] of Object.entries(COSMETICS[type])) {
-      const open = cosmeticUnlocked(type, key, Profile.stats);
+      const open = Profile.dev || cosmeticUnlocked(type, key, Profile.stats);
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'pf-item' + (Profile[type] === key ? ' on' : '') + (open ? '' : ' locked');
@@ -365,7 +366,7 @@ function renderProfile() {
   list.textContent = '';
   let count = 0;
   for (const a of ACHIEVEMENTS) {
-    const have = Math.min(Profile.stats[a.stat], a.goal), done = have >= a.goal;
+    const have = Profile.dev ? a.goal : Math.min(Profile.stats[a.stat], a.goal), done = have >= a.goal;
     if (done) count++;
     const row = document.createElement('div');
     row.className = 'pf-ach' + (done ? ' done' : '');
@@ -375,6 +376,7 @@ function renderProfile() {
     row.append(icon, text, prog);
     list.appendChild(row);
   }
+  el('pf-dev-off').hidden = !Profile.dev;
   el('pf-ach-title').textContent = `🏅 업적 ${count} / ${ACHIEVEMENTS.length}`;
 }
 
@@ -411,4 +413,31 @@ el('pf-import').addEventListener('click', () => {
   el('pf-nick').value = Profile.nick;
   renderProfile();
   setProfileStatus('불러오기 완료!');
+});
+
+/* ---------------------------- 개발자 코드 ---------------------------- */
+// 코드 원문 대신 해시만 저장 (서버가 없는 게임이라 완전한 보안은 아님)
+const DEV_HASH = 0x26b87243;
+function codeHash(text) {
+  let h = 0x811c9dc5;
+  for (const b of new TextEncoder().encode(text)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+  return h;
+}
+function submitDevCode() {
+  const input = el('pf-dev-input'), ok = codeHash(input.value) === DEV_HASH;
+  input.value = '';
+  if (!ok) { setProfileStatus('개발자 코드가 맞지 않아요.'); el('pf-dev-msg').textContent = '❌ 코드가 맞지 않아요.'; return; }
+  Profile.dev = true;
+  saveProfile(); renderProfile(); Sfx.synergy();
+  el('pf-dev-msg').textContent = '✅ 개발자 모드: 업적과 꾸미기가 모두 해금됐어요.';
+  setProfileStatus('✅ 모든 업적·꾸미기 해금!');
+}
+el('pf-dev-apply').addEventListener('click', submitDevCode);
+el('pf-dev-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitDevCode(); });
+el('pf-dev-off').addEventListener('click', () => {
+  Profile.dev = false;
+  Profile = cleanProfile(Profile); // 아직 해금하지 않은 장식은 기본으로 되돌림
+  saveProfile(); renderProfile();
+  el('pf-dev-msg').textContent = '개발자 모드를 껐어요. 원래 기록은 그대로예요.';
+  setProfileStatus('');
 });

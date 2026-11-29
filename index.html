@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no,viewport-fit=cover">
 <title>탱크 라운즈 (Tank Rounds) - 무료 턴제 탱크 포격 웹게임</title>
-<meta name="description" content="설치 없이 바로 즐기는 무료 턴제 탱크 배틀 게임, 탱크 라운즈. 65종의 카드를 모아 탱크를 강화하고 AI 대전, 로컬·온라인 1:1, 2:2 팀전, 4인 난투로 겨뤄 보세요. PC와 모바일 브라우저 지원.">
+<meta name="description" content="설치 없이 바로 즐기는 무료 턴제 탱크 배틀 게임, 탱크 라운즈. 49종의 카드를 모아 탱크를 강화하고 AI 대전, 로컬·온라인 1:1, 2:2 팀전, 4인 난투로 겨뤄 보세요. PC와 모바일 브라우저 지원.">
 <meta name="keywords" content="탱크 라운즈, 탱크라운즈, Tank Rounds, 탱크 게임, 포격 게임, 턴제 게임, 웹게임, 무료 게임, 2인용 게임, 4인용 게임, 온라인 대전, 크롬북 게임">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#080a1e">
@@ -17,14 +17,14 @@
 <meta property="og:locale" content="ko_KR">
 <meta property="og:url" content="https://sghs10304.github.io/tankrounds/">
 <meta property="og:title" content="탱크 라운즈 (Tank Rounds) - 무료 턴제 탱크 포격 웹게임">
-<meta property="og:description" content="설치 없이 바로 즐기는 무료 턴제 탱크 배틀 게임, 탱크 라운즈. 65종의 카드를 모아 탱크를 강화하고 AI 대전, 로컬·온라인 1:1, 2:2 팀전, 4인 난투로 겨뤄 보세요. PC와 모바일 브라우저 지원.">
+<meta property="og:description" content="설치 없이 바로 즐기는 무료 턴제 탱크 배틀 게임, 탱크 라운즈. 49종의 카드를 모아 탱크를 강화하고 AI 대전, 로컬·온라인 1:1, 2:2 팀전, 4인 난투로 겨뤄 보세요. PC와 모바일 브라우저 지원.">
 <meta property="og:image" content="https://sghs10304.github.io/tankrounds/docs/og-image.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="탱크 라운즈 메인 화면">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="탱크 라운즈 (Tank Rounds) - 무료 턴제 탱크 포격 웹게임">
-<meta name="twitter:description" content="설치 없이 바로 즐기는 무료 턴제 탱크 배틀 게임, 탱크 라운즈. 65종의 카드를 모아 탱크를 강화하고 AI 대전, 로컬·온라인 1:1, 2:2 팀전, 4인 난투로 겨뤄 보세요. PC와 모바일 브라우저 지원.">
+<meta name="twitter:description" content="설치 없이 바로 즐기는 무료 턴제 탱크 배틀 게임, 탱크 라운즈. 49종의 카드를 모아 탱크를 강화하고 AI 대전, 로컬·온라인 1:1, 2:2 팀전, 4인 난투로 겨뤄 보세요. PC와 모바일 브라우저 지원.">
 <meta name="twitter:image" content="https://sghs10304.github.io/tankrounds/docs/og-image.jpg">
 <script type="application/ld+json">
 {
@@ -34,7 +34,7 @@
   "alternateName": ["Tank Rounds", "탱크라운즈"],
   "url": "https://sghs10304.github.io/tankrounds/",
   "image": "https://sghs10304.github.io/tankrounds/docs/og-image.jpg",
-  "description": "설치 없이 바로 즐기는 무료 턴제 탱크 배틀 게임, 탱크 라운즈. 65종의 카드를 모아 탱크를 강화하고 AI 대전, 로컬·온라인 1:1, 2:2 팀전, 4인 난투로 겨뤄 보세요. PC와 모바일 브라우저 지원.",
+  "description": "설치 없이 바로 즐기는 무료 턴제 탱크 배틀 게임, 탱크 라운즈. 49종의 카드를 모아 탱크를 강화하고 AI 대전, 로컬·온라인 1:1, 2:2 팀전, 4인 난투로 겨뤄 보세요. PC와 모바일 브라우저 지원.",
   "inLanguage": "ko",
   "genre": ["턴제 전략", "포격", "카드 드래프트"],
   "gamePlatform": ["Web browser"],
@@ -133,6 +133,9 @@
   .pf-ach em{font-style:normal;font-weight:800}
   .pf-backup{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
   .pf-backup .btn{padding:9px 14px;font-size:14px}
+  .pf-dev{display:flex;gap:8px;align-items:center}
+  .pf-box .pf-dev input{flex:1;min-width:0;font-size:15px;padding:9px}
+  .pf-dev .btn{padding:9px 14px;font-size:14px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -140,7 +143,7 @@
 <noscript>
   <div style="position:fixed;inset:0;overflow:auto;padding:24px;color:#fff;background:#080a1e">
     <h1>탱크 라운즈 (Tank Rounds)</h1>
-    <p>설치 없이 바로 즐기는 무료 턴제 탱크 배틀 게임, 탱크 라운즈. 65종의 카드를 모아 탱크를 강화하고 AI 대전, 로컬·온라인 1:1, 2:2 팀전, 4인 난투로 겨뤄 보세요. PC와 모바일 브라우저 지원.</p>
+    <p>설치 없이 바로 즐기는 무료 턴제 탱크 배틀 게임, 탱크 라운즈. 49종의 카드를 모아 탱크를 강화하고 AI 대전, 로컬·온라인 1:1, 2:2 팀전, 4인 난투로 겨뤄 보세요. PC와 모바일 브라우저 지원.</p>
     <p>이 게임을 플레이하려면 브라우저에서 자바스크립트를 켜 주세요.</p>
   </div>
 </noscript>
@@ -205,20 +208,25 @@
     <textarea id="pf-code" rows="3" placeholder="백업 코드를 만들거나, 보관해 둔 코드를 여기에 붙여넣으세요" aria-label="백업 코드"></textarea>
     <div class="pf-backup"><button type="button" class="btn" id="pf-export">백업 코드 만들기</button><button type="button" class="btn btn-orange" id="pf-import">코드 불러오기</button></div>
     <small>기록은 이 브라우저에 저장돼요. 사이트 데이터를 지우거나 게스트 모드를 끝내면 사라질 수 있어요.</small>
+    <h3>🛠️ 개발자 코드</h3>
+    <div class="pf-dev"><input id="pf-dev-input" type="password" placeholder="코드 입력" autocomplete="off" aria-label="개발자 코드"><button type="button" class="btn" id="pf-dev-apply">적용</button><button type="button" class="btn btn-orange" id="pf-dev-off" hidden>해제</button></div>
+    <small id="pf-dev-msg" role="status"></small>
   </div>
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=13"></script>
-<script src="js/cards.js?v=13"></script>
-<script src="js/extras.js?v=13"></script>
-<script src="js/mobile.js?v=13"></script>
-<script src="js/ai.js?v=13"></script>
-<script src="js/features.js?v=13"></script>
-<script src="js/camera.js?v=13"></script>
-<script src="js/legends.js?v=13"></script>
-<script src="js/profile.js?v=13"></script>
-<script src="js/network.js?v=13"></script>
-<script src="js/game.js?v=13"></script>
+<script src="js/core.js?v=14"></script>
+<script src="js/cards.js?v=14"></script>
+<script src="js/extras.js?v=14"></script>
+<script src="js/mobile.js?v=14"></script>
+<script src="js/ai.js?v=14"></script>
+<script src="js/features.js?v=14"></script>
+<script src="js/camera.js?v=14"></script>
+<script src="js/legends.js?v=14"></script>
+<script src="js/newcards.js?v=14"></script>
+<script src="js/match.js?v=14"></script>
+<script src="js/profile.js?v=14"></script>
+<script src="js/network.js?v=14"></script>
+<script src="js/game.js?v=14"></script>
 </body>
 </html>

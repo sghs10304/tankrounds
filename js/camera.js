@@ -2,11 +2,10 @@
 
 /* ============================ 맵 크기 & 카메라 ============================ */
 // W/H 는 화면 크기, WW 는 라운드마다 바뀌는 맵(월드) 폭
-// 라운드가 올라갈 때마다 계속 넓어짐 (1:1 최대 4800, 2:2·4인전 최대 5600)
-const MAP_GROWTH = [0, 250, 500, 1000, 1600, 2200];
+// 짧게 즐기는 게임이라 3라운드까지 그대로, 4라운드 +20%, 5라운드부터 +40%에서 멈춤
 function worldWidthFor(mode, round) {
-  const grow = round <= 6 ? MAP_GROWTH[Math.max(1, round) - 1] : 2200 + (round - 6) * 400;
-  return (mode === '1v1' ? 1600 : 2400) + Math.min(3200, grow);
+  const base = mode === '1v1' ? 1600 : 2400;
+  return Math.round(base * (round <= 3 ? 1 : round === 4 ? 1.2 : 1.4));
 }
 const mapScale = () => WW / W;
 // 맵이 넓어진 만큼 포탄 속도를 올려서 사거리를 맞춤 (사거리는 속도²에 비례)
@@ -18,8 +17,7 @@ const skyDrop = y => y < 0 ? y - (WW - W) * 0.4 : y;
 
 function sdStart() {
   const many = players.length > 2;
-  const extra = clamp(G.round - 3, 0, 7);
-  return SUDDEN_DEATH_TURN + (many ? 8 : 0) + extra * (many ? 6 : 4);
+  return SUDDEN_DEATH_TURN + (many ? 8 : 0) + clamp(G.round - 3, 0, 3);
 }
 
 function setWorld(w) {
