@@ -39,7 +39,7 @@ function cameraTarget() {
     } else if (G.state === 'resolving') {
       const s = G.shells.find(sh => !sh.child) || G.shells[0];
       const f = G.fields.find(fl => fl.focus);
-      if (f) { z = Math.max(fit, 0.85); x = f.x; }
+      if (f) { z = Math.max(fit, 0.85); x = f.camX !== undefined ? f.camX : f.x; }
       else if (s) { z = Math.max(fit, 0.85); x = s.x; skyY = s.y; cam.follow = { x: s.x, t: G.time }; }
       else if (cam.follow && G.time - cam.follow.t < 1.1) { z = Math.max(fit, 0.85); x = cam.follow.x; }
     }

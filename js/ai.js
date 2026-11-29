@@ -29,6 +29,10 @@ function simulateShot(p, target, angle, power) {
     vx += G.wind * G.windAccel * dt; vy += G.gravity * dt;
     const ox = x, oy = y;
     x += vx * dt; y += vy * dt;
+    if (arenaOn()) {
+      if (y <= ARENA_CEIL && vy < 0 && oy > ARENA_CEIL) { vy = -vy * 0.85; y = ARENA_CEIL + 1; }
+      if (x < 0 || x >= WW) { vx = -vx * 0.92; x = clamp(x, 1, WW - 1); }
+    }
     const n = Math.max(1, Math.ceil(Math.hypot(x - ox, y - oy) / 7));
     for (let k = 1; k <= n; k++) {
       const px = ox + (x - ox) * k / n, py = oy + (y - oy) * k / n;

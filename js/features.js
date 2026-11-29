@@ -16,7 +16,10 @@ const AWAKEN_NAMES = {
   echo: '무한 메아리', carpet: '폭탄 장마', tesla: '테슬라 폭풍', pineapple: '파인애플 폭우', supernova: '은하 대폭발',
   excalibur: '약속된 새벽의 검', titan: '태초의 거신', train: '은하 급행', reaper: '죽음의 군주', hammer: '묠니르',
   whale: '리바이어던', satellite: '신의 심판 위성', dragon: '고룡 강림', angel: '대천사의 날개', starfall: '은하 종말',
-  jets: '하늘의 지배자', thor: '신들의 황혼', eruption: '세계의 종언', missiles: '천 발의 서커스'
+  jets: '하늘의 지배자', thor: '신들의 황혼', eruption: '세계의 종언', missiles: '천 발의 서커스',
+  pinball: '무한 핀볼', sticker: '딱지 대장', crescendo: '포르티시모', laserwire: '절단의 거미줄', prism: '무지개 폭우',
+  timestop: '정지 세계의 지배자', spiral: '대나선환류', finale: '앙코르 피날레', tiger: '백호신', shark: '심해의 폭군',
+  circle8: '9서클의 문턱', kibeam: '초필살 기공포'
 };
 // 3중첩에서 능력을 한 번 더 적용하면 지나치게 강해지는 카드는 공격력 보너스만 받음
 const NO_EXTRA_APPLY = ['homing', 'glass', 'buckshot', 'burst', 'nuke', 'giant', 'angel'];
@@ -312,12 +315,12 @@ function drawBarrels() {
 }
 
 /* ---------------------------- 5. 정찰 위성 & 궤도 레이저 ---------------------------- */
-const SAT_RADIUS = 11;
-const satWindow = () => Math.floor((G.turnCount + 1) / 6); // 5~6턴, 11~12턴, 17~18턴 ...
+const SAT_RADIUS = 8;
+const satWindow = () => Math.floor((G.turnCount + 1) / 8); // 7~8턴, 15~16턴, 23~24턴 ...
 
 function satelliteActive() {
-  const m = G.turnCount % 6;
-  return G.turnCount >= 5 && (m === 5 || m === 0) && G.satDown !== satWindow();
+  const m = G.turnCount % 8;
+  return G.turnCount >= 7 && (m === 7 || m === 0) && G.satDown !== satWindow();
 }
 
 // 빠른 왕복 + 갑작스러운 급정지·역주행 + 불규칙한 상하 회피 (격추 난이도 최상)
@@ -329,7 +332,8 @@ function satellitePos(t = G.satT) {
 }
 
 function checkSatelliteHit(px, py, shell) {
-  if (shell.ghost || !satelliteActive()) return false;
+  // 한 번의 발사에서 첫 번째 포탄만 격추 가능 (연발·조각탄이 우연히 맞히지 않게)
+  if (!shell.lead || shell.ghost || shell.child || !satelliteActive()) return false;
   const p = satellitePos();
   if (Math.hypot(px - p.x, py - p.y) > SAT_RADIUS + Math.min(shell.r, 5)) return false;
   G.satDown = satWindow();
@@ -447,14 +451,15 @@ const AI_BTNS = Object.keys(AI_LEVELS).map((id, i) => ({ id, x: 250 + i * 380, y
 const HELP_LINES = [
   '🤖 AI 대전은 혼자서 · 휴대폰은 가로로 들고 화면 버튼으로 조작',
   '🏆 시작 전에 3·5·7승제 투표 · 시작할 때는 모두 카드 1장',
-  '🔥 라운드가 끝나면 진 쪽만 4장 중 선택 · 2연패부터는 2장!',
+  '🔥 이긴 쪽은 1장, 진 쪽은 4장 중 선택으로 2장 · 연패마다 +1장!',
   '🔄 매치당 한 번, 원하는 카드 1장만 교체 (버튼 클릭 또는 R 키)',
   '✨ 같은 카드 3장 = 3성(최대) · 일반·희귀는 보너스가 특히 커요',
   '😈 가끔 등장하는 악마의 거래: 대가를 치르고 전설 카드 획득',
-  '🗺️ 4라운드부터 맵이 조금 넓어짐 · 한 턴 피해는 최대 체력의 65%까지',
+  '🗺️ 4라운드부터 맵 확장 · 한 턴 피해 65% 제한 · 전설은 가까우면 나도 절반 피해',
   '🛢️ 1턴부터 8턴마다 화약 드럼통 투하 · 서로 연쇄 폭발',
-  '🛰️ 5~6, 11~12, 17~18턴의 정찰 위성을 격추하면 궤도 강타 획득',
+  '🛰️ 7~8, 15~16, 23~24턴의 정찰 위성을 격추하면 궤도 강타 획득',
   '⬛ 강철 지반은 어떤 폭발에도 부서지지 않음',
+  '⭐ 게이지의 금색 구간에서 떼면 퍼펙트: 피해 +25% · 탄속 1.3배(궤도는 같음)',
   '🎲 2라운드마다 돌발 규칙 · 👻 4인전에서 쓰러지면 유령의 복수',
   `☠️ ${SUDDEN_DEATH_TURN}턴 후 서든데스(후반·4인전은 더 늦게)   💬 숫자 1~4 로 이모지`
 ];
@@ -639,7 +644,7 @@ function drawCodex() {
 function drawHelp() {
   drawMenuPanel('❔ 게임 방법');
   ctx.textAlign = 'left'; ctx.font = `22px ${FONT}`; ctx.fillStyle = '#e9ebff';
-  HELP_LINES.forEach((l, i) => ctx.fillText(l, 300, 208 + i * 45));
+  HELP_LINES.forEach((l, i) => ctx.fillText(l, 300, 200 + i * 42));
   ctx.textAlign = 'center'; ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = '#9aa0c8';
   ctx.fillText('여기를 누르면 닫기 (Esc)', W / 2, 815);
 }

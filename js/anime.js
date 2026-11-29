@@ -1,0 +1,675 @@
+'use strict';
+
+/* ============================================================
+   새 카드 12장: 연쇄 장난감 7장 + 전설 5장 (애니풍 필살기 포함)
+   ============================================================ */
+
+const foesNear = (owner, x, y, r) => hostileTanks(owner).filter(e => Math.hypot(e.x - x, (e.y - 15) - y) <= r + 18 * e.stats.tankScale);
+const nearestFoe = (owner, x, y, range) => nearEnemy({ x, y }, owner, range);
+function zap(x0, y0, x1, y1, life = 0.25) { G.lightnings.push({ x0, y0, x1, y1, t: 0, life }); }
+
+/* ---------------------------- 핀볼 펀치: 날아가며 부딪칠 때마다 펑 ---------------------------- */
+function hookPinball(ctx_, owner) {
+  if (ctx_.shell.child) return;
+  const lv = owner.stats.pinball;
+  for (const e of foesNear(owner, ctx_.x, ctx_.y, Math.max(70, ctx_.radius + 20))) {
+    if (G.fields.some(f => f.type === 'pinball' && f.target === e)) continue;
+    const dir = e.x >= ctx_.x ? 1 : -1;
+    G.fields.push({ type: 'pinball', x: e.x, y: e.y, t: 0, hop: 0, target: e, dir, left: 2 + lv, lv, owner });
+    launch(e, dir * (300 + lv * 40), -540);
+    toast(e.x, e.y - 90, '🥊 핀볼 펀치!', '#ffab40');
+  }
+}
+function updatePinball(f, dt) {
+  const e = f.target;
+  f.hop += dt;
+  if (!e.alive || f.t > 4) return false;
+  f.x = e.x; f.y = e.y;
+  const hitWall = (e.x < 60 && f.dir < 0) || (e.x > WW - 60 && f.dir > 0);
+  if (hitWall && e.air && f.left > 0) {
+    f.left--; f.dir *= -1;
+    explode({ x: e.x, y: e.y - 16, radius: 46, damage: 7 + f.lv * 3, noCarve: true }, f.owner);
+    launch(e, f.dir * 330, -260);
+    return f.left > 0;
+  }
+  if (f.hop < 0.18 || e.air) return true;
+  f.left--; f.hop = 0;
+  explode({ x: e.x, y: e.y, radius: 46, damage: 7 + f.lv * 3 }, f.owner);
+  G.shake = Math.max(G.shake, 12);
+  if (f.left <= 0 || !e.alive) return false;
+  launch(e, f.dir * 230, -430);
+  return true;
+}
+function drawPinball(f) {
+  if (!f.target.alive) return;
+  ctx.save();
+  ctx.font = `34px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+  ctx.translate(f.x, f.y - 18); ctx.rotate(f.t * 14 * f.dir);
+  ctx.strokeStyle = 'rgba(255,171,64,0.9)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, 0, 34, 0, TAU * 0.7); ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------------------------- 딱지 폭탄: 3개가 모이면 펑펑펑 ---------------------------- */
+const STICKER_NEED = 3;
+function hookSticker(ctx_, owner) {
+  if (ctx_.shell.child) return;
+  const lv = owner.stats.sticker;
+  for (const e of foesNear(owner, ctx_.x, ctx_.y, ctx_.radius + 22)) {
+    e.stickers = (e.stickers || 0) + 1;
+    if (e.stickers < STICKER_NEED) { toast(e.x, e.y - 95, `📌 딱지 ${e.stickers}/${STICKER_NEED}`, '#ff80ab'); continue; }
+    e.stickers = 0;
+    toast(e.x, e.y - 105, '💥 딱지 대폭발!', '#ff4081');
+    for (let i = 0; i < 3; i++) boomLater(owner, 0.18 + i * 0.12, e.x + (i - 1) * 30, 9 + lv * 5, 52 + i * 10, e.y - 20);
+    ringAt(e.x, e.y - 16, 120, '255,64,129', 0.5);
+  }
+}
+function drawStickers(p) {
+  if (!p.alive || !p.stickers) return;
+  ctx.save();
+  ctx.font = `19px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+  for (let i = 0; i < p.stickers; i++) ctx.fillText('📌', p.x + (i - (p.stickers - 1) / 2) * 20, p.y - 40 * p.stats.tankScale + Math.sin(G.time * 6 + i) * 2);
+  ctx.restore();
+}
+
+/* ---------------------------- 크레셴도: 폭발이 이어질수록 커짐 ---------------------------- */
+// explode() 에서 호출. 이번 발사의 n번째 폭발은 점점 크고 세짐
+function crescendoBoost(c, attacker) {
+  if (!attacker || !attacker.stats.crescendo || !G.crescendo || G.crescendo.id !== attacker.id) return c;
+  const n = G.crescendo.n++, lv = attacker.stats.crescendo;
+  const step = Math.min(n, 9);
+  const word = { 1: '팡!', 3: '퍼펑!', 5: '콰앙!!', 8: '콰과광!!!' }[n];
+  if (word) G.floaters.push({ x: c.x, y: c.y - 46 - n * 4, text: '🎺 ' + word, color: '#ffd740', t: 0, life: 0.8 });
+  return Object.assign({}, c, { radius: c.radius * (1 + step * (0.05 + 0.015 * lv)), damage: c.damage * (1 + step * (0.04 + 0.02 * lv)) });
+}
+function hookCrescendo(ctx_, owner) {
+  if (ctx_.shell.child) return;
+  const lv = owner.stats.crescendo;
+  for (let i = 1; i <= 2 + lv; i++) {
+    boomLater(owner, 0.16 * i, ctx_.x + (i % 2 ? 1 : -1) * 22, 4 + lv * 2 + i, 26 + i * 7, ctx_.y - 8 - i * 5);
+  }
+}
+
+/* ---------------------------- 레이저 와이어: 착탄점을 광선으로 이음 ---------------------------- */
+function hookLaserWire(ctx_, owner) {
+  if (ctx_.shell.child) return;
+  const lv = owner.stats.laserwire, vol = ctx_.shell.volley;
+  const here = { x: ctx_.x, y: Math.min(ctx_.y, H - BEDROCK) - 15 };
+  const prev = vol && vol.wirePrev;
+  const near = prev && Math.hypot(prev.x - here.x, prev.y - here.y) < 460 && Math.abs(prev.x - here.x) > 24;
+  const ends = near ? [prev, here] : [-1, 1].map(side => {
+    const x = clamp(here.x + side * (120 + lv * 26), 14, WW - 14);
+    return { x, y: groundAt(x) - 15 };
+  });
+  if (vol) vol.wirePrev = here;
+  G.fields.push({ type: 'wire', x: here.x, y: here.y, t: 0, a: ends[0], b: ends[1], lv, owner, done: {} });
+}
+function distToSegment(px, py, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const k = clamp(((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(px - a.x - dx * k, py - a.y - dy * k);
+}
+function updateWire(f) {
+  if (f.t > 0.18 && once(f, 'cut')) {
+    Sfx.lightning();
+    for (const e of hostileTanks(f.owner)) {
+      if (distToSegment(e.x, e.y - 15, f.a, f.b) < 30 * e.stats.tankScale + 10) damageTank(e, 9 + f.lv * 5, '#18ffff', f.owner);
+    }
+    for (const q of [f.a, f.b, { x: (f.a.x + f.b.x) / 2, y: (f.a.y + f.b.y) / 2 }])
+      burst(q.x, q.y, 10, { colors: ['#18ffff', '#ffffff', '#e040fb'], speed: 260, life: 0.4, size: 3, kind: 'spark' });
+  }
+  return f.t < 0.55;
+}
+function drawWire(f) {
+  const fade = clamp((0.55 - f.t) / 0.25, 0, 1);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fade; ctx.lineCap = 'round';
+  for (const [w, col] of [[16, 'rgba(224,64,251,0.35)'], [7, 'rgba(24,255,255,0.8)'], [2.5, '#ffffff']]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w * (f.t < 0.18 ? 0.4 : 1);
+    ctx.beginPath(); ctx.moveTo(f.a.x, f.a.y); ctx.lineTo(f.b.x, f.b.y); ctx.stroke();
+  }
+  ctx.fillStyle = '#fff';
+  for (const q of [f.a, f.b]) { ctx.beginPath(); ctx.arc(q.x, q.y, 7, 0, TAU); ctx.fill(); }
+  ctx.restore();
+}
+
+/* ---------------------------- 프리즘탄: 공중에서 깨지며 광선 7줄기 ---------------------------- */
+const PRISM_COLORS = ['#ff5252', '#ff9100', '#ffea00', '#69f0ae', '#40c4ff', '#7c4dff', '#e040fb'];
+function hookPrism(s, dt, owner) {
+  if (s.child || s.prismed || s.age < 0.35 || s.vy < -30) return;
+  const lv = owner.stats.prism;
+  const e = enemyTank(owner, s.x, s.y);
+  if (!e || Math.abs(e.x - s.x) > 190 + lv * 20 || e.y - s.y < 60 || e.y - s.y > 520) return;
+  s.prismed = true;
+  const xs = PRISM_COLORS.map((c, i) => clamp(e.x + (i - 3) * 42, 14, WW - 14));
+  G.fields.push({ type: 'prism', x: s.x, y: s.y, t: 0, xs, lv, owner, done: {} });
+  Sfx.portal();
+}
+function updatePrism(f) {
+  f.xs.forEach((x, i) => {
+    if (f.t < 0.08 + i * 0.045 || !once(f, 'p' + i)) return;
+    explode({ x, y: groundAt(x), radius: 28 + f.lv * 3, damage: 4 + f.lv * 2 }, f.owner);
+  });
+  return f.t < 0.75;
+}
+function drawPrism(f) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const fade = clamp((0.75 - f.t) / 0.3, 0, 1);
+  f.xs.forEach((x, i) => {
+    if (f.t < 0.08 + i * 0.045) return;
+    ctx.globalAlpha = fade; ctx.lineCap = 'round';
+    for (const [w, col] of [[12, PRISM_COLORS[i]], [3, '#ffffff']]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(x, groundAt(x)); ctx.stroke();
+    }
+  });
+  ctx.globalAlpha = fade; ctx.translate(f.x, f.y); ctx.rotate(f.t * 5);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.beginPath(); ctx.moveTo(0, -24); ctx.lineTo(21, 13); ctx.lineTo(-21, 13); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+/* ---------------------------- 시간 정지: 칼날이 멈춘 뒤 한꺼번에 ---------------------------- */
+const STOP_KNIVES = 12, STOP_RESUME = 1.15;
+function hookTimeStop(ctx_, owner) {
+  if (ctx_.shell.child) return;
+  if (ctx_.shell.volley) { if (ctx_.shell.volley.stopped) return; ctx_.shell.volley.stopped = true; }
+  const e = nearestFoe(owner, ctx_.x, ctx_.y, 230);
+  G.fields.push({ type: 'timestop', x: e ? e.x : ctx_.x, y: e ? e.y - 16 : ctx_.y - 16, t: 0, lv: owner.stats.timestop, owner, focus: true, done: {} });
+  showBanner('⏱️ 시간이여, 멈춰라', `${owner.name}의 정지 세계`, '#b0bec5', 1.0);
+}
+function updateTimeStop(f) {
+  if (once(f, 'tick')) Sfx.portal();
+  const shown = Math.min(STOP_KNIVES, Math.floor(f.t / 0.065));
+  if (shown > (f.shown || 0)) { f.shown = shown; Sfx.cardMove(); }
+  if (f.t >= STOP_RESUME && once(f, 'go')) {
+    for (const e of foesNear(f.owner, f.x, f.y, 100)) damageTank(e, 20 + f.lv * 10, '#eceff1', f.owner);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * TAU;
+      explode({ x: f.x + Math.cos(a) * 48, y: f.y + Math.sin(a) * 48, radius: 30, damage: 3 + f.lv, noCarve: true }, f.owner);
+    }
+    G.screenFlash = Math.max(G.screenFlash, 0.65); G.shake = Math.max(G.shake, 28); Sfx.ko();
+    G.floaters.push({ x: f.x, y: f.y - 90, text: '그리고 시간은 다시 흐른다', color: '#ffffff', t: 0, life: 1.2 });
+  }
+  return f.t < STOP_RESUME + 0.4;
+}
+function drawTimeStop(f) {
+  ctx.save();
+  const n = Math.min(STOP_KNIVES, Math.floor(f.t / 0.065));
+  const rush = clamp((f.t - STOP_RESUME + 0.09) / 0.09, 0, 1);
+  if (f.t < STOP_RESUME + 0.02) {
+    for (let i = 0; i < n; i++) {
+      const a = i / STOP_KNIVES * TAU + 0.2, d = lerp(118, 12, rush);
+      ctx.save(); ctx.translate(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d); ctx.rotate(a + Math.PI);
+      ctx.fillStyle = '#eceff1'; ctx.beginPath(); ctx.moveTo(30, 0); ctx.lineTo(0, -6); ctx.lineTo(0, 6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffd54f'; ctx.fillRect(-5, -9, 5, 18);
+      ctx.fillStyle = '#5d4037'; ctx.fillRect(-19, -3, 14, 6);
+      ctx.restore();
+    }
+    ctx.strokeStyle = 'rgba(236,239,241,0.6)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(f.x, f.y, 142, 0, TAU); ctx.stroke();
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * TAU;
+      ctx.beginPath(); ctx.moveTo(f.x + Math.cos(a) * 130, f.y + Math.sin(a) * 130); ctx.lineTo(f.x + Math.cos(a) * 142, f.y + Math.sin(a) * 142); ctx.stroke();
+    }
+  } else {
+    ctx.globalAlpha = clamp((STOP_RESUME + 0.4 - f.t) / 0.35, 0, 1);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI;
+      ctx.beginPath(); ctx.moveTo(f.x - Math.cos(a) * 130, f.y - Math.sin(a) * 130); ctx.lineTo(f.x + Math.cos(a) * 130, f.y + Math.sin(a) * 130); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/* ---------------------------- 나선 회전구: 갈아버린 뒤 폭발 ---------------------------- */
+const SPIN_BURST = 0.95;
+function hookSpiralOrb(ctx_, owner) {
+  if (ctx_.shell.child) return;
+  if (ctx_.shell.volley) { if (ctx_.shell.volley.spun) return; ctx_.shell.volley.spun = true; }
+  const e = nearestFoe(owner, ctx_.x, ctx_.y, 120);
+  G.fields.push({ type: 'spiral', x: e ? e.x : ctx_.x, y: e ? e.y - 18 : ctx_.y - 14, t: 0, lv: owner.stats.spiral, owner, ticks: 0, focus: true, done: {} });
+  toast(ctx_.x, ctx_.y - 110, '🌀 나선 회전구!', '#80d8ff');
+}
+function updateSpiral(f) {
+  while (f.ticks < 6 && f.t >= 0.1 + f.ticks * 0.13) {
+    f.ticks++;
+    for (const e of foesNear(f.owner, f.x, f.y, 55 + f.lv * 6)) {
+      damageTank(e, 2.5 + f.lv * 1.5, '#80d8ff', f.owner);
+      moveTankX(e, clamp(f.x - e.x, -8, 8));
+    }
+    Terrain.carve(f.x, f.y + 20, 20 + f.ticks * 3);
+    Sfx.drill(); G.shake = Math.max(G.shake, 6 + f.ticks);
+  }
+  if (f.t >= SPIN_BURST && once(f, 'burst')) {
+    for (const e of foesNear(f.owner, f.x, f.y, 70)) launch(e, (e.x >= f.x ? 1 : -1) * 330, -480);
+    explode({ x: f.x, y: f.y, radius: 82 + f.lv * 8, damage: 13 + f.lv * 6 }, f.owner);
+    ringAt(f.x, f.y, 190, '128,216,255', 0.5); G.screenFlash = Math.max(G.screenFlash, 0.4);
+  }
+  return f.t < SPIN_BURST + 0.25;
+}
+function drawSpiral(f) {
+  if (f.t >= SPIN_BURST) return;
+  const r = 20 + 40 * Math.min(1, f.t / 0.7);
+  ctx.save(); ctx.translate(f.x, f.y); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, 'rgba(128,216,255,0.85)'); g.addColorStop(1, 'rgba(41,121,255,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.5;
+  for (let k = 0; k < 5; k++) {
+    ctx.beginPath(); ctx.ellipse(0, 0, r * 1.15, r * 0.34, f.t * (22 + k * 4) + k * 1.25, 0, TAU * 0.72); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/* ---------------------------- 전설: 그랜드 피날레 ---------------------------- */
+// 이번 발사에서 폭발한 자리를 모두 기억했다가 동시에 다시 터뜨림
+function recordBlast(x, y, attacker) {
+  if (G.blasts && attacker && G.blasts.id === attacker.id && G.blasts.list.length < 80) G.blasts.list.push({ x, y });
+}
+const FINALE_MARK = 0.75;
+function updateFinale(f) {
+  if (f.t < 0) return true;
+  if (!f.marks) {
+    const others = G.fields.some(o => o !== f && o.type !== 'finale');
+    if (f.t < 4 && (G.shells.length || G.pending.length || others)) return true;
+    const pts = [];
+    for (const q of [{ x: f.x, y: f.y }, ...((G.blasts && G.blasts.list) || [])]) {
+      if (pts.length < 24 && !pts.some(o => Math.hypot(o.x - q.x, o.y - q.y) < 40)) pts.push({ x: q.x, y: q.y });
+    }
+    // 폭발이 적었으면 착탄 지점 주변에 불꽃을 더 심음
+    for (let i = 0; pts.length < 7 && i < 12; i++) {
+      const x = clamp(f.x + (i % 2 ? 1 : -1) * (46 + i * 17), 14, WW - 14);
+      pts.push({ x, y: groundAt(x) - 8 });
+    }
+    f.marks = pts; f.markAt = f.t;
+    Sfx.siren();
+  }
+  if (f.t >= f.markAt + FINALE_MARK && once(f, 'boom')) {
+    for (const e of legendFoes(f.owner)) {
+      const n = f.marks.filter(q => Math.hypot(e.x - q.x, (e.y - 15) - q.y) < 72 + 18 * e.stats.tankScale).length;
+      if (n) legendHit(f.owner, e, 0.34 + Math.min(4, n - 1) * 0.07, f.lv, '#ff4081');
+    }
+    for (const q of f.marks) crater(q.x, q.y, 52 + f.lv * 5, true);
+    Sfx.nuke(); G.screenFlash = 0.9; G.shake = Math.max(G.shake, 40);
+    toast(f.x, f.y - 150, '🎆 GRAND FINALE!', '#ffd740');
+  }
+  return f.t < f.markAt + FINALE_MARK + 0.8;
+}
+function drawFinale(f) {
+  if (!f.marks) return;
+  const after = f.t - f.markAt - FINALE_MARK;
+  ctx.save();
+  f.marks.forEach((q, i) => {
+    const col = PRISM_COLORS[i % 7];
+    if (after < 0) {
+      const k = 1 + after / FINALE_MARK;
+      ctx.globalAlpha = 0.55 + 0.45 * Math.sin(f.t * 30 + i);
+      ctx.strokeStyle = col; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(q.x, q.y, 44 - 26 * k, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(q.x, q.y, 4 + 3 * k, 0, TAU); ctx.fill();
+    } else {
+      ctx.globalAlpha = clamp(1 - after / 0.8, 0, 1);
+      ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.lineCap = 'round';
+      const r = 100 * (1 - (1 - clamp(after / 0.55, 0, 1)) ** 3);
+      for (let j = 0; j < 12; j++) {
+        const a = j / 12 * TAU + i;
+        ctx.beginPath(); ctx.moveTo(q.x + Math.cos(a) * r * 0.55, q.y + Math.sin(a) * r * 0.55 + after * 40);
+        ctx.lineTo(q.x + Math.cos(a) * r, q.y + Math.sin(a) * r + after * 60); ctx.stroke();
+      }
+    }
+  });
+  ctx.restore();
+}
+
+/* ---------------------------- 전설: 백호 강림 ---------------------------- */
+const CLAWS = [0.75, 1.0, 1.25], ROAR_AT = 1.65;
+const tigerX = f => {
+  const near = f.x - f.dir * 120;
+  if (f.t < CLAWS[0]) return near - f.dir * 800 * (1 - clamp(f.t / CLAWS[0], 0, 1)) ** 2;
+  return near + f.dir * clamp((f.t - CLAWS[0]) / 0.8, 0, 1) * 70;
+};
+function updateTiger(f) {
+  if (f.t < 0) return true;
+  if (once(f, 'in')) Sfx.siren();
+  CLAWS.forEach((at, i) => {
+    if (f.t < at || !once(f, 'claw' + i)) return;
+    const x = clamp(f.x + f.dir * (i - 1) * 55, 14, WW - 14), y = groundAt(x);
+    for (const e of legendFoes(f.owner)) {
+      if (Math.hypot(e.x - x, e.y - y) < 85 + f.lv * 10) legendHit(f.owner, e, 0.13, f.lv, '#e0f7fa');
+    }
+    crater(x, y, 40 + f.lv * 4, true);
+    Sfx.hit(); Sfx.explosion(40); G.shake = Math.max(G.shake, 20); G.screenFlash = Math.max(G.screenFlash, 0.25);
+  });
+  if (f.t >= ROAR_AT && once(f, 'roar')) {
+    const y = groundAt(f.x);
+    for (const e of within(f.owner, f.x, y, 135 + f.lv * 12)) {
+      legendHit(f.owner, e, 0.23, f.lv, '#80deea');
+      launch(e, (e.x >= f.x ? 1 : -1) * 320, -520);
+    }
+    for (let i = 0; i < 3; i++) ringAt(f.x, y - 40, 170 + i * 90, '224,247,250', 0.45 + i * 0.12);
+    crater(f.x, y, 75);
+    Sfx.ko(); Sfx.nuke(); G.shake = Math.max(G.shake, 38); G.screenFlash = 0.7;
+    toast(f.x, y - 180, '🐅 크아아앙!!', '#e0f7fa');
+  }
+  return f.t < ROAR_AT + 0.75;
+}
+function drawTiger(f) {
+  if (f.t < 0) return;
+  const x = tigerX(f), gy = groundAt(clamp(x, 0, WW - 1));
+  const lift = f.t < CLAWS[0] ? Math.abs(Math.sin(f.t * 9)) * 40 : 8;
+  ctx.save();
+  ctx.globalAlpha = clamp((ROAR_AT + 0.75 - f.t) / 0.4, 0, 1);
+  ctx.translate(x, gy - 78 - lift); ctx.scale(f.dir * 1.35, 1.35);
+  ctx.shadowColor = '#80deea'; ctx.shadowBlur = 24;
+  // 꼬리 · 다리 · 몸통
+  ctx.strokeStyle = '#eceff1'; ctx.lineWidth = 15; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-70, -8); ctx.quadraticCurveTo(-140, -10 + Math.sin(f.t * 10) * 22, -128, -62); ctx.stroke();
+  ctx.lineWidth = 19;
+  for (const [lx, sw] of [[-52, 1], [-22, -1], [32, 1], [58, -1]]) {
+    ctx.beginPath(); ctx.moveTo(lx, 6); ctx.lineTo(lx + Math.sin(f.t * 18) * 20 * sw, 52); ctx.stroke();
+  }
+  ctx.fillStyle = '#f5f7fa'; ctx.beginPath(); ctx.ellipse(0, 0, 80, 34, 0, 0, TAU); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#263238';
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath(); ctx.moveTo(i * 19 - 6, -31 + Math.abs(i) * 3); ctx.lineTo(i * 19 + 6, -31 + Math.abs(i) * 3); ctx.lineTo(i * 19 - 2, 2); ctx.closePath(); ctx.fill();
+  }
+  // 머리
+  const roar = f.t >= ROAR_AT ? 1 : 0.25;
+  ctx.translate(84, -24);
+  ctx.fillStyle = '#f5f7fa';
+  for (const ex of [-18, 12]) { ctx.beginPath(); ctx.moveTo(ex - 11, -20); ctx.lineTo(ex, -46); ctx.lineTo(ex + 12, -20); ctx.closePath(); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(0, 0, 31, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#263238';
+  for (const [sx, sy] of [[-8, -30], [4, -31], [-28, -4]]) ctx.fillRect(sx, sy, 5, 13);
+  ctx.fillStyle = '#00e5ff'; ctx.beginPath(); ctx.ellipse(10, -8, 8, 4, -0.3, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#b71c1c'; ctx.beginPath(); ctx.moveTo(6, 8); ctx.lineTo(40, 2); ctx.lineTo(34, 10 + 22 * roar); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff';
+  for (const tx of [17, 29]) { ctx.beginPath(); ctx.moveTo(tx, 6); ctx.lineTo(tx + 4, 17); ctx.lineTo(tx + 8, 5); ctx.fill(); }
+  ctx.restore();
+  // 발톱 자국
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  CLAWS.forEach((at, i) => {
+    const age = f.t - at;
+    if (age < 0 || age > 0.35) return;
+    const cx = f.x + f.dir * (i - 1) * 55, cy = groundAt(cx) - 70, flip = i % 2 ? -1 : 1;
+    ctx.globalAlpha = 1 - age / 0.35;
+    for (let k = -1; k <= 1; k++) {
+      for (const [w, col] of [[17, 'rgba(128,222,234,0.6)'], [5, '#ffffff']]) {
+        ctx.strokeStyle = col; ctx.lineWidth = w;
+        ctx.beginPath(); ctx.moveTo(cx - 90 * flip + k * 30, cy - 90); ctx.quadraticCurveTo(cx + k * 30 + 20, cy, cx + 70 * flip + k * 30, cy + 90); ctx.stroke();
+      }
+    }
+  });
+  ctx.restore();
+}
+
+/* ---------------------------- 전설: 심해의 아가리 ---------------------------- */
+const SHARK_UP = 1.3, SHARK_SPIT = 1.85;
+function updateShark(f) {
+  if (f.t < 0) return true;
+  if (once(f, 'tide')) Sfx.poison();
+  if (f.t < SHARK_UP) { G.shake = Math.max(G.shake, 4); return true; }
+  if (once(f, 'bite')) {
+    const y = groundAt(f.x);
+    for (const e of within(f.owner, f.x, y, 110 + f.lv * 12)) {
+      legendHit(f.owner, e, 0.44, f.lv, '#4fc3f7');
+      launch(e, 0, -760);
+    }
+    crater(f.x, y, 78 + f.lv * 8);
+    burst(f.x, y - 10, 60, { colors: ['#e1f5fe', '#4fc3f7', '#0277bd'], speed: 620, life: 1.0, size: 5, spread: 1.6, kind: 'spark' });
+    Sfx.nuke(); Sfx.ko(); G.shake = Math.max(G.shake, 36); G.screenFlash = 0.5;
+  }
+  if (f.t >= SHARK_SPIT && once(f, 'spit')) {
+    for (const e of legendFoes(f.owner)) {
+      if (Math.abs(e.x - f.x) < 100 + f.lv * 12 && e.air) {
+        legendHit(f.owner, e, 0.16, f.lv, '#81d4fa');
+        launch(e, (e.x >= WW / 2 ? -1 : 1) * 330, -420);
+      }
+    }
+    ringAt(f.x, f.base - 190, 170, '129,212,250', 0.5);
+    Sfx.explosion(80); toast(f.x, f.base - 250, '🦈 퉤!', '#81d4fa');
+  }
+  return f.t < SHARK_SPIT + 0.7;
+}
+function drawShark(f) {
+  if (f.t < 0) return;
+  ctx.save();
+  const sea = Math.min(1, f.t / 0.35) * clamp((SHARK_SPIT + 0.7 - f.t) / 0.45, 0, 1);
+  // 땅이 바다처럼 출렁
+  for (const [lift, col] of [[26, 'rgba(2,119,189,0.5)'], [13, 'rgba(79,195,247,0.55)']]) {
+    ctx.fillStyle = col; ctx.beginPath();
+    for (let dx = -320; dx <= 320; dx += 16) {
+      const x = clamp(f.x + dx, 0, WW - 1), edge = 1 - Math.abs(dx) / 340;
+      const y = groundAt(x) - sea * edge * (lift + Math.sin(dx / 30 + f.t * 9 + lift) * 10);
+      if (dx === -320) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    for (let dx = 320; dx >= -320; dx -= 16) { const x = clamp(f.x + dx, 0, WW - 1); ctx.lineTo(x, groundAt(x) + 18); }
+    ctx.closePath(); ctx.fill();
+  }
+  if (f.t < SHARK_UP) {
+    ctx.fillStyle = '#37474f';
+    for (let i = 0; i < 4; i++) {
+      const ang = f.t * (3.4 + f.t * 2.5) + i * TAU / 4, rad = 240 - 170 * (f.t / SHARK_UP);
+      const x = clamp(f.x + Math.cos(ang) * rad, 8, WW - 8), y = groundAt(x) - 22 * sea;
+      const d = Math.sin(ang) > 0 ? -1 : 1;
+      ctx.beginPath(); ctx.moveTo(x - 20 * d, y + 8); ctx.quadraticCurveTo(x - 2 * d, y - 36, x + 18 * d, y - 28); ctx.quadraticCurveTo(x + 6 * d, y - 8, x + 20 * d, y + 8); ctx.closePath(); ctx.fill();
+    }
+  } else {
+    // 초대형 상어가 솟아올라 삼키고 뱉음
+    const q = (f.t - SHARK_UP) / (SHARK_SPIT + 0.7 - SHARK_UP);
+    const rise = Math.sin(clamp(q, 0, 1) * Math.PI) ** 0.55 * 290;
+    ctx.translate(f.x, f.base + 150 - rise);
+    const open = f.t < SHARK_UP + 0.22 ? 1 : f.t < SHARK_SPIT ? 0.08 : 0.9;
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.scale(side, 1); ctx.rotate(open * 0.34);
+      ctx.fillStyle = '#546e7a';
+      ctx.beginPath(); ctx.moveTo(4, -170); ctx.quadraticCurveTo(100, -70, 96, 60); ctx.lineTo(52, 210); ctx.lineTo(0, 210); ctx.lineTo(0, -40); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#7f0000'; ctx.beginPath(); ctx.moveTo(4, -168); ctx.lineTo(44, -40); ctx.lineTo(0, 10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 6; i++) {
+        const ty = -150 + i * 25, tx = 8 + i * 6;
+        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx - 20, ty + 15); ctx.lineTo(tx + 6, ty + 20); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#eceff1'; ctx.beginPath(); ctx.moveTo(96, 55); ctx.lineTo(52, 210); ctx.lineTo(28, 210); ctx.quadraticCurveTo(62, 110, 96, 55); ctx.fill();
+      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(60, -35, 9, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ff5252'; ctx.beginPath(); ctx.arc(62, -37, 3, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#455a64'; ctx.beginPath(); ctx.moveTo(88, 50); ctx.lineTo(166, 120); ctx.lineTo(80, 115); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+/* ---------------------------- 전설: 8서클 마법 · 메테오 ---------------------------- */
+const CIRCLE_STEP = 0.14, METEOR_START = 1.45, METEOR_HIT = 2.45;
+const circleY = f => Math.max(350, f.y - 380);
+function meteorAt(f, k) {
+  const sx = f.x - f.dir * 260, sy = circleY(f) - 40;
+  return { x: lerp(sx, f.x, k), y: lerp(sy, f.y - 10, k * k) };
+}
+function updateCircle8(f) {
+  if (f.t < 0) return true;
+  const ring = Math.min(8, Math.floor(f.t / CIRCLE_STEP) + 1);
+  if (ring > (f.ring || 0)) { f.ring = ring; Sfx.crate(); }
+  if (f.t >= METEOR_START && once(f, 'call')) Sfx.siren();
+  if (f.t < METEOR_HIT) { if (f.t > METEOR_START) G.shake = Math.max(G.shake, 7); return true; }
+  if (once(f, 'impact')) {
+    const R = 185 + f.lv * 16;
+    for (const e of within(f.owner, f.x, f.y, R)) {
+      legendHit(f.owner, e, 0.62, f.lv, '#ff6d00');
+      launch(e, (e.x >= f.x ? 1 : -1) * 340, -560);
+    }
+    crater(f.x, f.y, R * 0.82);
+    startNukeFx(f.x, f.y, 0.75);
+    G.screenFlash = 1; G.shake = Math.max(G.shake, 60); Sfx.nuke(); Sfx.ko();
+    burst(f.x, f.y - 20, 90, { colors: FIRE_COLORS, speed: 760, life: 1.3, size: 6, kind: 'spark' });
+  }
+  return f.t < METEOR_HIT + 0.9;
+}
+function drawCircle8(f) {
+  if (f.t < 0) return;
+  const cx = f.x - f.dir * 150, cy = circleY(f);
+  const fade = clamp((METEOR_HIT - f.t) / 0.3, 0, 1);
+  ctx.save();
+  if (fade > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fade;
+    ctx.translate(cx, cy); ctx.scale(1, 0.62);
+    const rings = Math.min(8, f.t / CIRCLE_STEP + 1);
+    for (let i = 0; i < Math.floor(rings); i++) {
+      const r = 46 + i * 36, spin = f.t * (i % 2 ? -1.4 : 1.1) * (1 + i * 0.08);
+      ctx.strokeStyle = i % 2 ? '#e040fb' : '#40c4ff'; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      for (let j = 0; j < 6 + i * 2; j++) {
+        const a = spin + j * TAU / (6 + i * 2);
+        ctx.fillRect(Math.cos(a) * (r - 15) - 3, Math.sin(a) * (r - 15) - 3, 6, 6);
+      }
+      if (i % 3 === 1) {
+        ctx.lineWidth = 2; ctx.beginPath();
+        for (let j = 0; j <= 3; j++) { const a = spin + j * TAU / 3; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    if (f.t < METEOR_START) {
+      ctx.globalAlpha = 1;
+      bigText(`${Math.min(8, Math.floor(rings))} 서클`, cx, cy - 215, 46, '#e1bee7');
+    } else {
+      ctx.globalAlpha = fade; bigText('메 · 테 · 오', cx, cy - 215, 66, '#ffab40');
+    }
+  }
+  if (f.t >= METEOR_START && f.t < METEOR_HIT) {
+    const k = (f.t - METEOR_START) / (METEOR_HIT - METEOR_START), p = meteorAt(f, k);
+    const R = 42 + 100 * Math.min(1, k * 1.6);
+    const ang = Math.atan2(p.y - meteorAt(f, Math.max(0, k - 0.05)).y, p.x - meteorAt(f, Math.max(0, k - 0.05)).x);
+    ctx.save(); ctx.translate(p.x, p.y);
+    ctx.save(); ctx.rotate(ang); ctx.globalCompositeOperation = 'lighter';
+    for (const [len, w, col] of [[4.2, 1.15, 'rgba(255,61,0,0.45)'], [3, 0.85, 'rgba(255,145,0,0.6)'], [1.9, 0.55, 'rgba(255,230,140,0.8)']]) {
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(0, -R * w); ctx.lineTo(-R * len - Math.sin(f.t * 40) * 20, 0); ctx.lineTo(0, R * w); ctx.arc(0, 0, R * w, Math.PI / 2, -Math.PI / 2, true); ctx.fill();
+    }
+    ctx.restore();
+    ctx.rotate(f.t * 3);
+    ctx.fillStyle = '#4e342e'; ctx.beginPath();
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, rr_ = R * (0.9 + 0.13 * Math.sin(i * 5.3)); ctx.lineTo(Math.cos(a) * rr_, Math.sin(a) * rr_); }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#ff9100'; ctx.lineWidth = 7; ctx.stroke();
+    ctx.fillStyle = '#ff6d00';
+    for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(Math.cos(i * 2.4) * R * 0.55, Math.sin(i * 2.4) * R * 0.55, R * (0.09 + (i % 3) * 0.04), 0, TAU); ctx.fill(); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/* ---------------------------- 전설: 필살 기공포 ---------------------------- */
+const KI_FIRE = 1.15, KI_END = 2.05, KI_WORDS = ['필!', '살!', '기!', '공!', '포!!'];
+function kiLine(f) {
+  const a = { x: f.owner.x, y: f.owner.y - 22 * f.owner.stats.tankScale };
+  const dx = f.x - a.x, dy = (f.y - 15) - a.y, d = Math.hypot(dx, dy) || 1;
+  const reach = d + 420;
+  return { a, b: { x: a.x + dx / d * reach, y: a.y + dy / d * reach }, ang: Math.atan2(dy, dx), reach };
+}
+function updateKiBeam(f) {
+  // 기를 모을 때는 내 탱크를, 발사하면 착탄 지점 쪽을 비춤
+  f.camX = f.t < KI_FIRE ? f.owner.x : f.x;
+  if (f.t < 0) return true;
+  const word = Math.min(KI_WORDS.length, Math.floor(f.t / 0.2) + 1);
+  if (f.t < KI_FIRE && word > (f.word || 0)) { f.word = word; Sfx.thud(); G.shake = Math.max(G.shake, 8 + word * 2); }
+  if (f.t < KI_FIRE) return true;
+  if (once(f, 'fire')) { f.line = kiLine(f); Sfx.nuke(); G.screenFlash = 0.8; }
+  [0, 0.25, 0.5].forEach((at, i) => {
+    if (f.t < KI_FIRE + at || !once(f, 'tick' + i)) return;
+    for (const e of hostileTanks(f.owner)) {
+      if (distToSegment(e.x, e.y - 15, f.line.a, f.line.b) < 52 + f.lv * 7 + 14 * e.stats.tankScale) {
+        legendHit(f.owner, e, 0.2, f.lv, '#80d8ff');
+        if (i === 2) launch(e, Math.cos(f.line.ang) * 420, -380);
+      }
+    }
+    crater(f.x + Math.cos(f.line.ang) * i * 42, f.y + Math.sin(f.line.ang) * i * 20, 54 + f.lv * 5, i === 1);
+  });
+  if (f.t < KI_END) G.shake = Math.max(G.shake, 18);
+  return f.t < KI_END + 0.3;
+}
+function drawKiBeam(f) {
+  if (f.t < 0) return;
+  ctx.save();
+  if (f.t < KI_FIRE) {
+    const line = kiLine(f), k = f.t / KI_FIRE;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(line.a.x, line.a.y);
+    const r = 14 + 46 * k + Math.sin(f.t * 50) * 4;
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, 'rgba(64,196,255,0.9)'); g.addColorStop(1, 'rgba(41,98,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(179,229,252,0.9)'; ctx.lineWidth = 3;
+    for (let i = 0; i < 12; i++) {
+      const a = i * TAU / 12 + f.t * 3, d = (1 - ((f.t * 2.4 + i * 0.23) % 1)) * 150 + r;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a) * d, Math.sin(a) * d); ctx.lineTo(Math.cos(a) * (d - 24), Math.sin(a) * (d - 24)); ctx.stroke();
+    }
+    ctx.restore();
+    const n = Math.min(KI_WORDS.length, f.word || 0);
+    const tx = clamp(line.a.x, 260, WW - 260);
+    for (let i = 0; i < n; i++) bigText(KI_WORDS[i], tx + (i - 2) * 92 + (i === 4 ? 28 : 0), line.a.y - 150 - (i === n - 1 ? 10 : 0), i === n - 1 ? 74 : 56, '#80d8ff');
+  } else if (f.line) {
+    const fade = f.t < KI_END ? 1 : clamp(1 - (f.t - KI_END) / 0.3, 0, 1);
+    const grow = Math.min(1, (f.t - KI_FIRE) / 0.12);
+    const w = (96 + f.lv * 12) * fade * (1 + Math.sin(f.t * 53) * 0.07);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.translate(f.line.a.x, f.line.a.y); ctx.rotate(f.line.ang);
+    for (const [mul, col] of [[1.5, 'rgba(41,98,255,0.35)'], [1, 'rgba(64,196,255,0.65)'], [0.6, 'rgba(179,229,252,0.85)'], [0.27, '#ffffff']]) {
+      ctx.fillStyle = col; rr(0, -w * mul / 2, Math.max(w * mul, f.line.reach * grow), w * mul, w * mul / 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, w * mul * 0.75, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/* ---------------------------- 등록 ---------------------------- */
+const hookFinale = (ctx_, owner) => {
+  if (!legendOnce(ctx_, 'finale')) return;
+  spawnLegend('finale', ctx_, owner, owner.stats.finale);
+  legendCutin(owner, 'finale');
+};
+const hookTiger = legendCard('tiger', (c, o) => ({ dir: dirToEnemy(o, c.x) }));
+const hookShark = (ctx_, owner) => {
+  if (!legendOnce(ctx_, 'shark')) return;
+  const e = nearestFoe(owner, ctx_.x, ctx_.y, 230);
+  const x = clamp(e ? e.x : ctx_.x, 30, WW - 30);
+  spawnLegend('shark', { x, y: ctx_.y }, owner, owner.stats.shark, { base: groundAt(x) });
+  legendCutin(owner, 'shark');
+};
+const hookCircle8 = legendCard('circle8', (c, o) => ({ dir: dirToEnemy(o, c.x) }));
+const hookKiBeam = legendCard('kibeam');
+
+// 능력 배율(k)이 적용되는 일반 필드
+const MINI_FIELDS = new Set(['pinball', 'wire', 'prism', 'timestop', 'spiral']);
+Object.assign(LEGEND_FIELDS, {
+  pinball: { update: updatePinball, draw: drawPinball },
+  wire: { update: updateWire, draw: drawWire },
+  prism: { update: updatePrism, draw: drawPrism },
+  timestop: { update: updateTimeStop, draw: drawTimeStop },
+  spiral: { update: updateSpiral, draw: drawSpiral },
+  finale: { update: updateFinale, draw: drawFinale },
+  tiger: { update: updateTiger, draw: drawTiger },
+  shark: { update: updateShark, draw: drawShark },
+  circle8: { update: updateCircle8, draw: drawCircle8 },
+  kibeam: { update: updateKiBeam, draw: drawKiBeam }
+});
+
+const MORE_CARDS = {
+  pinball: newCard('🥊', '핀볼 펀치', '핀볼', '연쇄 폭발', '#ffab40', ['맞은 탱크가 튕겨 날아가며 부딪칠 때마다 펑', '★중첩: 부딪치는 횟수 증가'], 'pinball', { onExplode: hookPinball }),
+  sticker: newCard('📌', '딱지 폭탄', '딱지', '연쇄 폭발', '#ff80ab', ['명중하면 딱지 부착, 3개가 모이면 대폭발', '★중첩: 대폭발 피해 증가'], 'sticker', { onExplode: hookSticker }),
+  crescendo: newCard('🎺', '크레셴도', '크레셴도', '연쇄 폭발', '#ffd740', ['폭발이 이어질수록 점점 커짐: 팡, 퍼펑, 콰앙!', '★중첩: 커지는 폭 증가'], 'crescendo', { onExplode: hookCrescendo }),
+  laserwire: newCard('✂️', '레이저 와이어', '와이어', '탄환 변형', '#18ffff', ['착탄점끼리 광선으로 이어 사이를 베기', '연발 카드와 찰떡 · ★중첩: 피해 증가'], 'laserwire', { onExplode: hookLaserWire }),
+  prism: newCard('💠', '프리즘탄', '프리즘', '비행 폭격', '#7c4dff', ['적 상공에서 깨지며 무지개 광선 7줄기', '★중첩: 광선 피해 증가'], 'prism', { onUpdate: hookPrism }),
+  timestop: newCard('⏱️', '시간 정지', '정지', '애니 필살기', '#b0bec5', ['시간을 멈추고 칼날을 깔아 한꺼번에!', '★중첩: 칼날 피해 증가'], 'timestop', { onExplode: hookTimeStop }),
+  spiral: newCard('🌀', '나선 회전구', '회전구', '애니 필살기', '#80d8ff', ['푸른 회전구가 갈아버린 뒤 폭발', '★중첩: 회전·폭발 피해 증가'], 'spiral', { onExplode: hookSpiralOrb }),
+  finale: newCard('🎆', '그랜드 피날레', '피날레', '전설 병기', '#ff4081', ['이번 발사의 모든 폭발 지점이 동시에 재폭발', '겹쳐 맞을수록 강함 · 적 체력 최대 62%'], 'finale', { onExplode: hookFinale }),
+  tiger: newCard('🐅', '백호 강림', '백호', '전설 병기', '#e0f7fa', ['백호가 달려와 발톱 3연격 후 포효', '직격 시 체력 약 60%'], 'tiger', { onExplode: hookTiger }),
+  shark: newCard('🦈', '심해의 아가리', '상어', '전설 병기', '#4fc3f7', ['땅이 바다로! 초대형 상어가 삼키고 뱉음', '직격 시 체력 약 60%'], 'shark', { onExplode: hookShark }),
+  circle8: newCard('🔯', '8서클: 메테오', '8서클', '애니 필살기', '#e040fb', ['8겹 마법진 뒤 초거대 유성우 한 방', '범위가 넓음 · 직격 시 체력 62%'], 'circle8', { onExplode: hookCircle8 }),
+  kibeam: newCard('☄️', '필살 기공포', '기공포', '애니 필살기', '#40c4ff', ['기를 모아 내 탱크에서 거대 광선 발사', '직선상 관통 · 체력 약 60%'], 'kibeam', { onExplode: hookKiBeam })
+};
+Object.assign(CARD_DEFS, MORE_CARDS);
+CARD_POOL.push(...Object.keys(MORE_CARDS));

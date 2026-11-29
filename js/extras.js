@@ -6,16 +6,16 @@
 
 /* ---------------------------- 1. 카드 등급 ---------------------------- */
 const RARITY = {
-  common: { name: '일반', color: '#b0bec5', stars: 1, weight: 40 },
-  rare: { name: '희귀', color: '#40c4ff', stars: 2, weight: 37 },
-  epic: { name: '영웅', color: '#e040fb', stars: 3, weight: 21 },
-  legend: { name: '전설', color: '#ffca28', stars: 4, weight: 2 }
+  common: { name: '일반', color: '#b0bec5', stars: 1, weight: 32 },
+  rare: { name: '희귀', color: '#40c4ff', stars: 2, weight: 28 },
+  epic: { name: '영웅', color: '#e040fb', stars: 3, weight: 20 },
+  legend: { name: '전설', color: '#ffca28', stars: 4, weight: 20 }
 };
 const RARITY_LIST = {
   common: ['bouncer', 'giant', 'heavy', 'bee', 'firework', 'banana', 'chicken', 'cactus', 'linebomb', 'popcorn'],
-  rare: ['cluster', 'poison', 'armor', 'knockback', 'meteor', 'sawblade', 'chainbomb', 'echo', 'carpet', 'tesla'],
-  epic: ['airstrike', 'homing', 'burst', 'blackhole', 'glass', 'leech', 'phoenix', 'volcano', 'lightning', 'buckshot', 'jackpot', 'mirror', 'hammer', 'train', 'reaper', 'pineapple', 'supernova'],
-  legend: ['nuke', 'satellite', 'dragon', 'angel', 'starfall', 'whale', 'excalibur', 'titan', 'jets', 'thor', 'eruption', 'missiles']
+  rare: ['cluster', 'poison', 'armor', 'knockback', 'meteor', 'sawblade', 'chainbomb', 'echo', 'carpet', 'tesla', 'pinball', 'sticker'],
+  epic: ['airstrike', 'homing', 'burst', 'blackhole', 'glass', 'leech', 'phoenix', 'volcano', 'lightning', 'buckshot', 'jackpot', 'mirror', 'hammer', 'train', 'reaper', 'pineapple', 'supernova', 'crescendo', 'laserwire', 'prism', 'timestop', 'spiral'],
+  legend: ['nuke', 'satellite', 'dragon', 'angel', 'starfall', 'whale', 'excalibur', 'titan', 'jets', 'thor', 'eruption', 'missiles', 'finale', 'tiger', 'shark', 'circle8', 'kibeam']
 };
 const rarityOf = id => Object.keys(RARITY_LIST).find(k => RARITY_LIST[k].includes(id)) || 'common';
 
@@ -29,7 +29,7 @@ const DEAL_CHANCE = 0.05;
 const LEGEND_PITY = 8; // 전설이 없는 선택창이 이만큼 이어지면 다음에 1장 보장
 
 // 패배자 컴백 보너스 확률 (합계 100)
-const COMEBACK_WEIGHTS = { common: 25, rare: 44, epic: 29, legend: 2 };
+const COMEBACK_WEIGHTS = { common: 16, rare: 36, epic: 28, legend: 20 };
 
 // 이미 가진 카드는 같은 등급 안에서 더 잘 나옴 (3성 노리기)
 const OWNED_WEIGHT = { common: 4, rare: 3.2, epic: 1.8, legend: 1 };
@@ -57,26 +57,24 @@ function rollCard(exclude, boost = false, allowLegend = false, owned = {}) {
 function drawChoices(p, boost = false) {
   const choices = [], maxed = maxedCards(p);
   const count = boost ? 4 : 3;
-  // 직전 선택창들에 전설이 나왔으면 잠시 쉼, 선택창 하나에는 최대 1장
-  const open = G.legendCool <= 0;
+  // 선택창 하나에 전설은 최대 1장
   const hasLegend = () => choices.some(id => rarityOf(id) === 'legend');
-  while (choices.length < count) choices.push(rollCard([...choices, ...maxed], boost, open && !hasLegend(), countCards(p)));
+  while (choices.length < count) choices.push(rollCard([...choices, ...maxed], boost, !hasLegend(), countCards(p)));
   const legends = () => RARITY_LIST.legend.filter(id => !choices.includes(id) && !maxed.includes(id));
   let deal = null;
-  if (open && !hasLegend() && G.round >= 2 && RNG.next() < DEAL_CHANCE && legends().length) {
+  if (!hasLegend() && G.round >= 2 && RNG.next() < DEAL_CHANCE && legends().length) {
     const index = (RNG.next() * count) | 0, pool = legends();
     choices[index] = pool[(RNG.next() * pool.length) | 0];
     const costs = Object.keys(DEAL_COSTS);
     deal = { index, cost: costs[(RNG.next() * costs.length) | 0] };
   }
   G.pity = false;
-  if (open && !hasLegend() && p.legendDry >= LEGEND_PITY && legends().length) {
+  if (!hasLegend() && p.legendDry >= LEGEND_PITY && legends().length) {
     const pool = legends();
     choices[(RNG.next() * count) | 0] = pool[(RNG.next() * pool.length) | 0];
     G.pity = true;
   }
-  if (hasLegend()) { p.legendDry = 0; G.legendCool = 2; } // 다음 선택창 2번은 전설 없음
-  else { p.legendDry++; G.legendCool = Math.max(0, G.legendCool - 1); }
+  p.legendDry = hasLegend() ? 0 : p.legendDry + 1;
   return { choices, deal };
 }
 
@@ -95,7 +93,8 @@ const RULE_DEFS = {
   giant: { icon: '🐘', name: '거대 탱크', desc: '모든 탱크가 커짐', color: '#a1887f' },
   tiny: { icon: '🐜', name: '꼬마 탱크', desc: '모든 탱크가 작아짐', color: '#aed581' },
   bouncy: { icon: '🏀', name: '통통 월드', desc: '모든 포탄이 한 번 튕김', color: '#ff7043' },
-  boom: { icon: '💥', name: '대폭발의 날', desc: '폭발 범위 +40%', color: '#ff5252' }
+  boom: { icon: '💥', name: '대폭발의 날', desc: '폭발 범위 +40%', color: '#ff5252' },
+  arena: { icon: '🏟️', name: '밀폐형 아레나', desc: '포탄이 벽과 천장에 3번까지 튕김', color: '#18ffff' }
 };
 
 function pickRule(round) {

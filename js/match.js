@@ -9,13 +9,16 @@ const SPIN_TIME = 2.2, RESULT_HOLD = 1.3;
 const VOTE_BOX = { y: 330, w: 340, h: 330, step: 390 };
 const voteBoxX = i => W / 2 + (i - 1) * VOTE_BOX.step;
 
-// 2연패부터는 카드 2장. 이긴 쪽은 선택하지 않음
+// 이긴 쪽은 1장, 진 쪽은 2장에서 시작해 연패마다 1장씩 추가
 function queueLoserDraft(losers) {
   for (const p of players) p.lossStreak = losers.includes(p) ? p.lossStreak + 1 : 0;
   G.comebackIds = losers.map(p => p.id);
-  G.cardQueue = losers.flatMap(p => p.lossStreak >= 2 ? [p.id, p.id] : [p.id]);
+  const winners = players.filter(p => !losers.includes(p));
+  G.cardQueue = [...winners, ...losers].flatMap(p => Array(pickTotal(p)).fill(p.id));
   G.cardLoser = G.cardQueue[0];
 }
+// 이번 선택에서 그 플레이어가 뽑는 장수
+const pickTotal = p => G.comebackIds.includes(p.id) ? 1 + p.lossStreak : 1;
 
 function startVote() {
   // AI전은 사람 혼자, 로컬은 한 명씩 돌아가며, 온라인은 각자 동시에 투표

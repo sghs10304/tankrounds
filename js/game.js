@@ -17,7 +17,7 @@ function makePlayer(i) {
     x: 0, y: 0, vx: 0, vy: 0, air: false, tilt: 0, hp: 150, roundMaxHp: 150, alive: true,
     angle: d.startAngle, side: d.startAngle < 90 ? 1 : -1,
     lastShotAngle: null, lastShotPower: null,
-    dmgBoost: 1, radiusBoost: 1, bonusShots: 0, turnDmgTaken: 0, lossStreak: 0,
+    dmgBoost: 1, radiusBoost: 1, bonusShots: 0, turnDmgTaken: 0, lossStreak: 0, stickers: 0,
     phoenixCharges: 0, empDebuff: 0, deals: [], hpLag: 0, rerolls: 1, laser: 0, chat: null, legendDry: 0,
     power: 55, charging: false, chargeT: 0, charge: 0, fuel: 0,
     recoil: 0, hitFlash: 0, wheel: 0, tread: 0, lastX: 0
@@ -37,7 +37,7 @@ const G = {
   barrels: [], satT: 0, satDown: -1, orbital: null,
   comeback: false, comebackIds: [], rerollFx: null,
   menuSel: 0, menuPage: null, codexPage: 0, aiSel: 1,
-  camClose: false, cutin: null, legendCool: 0, pity: false,
+  camClose: false, cutin: null, pity: false,
   ai: null, bot: null, touchArmed: -1,
   shells: [], pending: [], particles: [], rings: [], floaters: [], flashes: [], fields: [], streaks: [],
   poisons: [], crates: [], portals: [], mines: [], lightnings: [],
@@ -80,7 +80,7 @@ function paintMoonSky(x) {
 
 function packAuthoritativeState() {
   return players.map(p => ({
-    hp: p.hp, alive: p.alive, ph: p.phoenixCharges, x: p.x, emp: p.empDebuff, laser: p.laser
+    hp: p.hp, alive: p.alive, ph: p.phoenixCharges, x: p.x, emp: p.empDebuff, laser: p.laser, st: p.stickers
   }));
 }
 
@@ -94,6 +94,7 @@ function syncAuthoritativeState(states) {
     players[i].x = st.x;
     players[i].empDebuff = st.emp;
     players[i].laser = st.laser || 0;
+    players[i].stickers = st.st || 0;
   });
 }
 
@@ -133,8 +134,9 @@ function resetPlayersForRound() {
     p.turnDmgTaken = 0;
     p.phoenixCharges = p.stats.phoenix;
     p.empDebuff = 0;
-    p.laser = 0; p.chat = null;
+    p.laser = 0; p.chat = null; p.stickers = 0;
   }
+  G.badge = null; G.combo = null;
   G.barrels = []; G.satDown = -1; G.satT = 0; G.orbital = null;
   G.shells.length = G.pending.length = G.particles.length = G.rings.length = G.floaters.length = G.flashes.length = G.fields.length = G.poisons.length  = G.lightnings.length = G.events.length = 0;
   G.screenFlash = 0; G.shake = 0;
@@ -195,7 +197,7 @@ function startMatch(mode = '1v1') {
   });
   applyProfiles(players, mode);
   if (aiOn() && mode === '1v1') players[AI_ID].name = `AI (${AI_LEVELS[G.ai].name})`;
-  G.bot = null; G.legendCool = 0; G.camClose = false;
+  G.bot = null; G.camClose = false; G.badge = null;
   G.teamScores = [0, 0];
   G.round = 0; G.nextFirst = 0; G.winner = -1; G.localHintShown = false;
   G.banner = null; G.cardQueue = []; G.comebackIds = [];
@@ -265,6 +267,7 @@ function getNextAliveTurn(cur) {
 
 function beginTurn(i, forcedWind = null, forcedSeed = null) {
   if (forcedSeed !== null) RNG.setSeed(forcedSeed);
+  rollPerfect();
   G.turn = i;
   const p = players[i];
   G.ghost = !p.alive;
@@ -466,7 +469,7 @@ function withProc(k, fn) {
       if (d) d.damage *= k;
     }
     for (let i = marks[1]; i < G.shells.length; i++) if (G.shells[i].child) G.shells[i].damage *= k;
-    for (let i = marks[2]; i < G.fields.length; i++) if (!LEGEND_FIELDS[G.fields[i].type]) G.fields[i].k = k;
+    for (let i = marks[2]; i < G.fields.length; i++) if (!LEGEND_FIELDS[G.fields[i].type] || MINI_FIELDS.has(G.fields[i].type)) G.fields[i].k = k;
     for (let i = marks[3]; i < G.poisons.length; i++) G.poisons[i].dmg *= k;
   }
   return result;
@@ -515,6 +518,11 @@ function fire(p, fromRemote = false) {
     }
   }
 
+  // 이번 발사의 콤보 · 크레셴도 · 피날레 기록
+  resetCombo(p);
+  G.crescendo = { id: p.id, n: 0 };
+  G.blasts = { id: p.id, list: [] };
+
   const a = aimRad(p), st = p.stats;
   const eventRoll = RNG.next();
   // 이전에 위성을 격추했다면 이번 발사의 첫 착탄에 레이저
@@ -531,7 +539,9 @@ function fire(p, fromRemote = false) {
     showBanner('💥 불발탄 발생!', '2% 확률 포신 내부 점화!', '#ff5252', 1.5);
   } else {
     const totalShots = st.shots + p.bonusShots;
-    const volley = { multi: totalShots > 1, k: procFactor(totalShots) };
+    const perfect = isPerfect(pp);
+    if (perfect) perfectFx(p);
+    const volley = { multi: totalShots > 1, k: procFactor(totalShots) * (perfect ? PERFECT_BONUS : 1), perfect };
     for (let i = 0; i < totalShots; i++) {
       const spread = (st.buckshot > 0 || st.synGatling) ? rand(-3.2, 3.2) : (i > 0 ? rand(-1.0, 1.0) : 0);
       G.pending.push({ t: i * st.shotDelay, owner: p, angle: a + spread * Math.PI / 180, power: pp, volley });
@@ -558,6 +568,8 @@ function spawnShell(owner, angle, power, opts = {}) {
   const shell = makeShell(owner, m.x, m.y, Math.cos(angle) * sp, -Math.sin(angle) * sp, Object.assign({ angle, volley: opts.volley, k: opts.volley ? opts.volley.k : 1 }, extra));
   // 탄이 여러 발이면 한 발당 폭발 범위가 조금 작아짐
   if (shell.volley && shell.volley.multi) shell.radius *= st.buckshot ? 0.72 : 0.84;
+  if (shell.volley && shell.volley.perfect) shell.damage *= PERFECT_BONUS;
+  if (!shell.volley || !shell.volley.led) { shell.lead = true; if (shell.volley) shell.volley.led = true; }
   if (!opts.isDrawNuke) runHooks(owner, 'onFire', shell);
   G.shells.push(shell);
   owner.recoil = 1;
@@ -603,7 +615,16 @@ function bounceTerrain(s) {
   return true;
 }
 function updateShells(dt) {
-  for (let i = G.shells.length - 1; i >= 0; i--) if (!stepShell(G.shells[i], dt)) G.shells.splice(i, 1);
+  for (let i = G.shells.length - 1; i >= 0; i--) {
+    const s = G.shells[i];
+    let alive = stepShell(s, dt);
+    // 퍼펙트 샷은 같은 궤도를 1.3배 빠르게 날아감 (계산 간격은 그대로라 착탄점이 같음)
+    if (alive && !s.child && s.volley && s.volley.perfect) {
+      s.fastAcc = (s.fastAcc || 0) + PERFECT_SPEED - 1;
+      if (s.fastAcc >= 1) { s.fastAcc -= 1; alive = stepShell(s, dt); }
+    }
+    if (!alive) G.shells.splice(i, 1);
+  }
 }
 function stepShell(s, dt) {
   const owner = s.owner;
@@ -660,10 +681,12 @@ function stepShell(s, dt) {
       if (!p.alive || (p === owner && s.age < 0.25)) continue;
       if (hitsTank(px, py, s.r, p)) {
         const hit = { type: 'tank', tank: p };
+        comboDirect(s, p);
         if (runImpact(s, hit)) return !s.dead;
         Sfx.hit(); detonate(s, hit); return false;
       }
     }
+    if (arenaBounce(s, px, py, oy)) return true;
     if (px < 0 || px > WW) { if (runImpact(s, { type: 'wall', side: px < 0 ? -1 : 1 })) return !s.dead; }
     else if (py >= 0 && Terrain.solid(px, py)) {
       const hit = { type: 'terrain' };
@@ -729,6 +752,8 @@ function detonate(s, hit) {
   withProc(s.k || 1, () => runHooks(owner, 'onExplode', c));
 }
 function explode(c, attacker) {
+  recordBlast(c.x, c.y, attacker);
+  c = crescendoBoost(c, attacker);
   const { x, y, radius, damage } = c;
   for (const p of players) {
     if (!p.alive) continue;
@@ -740,6 +765,7 @@ function explode(c, attacker) {
     if (d < radius) {
       const falloff = 1 - 0.7 * (d / radius);
       damageTank(p, damage * falloff, '#ff5252', attacker);
+      comboHit(attacker, p);
     }
   }
   igniteBarrels(x, y, radius);
@@ -803,6 +829,8 @@ function computeGuide(p) {
   for (let i = 0; i < steps; i++) {
     s.vx += G.wind * G.windAccel * dt; s.vy += G.gravity * dt;
     s.x += s.vx * dt; s.y += s.vy * dt;
+    if (arenaOn() && s.y <= ARENA_CEIL && s.vy < 0 && s.y - s.vy * dt > ARENA_CEIL) s.vy = -s.vy * 0.85;
+    if (arenaOn() && (s.x < 0 || s.x >= WW)) { s.vx = -s.vx * 0.92; s.x = clamp(s.x, 1, WW - 1); }
     if (s.x < 0 || s.x >= WW || (s.y >= 0 && Terrain.solid(s.x, s.y))) break;
     if (i % 3 === 2) pts.push({ x: s.x, y: s.y });
   }
@@ -1267,6 +1295,7 @@ function update(raw) {
   }
   if (G.state === 'aiming') updateActivePlayer(dt);
   updateWindStreaks(dt);
+  updateBadge(raw);
   if (G.cutin) { G.cutin.t += raw; if (G.cutin.t >= G.cutin.dur) G.cutin = null; }
   updateCamera(raw);
   G.satT += dt;
@@ -1713,16 +1742,17 @@ function drawWorld() {
 
   drawSkyGimmicks();
   ctx.drawImage(Terrain.cv, 0, 0);
+  drawArena();
   drawPoisons();
   drawBarrels();
   drawSatellite();
-  for (const p of players) { drawTank(p); drawAngelAura(p); drawArmorPlate(p); }
+  for (const p of players) { drawTank(p); drawAngelAura(p); drawArmorPlate(p); drawStickers(p); }
   for (const f of G.fields) drawField(f);
   for (const ev of G.events) if (ev.draw) ev.draw(ctx);
   if (G.state === 'aiming') {
     const p = players[G.turn];
     if (G.ghost) { if (isMyTurnControl(p)) drawGhostHUD(p); }
-    else if (p && p.alive) drawProtractorHUD(p);
+    else if (p && p.alive) { drawProtractorHUD(p); drawPerfectGauge(p); }
   }
   for (const s of G.shells) { drawAwakenAura(s); drawShell(s); }
   drawChatBubbles();
@@ -2105,7 +2135,8 @@ function drawCards() {
   ctx.font = `900 46px ${FONT}`; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
   const mineLeft = G.cardQueue.filter(id => id === G.cardLoser).length;
   const waiting = new Set(G.cardQueue.filter(id => id !== G.cardLoser)).size;
-  const extra = `${mineLeft > 1 ? ' (2장 중 첫 번째)' : ''}${waiting ? ` · 대기 ${waiting}명` : ''}`;
+  const total = pickTotal(loser);
+  const extra = `${total > 1 ? ` (${total}장 중 ${total - mineLeft + 1}번째)` : ''}${waiting ? ` · 대기 ${waiting}명` : ''}`;
   const head = isMyPick ? `${loser.name} 카드를 고르세요!${extra}` : `${loser.name}님이 카드를 고르는 중...${extra}`;
   ctx.strokeText(head, W / 2, 98); ctx.fillStyle = loser.color; ctx.fillText(head, W / 2, 98);
   ctx.font = `18px ${FONT}`; ctx.fillStyle = '#c8ccec';
@@ -2184,7 +2215,7 @@ function drawCards() {
   if (G.comeback) {
     ctx.fillStyle = '#ff7043'; rr(W / 2 - 230, 8, 460, 34, 17); ctx.fill();
     ctx.font = `900 17px ${FONT}`; ctx.fillStyle = '#fff';
-    ctx.fillText(loser.lossStreak >= 2 ? `🔥 ${loser.lossStreak}연패 보너스: 2장 획득! · 희귀 확률 UP` : '🔥 컴백 보너스: 4장 중 선택 · 희귀 확률 UP!', W / 2, 31);
+    ctx.fillText(loser.lossStreak >= 2 ? `🔥 ${loser.lossStreak}연패 보너스: ${pickTotal(loser)}장 획득! · 4장 중 선택` : '🔥 컴백 보너스: 2장 획득! · 4장 중 선택', W / 2, 31);
   }
 }
 
@@ -2201,6 +2232,7 @@ function draw() {
   if (G.round > 0) drawHUD();
   if (G.state !== 'title') drawEmotes();
   drawCutin();
+  drawBadge();
   drawFinisher();
   if (G.state === 'roundEnd') drawRoundResult();
   else drawBanner();

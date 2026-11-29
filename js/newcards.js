@@ -246,7 +246,8 @@ function updateEruption(f) {
     if (f.t < ERUPT_START + i * ERUPT_GAP || !once(f, 'p' + i)) continue;
     const x = pillarX(f, i), y = groundAt(x);
     if (i === 0) for (const e of within(f.owner, f.x, groundAt(f.x), 95 + f.lv * 10)) legendHit(f.owner, e, 0.12, f.lv, '#ffab40');
-    for (const e of hostileTanks(f.owner)) {
+    for (const e of legendFoes(f.owner)) {
+      if (e === f.owner && Math.abs(e.x - f.x) > SELF_REACH) continue;
       if (Math.abs(e.x - x) > 52 + 18 * e.stats.tankScale || !once(f, 'hit' + e.id)) continue;
       legendHit(f.owner, e, 0.48, f.lv, '#ff3d00');
       launch(e, f.dir * 140, -640);

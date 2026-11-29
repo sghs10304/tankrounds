@@ -101,6 +101,7 @@ function hookBounce(s, hit) {
   const ok = hit.type === 'wall' ? (bounceWall(s, hit.side), true) : bounceTerrain(s);
   if (ok) {
     s.bouncesLeft--;
+    s.banked = true;
     s.damage *= 1.22;
     s.radius *= 1.12;
     s.r *= 1.1;
@@ -354,7 +355,7 @@ function hookNukeCard(ctx_, owner) {
   if (!legendOnce(ctx_, 'nuke')) return;
   legendCutin(owner, 'nuke');
   const lv = owner.stats.nuke;
-  for (const e of hostileTanks(owner)) {
+  for (const e of legendFoes(owner)) {
     if (Math.hypot(e.x - ctx_.x, (e.y - 15) - ctx_.y) < 170 + lv * 15) legendHit(owner, e, 0.4, lv, '#c6ff00');
   }
   startNukeFx(ctx_.x, ctx_.y, 0.45);

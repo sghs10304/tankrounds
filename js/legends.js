@@ -21,8 +21,10 @@ function spawnLegend(type, ctx_, owner, lv, extra = {}) {
 function legendHit(owner, e, frac, lv, color) {
   const prev = G.procScale;
   G.procScale = 1; // 전설은 탄 수에 따른 감소 없음
-  damageTank(e, e.roundMaxHp * frac * (1 + 0.1 * (lv - 1)), color, owner);
+  // 내 전설에 휘말리면 절반 피해
+  damageTank(e, e.roundMaxHp * frac * (1 + 0.1 * (lv - 1)) * (e === owner ? 0.5 : 1), color, owner);
   G.procScale = prev;
+  comboHit(owner, e);
 }
 // 전설은 한 번의 발사에서 먼저 착탄한 한 발만 발동 (대신 아주 강함)
 function legendOnce(ctx_, key) {
@@ -41,14 +43,20 @@ function crater(x, y, radius, quiet = false) {
   blastFX(x, y, radius, false);
   if (!quiet) Sfx.explosion(radius);
 }
-const within = (owner, x, y, r) => hostileTanks(owner).filter(e => Math.hypot(e.x - x, (e.y - 15) - y) <= r + 18 * e.stats.tankScale);
+// 전설이 맞힐 수 있는 대상: 적 + 쏜 사람 (팀전의 아군은 제외)
+const legendFoes = owner => players.filter(p => p.alive && (p === owner || isHostile(owner, p)));
+const SELF_REACH = 200; // 넓게 휩쓰는 공격은 착탄 지점이 가까울 때만 쏜 사람도 맞음
+const within = (owner, x, y, r) => legendFoes(owner).filter(e => Math.hypot(e.x - x, (e.y - 15) - y) <= r + 18 * e.stats.tankScale);
 const groundAt = x => Terrain.h(clamp(Math.round(x), 0, WW - 1));
 const dirToEnemy = (owner, x) => x >= owner.x ? 1 : -1;
 // 한 필드에서 같은 탱크는 한 번만 맞힘
 function hitOnce(f, p, damage, color) {
   if (f.done[p.id]) return false;
+  const self = p === f.owner;
+  if (self && Math.abs(p.x - f.x) > SELF_REACH) return false;
   f.done[p.id] = true;
-  damageTank(p, damage, color, f.owner);
+  damageTank(p, damage * (self ? 0.5 : 1), color, f.owner);
+  comboHit(f.owner, p);
   return true;
 }
 function once(f, key) {
@@ -157,7 +165,7 @@ function updateDragon(f, dt) {
     burst(f.x, f.y - 20, 60, { colors: FIRE_COLORS, speed: 640, life: 1.1, size: 5, kind: 'spark' });
   }
   const reach = Math.min(1, (f.t - DRAGON_HIT) / 0.55) * (250 + f.lv * 30);
-  for (const e of hostileTanks(f.owner)) {
+  for (const e of legendFoes(f.owner)) {
     if (Math.abs(e.x - f.x) <= reach && hitOnce(f, e, e.roundMaxHp * 0.16, '#ff6d00')) launch(e, (e.x >= f.x ? 1 : -1) * 160, -260);
   }
   return f.t < DRAGON_HIT + 1.1;
@@ -226,7 +234,7 @@ function updateJudgement(f) {
   for (let i = 0; i < JUDGE_STARS; i++) if (f.t >= i * 0.07 && once(f, 'ding' + i)) Sfx.pop();
   if (f.t >= 1.5 && once(f, 'charge')) Sfx.siren();
   if (f.t >= JUDGE_HIT && once(f, 'smite')) {
-    for (const e of hostileTanks(f.owner)) {
+    for (const e of legendFoes(f.owner)) {
       const off = Math.abs(e.x - f.x);
       if (off < 120) legendHit(f.owner, e, 0.45, f.lv, '#fff176');
       if (off < 270) legendHit(f.owner, e, 0.13, f.lv, '#80d8ff');
@@ -283,7 +291,7 @@ function updateSweep(f) {
         burst(cx, cy, 12, { colors: ['#ff1744', '#ff80ab', '#ffffff'], speed: 380, life: 0.6, size: 3.5, kind: 'spark' });
       }
     }
-    for (const e of hostileTanks(f.owner)) {
+    for (const e of legendFoes(f.owner)) {
       if (Math.abs(e.x - x) < 24 + 20 * e.stats.tankScale) hitOnce(f, e, e.roundMaxHp * (0.5 + 0.05 * (f.lv - 1)), '#ff4081');
     }
     G.shake = Math.max(G.shake, 12);
@@ -350,7 +358,7 @@ function updateWhale(f) {
   }
   const reach = (f.t - WHALE_HIT) * 520;
   if (reach < 430) {
-    for (const e of hostileTanks(f.owner)) {
+    for (const e of legendFoes(f.owner)) {
       if (Math.abs(e.x - f.x) <= reach && hitOnce(f, e, e.roundMaxHp * 0.16, '#4fc3f7')) launch(e, (e.x >= f.x ? 1 : -1) * 380, -360);
     }
   }
@@ -413,7 +421,7 @@ function updateExcalibur(f) {
     G.screenFlash = 0.8; G.shake = Math.max(G.shake, 36); Sfx.lightning();
   }
   const reach = Math.min(440, (f.t - SWORD_HIT) * 760);
-  for (const e of hostileTanks(f.owner)) {
+  for (const e of legendFoes(f.owner)) {
     if (Math.abs(e.x - f.x) <= reach) hitOnce(f, e, e.roundMaxHp * 0.17, '#ffe082');
   }
   return f.t < SWORD_HIT + 1.2;
@@ -463,7 +471,7 @@ function updateTitan(f) {
   if (once(f, 'punch')) {
     G.screenFlash = 0.4; G.shake = Math.max(G.shake, 40); Sfx.explosion(130); Sfx.thud();
     burst(f.x, f.base, 60, { colors: getDirtColors(), speed: 560, life: 1.2, size: 7, ground: true, spread: 2.2, kind: 'debris' });
-    for (const e of hostileTanks(f.owner)) {
+    for (const e of legendFoes(f.owner)) {
       if (Math.abs(e.x - f.x) < 105 && hitOnce(f, e, e.roundMaxHp * (0.58 + 0.06 * (f.lv - 1)), '#ffab40')) launch(e, (e.x >= f.x ? 1 : -1) * 90, -720);
     }
     Terrain.carve(f.x, f.base + 24, 52);
@@ -511,7 +519,7 @@ function updateTrain(f) {
     return true;
   }
   const front = trainFront(f);
-  for (const e of hostileTanks(f.owner)) {
+  for (const e of legendFoes(f.owner)) {
     const passed = f.dir > 0 ? front >= e.x : front <= e.x;
     if (passed && Math.abs(e.x - f.x) < 560 && hitOnce(f, e, 28 + f.lv * 9, '#ff8a65')) {
       launch(e, f.dir * 420, -430);
@@ -587,8 +595,8 @@ function updateStrike(f, dt) {
       f.ticks++;
       for (const e of hostileTanks(f.owner)) {
         if (Math.abs(e.x - f.x) > f.R + 16 * e.stats.tankScale) continue;
-        // 끝까지 맞으면 라운드 체력의 85% (한 턴 피해 제한을 무시하는 격추 보상)
-        damageTank(e, Math.max(90, e.roundMaxHp * 0.85) / STRIKE_TICKS, '#ffab40', f.owner, true);
+        // 끝까지 맞으면 라운드 체력의 약 55% (격추 보상)
+        damageTank(e, e.roundMaxHp * 0.55 / STRIKE_TICKS, '#ffab40', f.owner);
       }
       for (let i = 0; i < 3; i++) {
         const cx = f.x + rand(-f.R * 0.8, f.R * 0.8), cy = groundAt(cx);
@@ -738,9 +746,11 @@ function drawLegendDim() {
     ctx.fillStyle = `rgba(24,6,0,${0.5 * a})`; ctx.fillRect(0, 0, W, H);
     return;
   }
-  const f = G.fields.find(x => x.type === 'judgement' || x.type === 'excalibur' || x.type === 'thor');
+  const stop = G.fields.find(x => x.type === 'timestop' && x.t < STOP_RESUME);
+  if (stop) { ctx.fillStyle = 'rgba(40,44,52,0.62)'; ctx.fillRect(0, 0, W, H); return; }
+  const f = G.fields.find(x => x.type === 'judgement' || x.type === 'excalibur' || x.type === 'thor' || x.type === 'circle8');
   if (!f || f.t <= 0) return;
-  const end = f.type === 'judgement' ? JUDGE_HIT : f.type === 'thor' ? HAMMER_HIT + 0.6 : SWORD_HIT;
+  const end = f.type === 'judgement' ? JUDGE_HIT : f.type === 'thor' ? HAMMER_HIT + 0.6 : f.type === 'circle8' ? METEOR_HIT : SWORD_HIT;
   const a = Math.min(1, f.t / 0.35) * (f.t < end ? 1 : clamp(1 - (f.t - end) / 0.5, 0, 1));
   ctx.fillStyle = `rgba(3,4,26,${0.6 * a})`; ctx.fillRect(0, 0, W, H);
 }
