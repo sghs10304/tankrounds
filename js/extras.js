@@ -26,6 +26,8 @@ const DEAL_COSTS = {
   fuel: { text: '이동 연료 -55%', apply(s) { s.maxFuel = Math.round(s.maxFuel * 0.45); } }
 };
 const DEAL_CHANCE = 0.05;
+// 선택창에 전설이 1장 섞일 확률 (악마의 거래까지 합치면 약 30%)
+const LEGEND_SCREEN_CHANCE = 0.28;
 const LEGEND_PITY = 8; // 전설이 없는 선택창이 이만큼 이어지면 다음에 1장 보장
 
 // 패배자 컴백 보너스 확률 (합계 100)
@@ -59,8 +61,12 @@ function drawChoices(p, boost = false) {
   const count = boost ? 4 : 3;
   // 선택창 하나에 전설은 최대 1장
   const hasLegend = () => choices.some(id => rarityOf(id) === 'legend');
-  while (choices.length < count) choices.push(rollCard([...choices, ...maxed], boost, !hasLegend(), countCards(p)));
+  while (choices.length < count) choices.push(rollCard([...choices, ...maxed], boost, false, countCards(p)));
   const legends = () => RARITY_LIST.legend.filter(id => !choices.includes(id) && !maxed.includes(id));
+  if (RNG.next() < LEGEND_SCREEN_CHANCE && legends().length) {
+    const pool = legends();
+    choices[(RNG.next() * count) | 0] = pool[(RNG.next() * pool.length) | 0];
+  }
   let deal = null;
   if (!hasLegend() && G.round >= 2 && RNG.next() < DEAL_CHANCE && legends().length) {
     const index = (RNG.next() * count) | 0, pool = legends();

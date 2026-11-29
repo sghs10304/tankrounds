@@ -595,8 +595,8 @@ function updateStrike(f, dt) {
       f.ticks++;
       for (const e of hostileTanks(f.owner)) {
         if (Math.abs(e.x - f.x) > f.R + 16 * e.stats.tankScale) continue;
-        // 끝까지 맞으면 라운드 체력의 약 55% (격추 보상)
-        damageTank(e, e.roundMaxHp * 0.55 / STRIKE_TICKS, '#ffab40', f.owner);
+        // 끝까지 맞으면 라운드 체력의 85% (한 턴 피해 제한을 무시하는 격추 보상)
+        damageTank(e, Math.max(90, e.roundMaxHp * 0.85) / STRIKE_TICKS, '#ffab40', f.owner, true);
       }
       for (let i = 0; i < 3; i++) {
         const cx = f.x + rand(-f.R * 0.8, f.R * 0.8), cy = groundAt(cx);
