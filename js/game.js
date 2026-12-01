@@ -185,6 +185,7 @@ function setupField() {
 
 function startMatch(mode = '1v1') {
   syncCards();
+  G.challenge = takeChallenge();
   G.mode = mode;
   const count = mode === '1v1' ? 2 : 4;
   players = Array.from({ length: count }, (_, i) => {
@@ -1303,6 +1304,7 @@ function pickCard(i, fromRemote = false) {
 }
 
 function update(raw) {
+  if (G.challenge) challengeTick();
   G.slowmo = Math.max(0, G.slowmo - raw);
   if (G.nukeFx) { G.nukeFx.t += raw; if (G.nukeFx.t >= G.nukeFx.dur) G.nukeFx = null; }
   G.timeScale = G.slowmo > 0 ? 0.25 : (G.state === 'roundEnd' && G.stateT < 1.2) ? 0.5 : 1;

@@ -40,7 +40,7 @@ async function rpc(name, args = {}, token = adminOn() ? admin.token : null) {
 
 /* ---------------------------- 진행 중인 이벤트 · 시즌 ---------------------------- */
 let Live = { events: [], season: null };
-let liveAt = 0;
+let liveAt = 0, liveOffset = 0;
 try { Live = Object.assign(Live, JSON.parse(localStorage.getItem(LIVE_KEY)) || {}); } catch (e) { /* 저장이 막힌 브라우저 */ }
 
 async function refreshLive(force = false, strict = false) {
@@ -48,6 +48,8 @@ async function refreshLive(force = false, strict = false) {
   liveAt = Date.now();
   try {
     const data = await rpc('get_live');
+    const skew = Date.parse(data.now) - Date.now();
+    if (Number.isFinite(skew)) liveOffset = skew;
     Live = {
       events: Array.isArray(data.events) ? data.events : [], season: data.season || null,
       disabled: Array.isArray(data.disabled_cards) ? data.disabled_cards : undefined
@@ -67,6 +69,7 @@ function syncCards() {
 }
 applyCardSettings(Live.disabled); // 지난번에 받아 둔 설정을 먼저 적용
 
+const serverNow = () => Date.now() + liveOffset;
 const running = item => !!item && Date.parse(item.ends_at) > Date.now();
 const liveSeason = () => running(Live.season) ? Live.season : null;
 // XP 배율이 가장 큰 이벤트 하나
@@ -117,8 +120,15 @@ function reportMatch(won, stats, result) {
     p_match: { mode: matchMode(), won, version: APP_VERSION, offered: stats.offered, picked: stats.picked, deck: me ? [...new Set(me.cards)] : [] }
   };
   result.upload = '기록을 올리는 중...';
-  rpc('submit_match', args).then(data => {
+  const challenge = G.challenge ? challengeScore(won, stats) : 0;
+  if (G.challenge) result.challenge = challenge;
+  rpc('submit_match', args).then(async data => {
     result.upload = data && data.season && data.points ? `❄️ 시즌 점수 +${data.points}` : '📊 기록을 올렸어요';
+    if (!challenge) return;
+    try {
+      const d = await rpc('daily_submit', { p_player: Profile.pid, p_secret: Profile.psecret, p_score: challenge, p_nick: Profile.nick || '이름 없는 포수', p_level: myLevel() }, null);
+      result.upload = `🏁 오늘의 도전 ${challenge}점 (최고 ${d.best}점)`;
+    } catch (e) { result.upload = '⚠️ 도전 점수를 올리지 못했어요'; }
   }).catch(e => {
     result.upload = /rate_limited/.test(e.message) ? '너무 빨리 끝난 판이라 기록은 건너뛰었어요' : '⚠️ 서버에 기록을 올리지 못했어요';
   });
@@ -165,6 +175,7 @@ const HUB_BTNS = [
   { tab: 'feedback', label: '📮 피드백', color: '#ff8a80', key: 'KeyF' },
   { tab: 'notes', label: '📜 패치 노트', color: '#ffd54f', key: 'KeyP' },
   { tab: 'ranking', label: '🏆 랭킹', color: '#80deea', key: 'KeyR' },
+  { tab: 'missions', label: '🎯 미션·도전', color: '#ffab40', key: 'KeyM' },
   { tab: 'cards', label: '📊 카드 통계', color: '#69f0ae', key: 'KeyT' }
 ].map((b, i) => Object.assign(b, { x: 96 + i * 237, y: 836, w: 225, h: 48 }));
 const BANNER = { x: 1248, y: 20, w: 330, h: 88 };

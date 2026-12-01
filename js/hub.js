@@ -54,6 +54,7 @@ function showHubPage(tab) {
   if (tab === 'feedback') { renderFeedback(); loadFeedback(); }
   else if (tab === 'notes') renderNotes();
   else if (tab === 'ranking') renderRanking();
+  else if (tab === 'missions') renderMissions();
   else renderCardStats();
 }
 

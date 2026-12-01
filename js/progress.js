@@ -139,6 +139,18 @@ const cleanTitle = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f
 const num = (v, lo, hi, fallback) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback; };
 const cardIds = (list, max) => [...new Set(Array.isArray(list) ? list : [])].filter(id => typeof id === 'string' && Object.hasOwn(CARD_DEFS, id)).slice(0, max);
 
+const MISSION_KEYS = ['kills', 'damage', 'perfects', 'longshots', 'barrels', 'combo', 'wins', 'played', 'rounds', 'sats', 'legends'];
+const DAY_RE = /^\d{4}-\d\d-\d\d$/;
+function cleanMissions(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const nums = o => Object.fromEntries(MISSION_KEYS.filter(k => o && Number(o[k]) > 0).map(k => [k, Math.min(99999, Math.floor(Number(o[k])))]));
+  const ids = l => (Array.isArray(l) ? l.filter(k => MISSION_KEYS.includes(k)) : []).slice(0, 5);
+  return {
+    day: DAY_RE.test(src.day) ? src.day : '', prog: nums(src.prog), paid: ids(src.paid),
+    week: DAY_RE.test(src.week) ? src.week : '', wprog: nums(src.wprog), wpaid: ids(src.wpaid)
+  };
+}
+
 const PID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/;
 const randomHex = bytes => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), b => b.toString(16).padStart(2, '0')).join('');
 function newPid() {
@@ -173,6 +185,7 @@ function cleanProgress(src, dev) {
     pid: typeof src.pid === 'string' && PID_RE.test(src.pid) ? src.pid : newPid(),
     psecret: typeof src.psecret === 'string' && /^[0-9a-f]{48}$/.test(src.psecret) ? src.psecret : randomHex(24),
     share: src.share !== false,
+    mis: cleanMissions(src.mis),
     cloud: src.cloud === true, // 복구 코드를 만든 기기만 자동 저장
     modified: src.modified === true,
     h2h: cleanH2h(src.h2h)
@@ -275,6 +288,7 @@ function finishMatch(won) {
   const god = Profile.dev ? Profile.god.xpMul : 1;
   const ev = xpEvent();
   const gain = Math.round(rows.reduce((a, r) => a + r[1], 0) * mul * god * (ev ? ev.mul : 1));
+  const mis = missionsAfterMatch(won, MStat); // 로컬 대전은 제외, 보상은 이벤트 배율과 무관
   const r = Profile.rec;
   for (const k of ['kills', 'perfects', 'barrels', 'longshots']) r[k] += MStat[k];
   r.damage += Math.round(MStat.damage);
@@ -282,14 +296,15 @@ function finishMatch(won) {
   r.bestCombo = Math.max(r.bestCombo, MStat.bestCombo);
   if (comeback) r.comebacks++;
   const fromXp = Profile.xp;
-  Profile.xp += gain;
+  Profile.xp += gain + mis.xp;
   const after = levelInfo(Profile.xp).level;
   announceTitles(hadTitles);
   saveProfile();
   const unlocks = [];
   for (const c of Object.values(CORES)) if (c.lv > before && c.lv <= after) unlocks.push(`새 코어: ${c.icon} ${c.name}`);
+  unlocks.push(...mis.notes);
   if (rankOf(after) !== rankOf(before)) unlocks.push(`새 계급: ${rankOf(after).name}`);
-  XpResult = { rows, label, mul, god, ev, gain, fromXp, before, after, unlocks, upload: '', at: null };
+  XpResult = { rows, label, mul, god, ev, gain: gain + mis.xp, fromXp, before, after, unlocks, upload: '', at: null };
   const me = players[myPlayerId()];
   if (me && me.prog) me.prog.level = after;
   reportMatch(won, MStat, XpResult);

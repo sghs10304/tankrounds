@@ -80,6 +80,12 @@
   .pub-room b{display:block;font-size:14px}
   .pub-room small{font-size:12px;color:#9aa0c8}
   .pub-room .btn{padding:7px 12px;font-size:13px}
+  .ms-row{display:flex;gap:8px;align-items:center;background:#0b0d1e;border-radius:10px;padding:8px 10px;margin-bottom:5px;text-align:left;font-size:13px}
+  .ms-row.done{border:1px solid #69f0ae}
+  .ms-row>span{flex:1}
+  .ms-bar{height:6px;background:#171b45;border-radius:3px;overflow:hidden;margin-top:5px}
+  .ms-bar i{display:block;height:100%;background:#ffab40}
+  .ms-row em{font-style:normal;font-weight:800;color:#ffd54f;white-space:nowrap}
   .fb-vote{margin-top:8px;padding:5px 12px}
   .adm-grade{margin-top:8px;font-size:13px}
   .adm-grade .hub-row{margin:5px 0 0}
@@ -165,7 +171,7 @@
   .hub-note summary{cursor:pointer;font-weight:800;font-size:14px;color:#ffd54f}
   .hub-note ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
   .hub-empty{color:#9aa0c8;font-size:13px;text-align:center;padding:14px 0}
-  .rk-row{display:flex;gap:8px;align-items:center;width:100%;background:#0b0d1e;border:2px solid transparent;border-radius:10px;color:#fff;cursor:pointer;padding:8px 10px;margin-bottom:5px;font-family:inherit;text-align:left}
+  .rk-row{box-sizing:border-box;display:flex;gap:8px;align-items:center;width:100%;background:#0b0d1e;border:2px solid transparent;border-radius:10px;color:#fff;cursor:pointer;padding:8px 10px;margin-bottom:5px;font-family:inherit;text-align:left}
   .rk-row.me{border-color:#69f0ae}
   .rk-row>b{width:30px}
   .rk-row>span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -369,6 +375,18 @@
       <div class="pf-backup"><button type="button" class="btn" id="rk-share"></button></div>
       <small>닉네임·레벨·칭호·전적이 모두에게 공개돼요. 실명은 닉네임으로 쓰지 마세요.</small>
     </section>
+    <section id="hub-missions" hidden>
+      <h3>📅 오늘의 미션 <small id="ms-day"></small></h3>
+      <div id="ms-daily"></div>
+      <h3>🗓️ 이번 주 미션</h3>
+      <div id="ms-weekly"></div>
+      <small>AI(쉬움~어려움)·온라인 대전을 끝까지 하면 진행돼요. 로컬 대전은 제외. 보상 XP는 이벤트 배율과 상관없이 그대로 받아요.</small>
+      <h3>🏁 오늘의 도전</h3>
+      <small id="ch-info"></small>
+      <div class="pf-backup"><button type="button" class="btn" id="ch-start">도전 시작 (AI 어려움)</button></div>
+      <div class="hub-status" id="ch-msg" role="status"></div>
+      <div id="ch-list"></div>
+    </section>
     <section id="hub-cards" hidden>
       <h3>📊 카드 통계</h3>
       <div class="hub-row" id="cs-sorts"></div>
@@ -380,29 +398,30 @@
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=23"></script>
-<script src="js/cards.js?v=23"></script>
-<script src="js/extras.js?v=23"></script>
-<script src="js/mobile.js?v=23"></script>
-<script src="js/ai.js?v=23"></script>
-<script src="js/features.js?v=23"></script>
-<script src="js/camera.js?v=23"></script>
-<script src="js/legends.js?v=23"></script>
-<script src="js/newcards.js?v=23"></script>
-<script src="js/anime.js?v=23"></script>
-<script src="js/action.js?v=23"></script>
-<script src="js/stars.js?v=23"></script>
-<script src="js/match.js?v=23"></script>
-<script src="js/progress.js?v=23"></script>
-<script src="js/profile.js?v=23"></script>
-<script src="js/god.js?v=23"></script>
-<script src="js/patchnotes.js?v=23"></script>
-<script src="js/online.js?v=23"></script>
-<script src="js/cloud.js?v=23"></script>
-<script src="js/hub.js?v=23"></script>
-<script src="js/network.js?v=23"></script>
-<script src="js/lobby.js?v=23"></script>
-<script src="js/xmas.js?v=23"></script>
-<script src="js/game.js?v=23"></script>
+<script src="js/core.js?v=25"></script>
+<script src="js/cards.js?v=25"></script>
+<script src="js/extras.js?v=25"></script>
+<script src="js/mobile.js?v=25"></script>
+<script src="js/ai.js?v=25"></script>
+<script src="js/features.js?v=25"></script>
+<script src="js/camera.js?v=25"></script>
+<script src="js/legends.js?v=25"></script>
+<script src="js/newcards.js?v=25"></script>
+<script src="js/anime.js?v=25"></script>
+<script src="js/action.js?v=25"></script>
+<script src="js/stars.js?v=25"></script>
+<script src="js/match.js?v=25"></script>
+<script src="js/progress.js?v=25"></script>
+<script src="js/profile.js?v=25"></script>
+<script src="js/god.js?v=25"></script>
+<script src="js/patchnotes.js?v=25"></script>
+<script src="js/online.js?v=25"></script>
+<script src="js/cloud.js?v=25"></script>
+<script src="js/missions.js?v=25"></script>
+<script src="js/hub.js?v=25"></script>
+<script src="js/network.js?v=25"></script>
+<script src="js/lobby.js?v=25"></script>
+<script src="js/xmas.js?v=25"></script>
+<script src="js/game.js?v=25"></script>
 </body>
 </html>

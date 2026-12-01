@@ -97,7 +97,8 @@ function updateVote() {
 // 시작할 때는 모두 1장씩
 function startOpeningDraft() {
   // 접속 직후의 난수 초깃값은 고정이라, 첫 선택창 전에 꼭 새로 섞어야 함
-  RNG.setSeed((Date.now() ^ ((Math.random() * 0xFFFFFFFF) >>> 0)) >>> 0);
+  // 오늘의 도전은 모두 같은 첫 카드로 시작
+  RNG.setSeed(G.challenge ? challengeSeed(G.challenge) : (Date.now() ^ ((Math.random() * 0xFFFFFFFF) >>> 0)) >>> 0);
   for (const p of players) { p.rerolls = startRerolls(p); p.stats = buildStats(p); }
   G.cardQueue = players.map(p => p.id);
   G.comebackIds = [];
