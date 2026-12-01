@@ -173,6 +173,7 @@ function cleanProgress(src, dev) {
     pid: typeof src.pid === 'string' && PID_RE.test(src.pid) ? src.pid : newPid(),
     psecret: typeof src.psecret === 'string' && /^[0-9a-f]{48}$/.test(src.psecret) ? src.psecret : randomHex(24),
     share: src.share !== false,
+    cloud: src.cloud === true, // 복구 코드를 만든 기기만 자동 저장
     modified: src.modified === true,
     h2h: cleanH2h(src.h2h)
   };

@@ -95,6 +95,7 @@ function loadProfile() {
 }
 let Profile = loadProfile();
 function saveProfile() {
+  if (typeof scheduleCloud === 'function') scheduleCloud();
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(Profile)); storageOk = true; }
   catch (e) { storageOk = false; }
 }
@@ -298,6 +299,8 @@ function openProfile() {
   profileModal.style.display = 'flex';
   el('pf-nick').value = Profile.nick;
   el('pf-code').value = '';
+  el('pf-cloud-code').textContent = '';
+  cloudInfo();
   setProfileStatus(storageOk ? '' : '이 브라우저는 저장이 막혀 있어요. 창을 닫으면 기록이 사라질 수 있어요.');
   renderProfile();
   cancelAnimationFrame(previewRaf);
@@ -404,15 +407,20 @@ function exportBackup() {
   const bytes = new TextEncoder().encode(JSON.stringify(Profile));
   return BACKUP_PREFIX + btoa(String.fromCharCode(...bytes));
 }
+// 실패하면 { error: '이유' }, 성공하면 { profile }. 개발자 모드는 코드로 넘어오지 않음(개발자 코드를 다시 입력)
 function parseBackup(code) {
   const text = String(code).replace(/\s+/g, '');
-  if (!text.startsWith(BACKUP_PREFIX)) return null;
+  if (!text.startsWith(BACKUP_PREFIX)) return { error: '백업 코드가 앞부분부터 복사되지 않았어요. 처음부터 끝까지 전부 붙여넣어 주세요.' };
+  let data;
   try {
     const bytes = Uint8Array.from(atob(text.slice(BACKUP_PREFIX.length)), c => c.charCodeAt(0));
-    const data = JSON.parse(new TextDecoder().decode(bytes));
-    return data && typeof data.stats === 'object' ? cleanProfile(data) : null;
-  } catch (e) { return null; }
+    data = JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) { return { error: '코드가 중간에 잘렸거나 글자가 섞였어요. 다시 복사해 주세요.' }; }
+  if (!data || typeof data.stats !== 'object') return { error: '백업 코드 내용이 올바르지 않아요.' };
+  if (data.xp === undefined) return { error: '레벨 시스템(v1.3) 이전에 만든 코드예요. 원래 기기에서 새로 만든 코드가 필요해요.' };
+  return { profile: cleanProfile({ ...data, dev: false }) };
 }
+const profileSummary = p => `Lv.${levelInfo(p.xp).level} · 도감 ${p.codex.length}장 · ${p.stats.played}판 플레이`;
 
 el('pf-nick').addEventListener('input', e => { Profile.nick = cleanNick(e.target.value); saveProfile(); });
 el('pf-nick').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
@@ -426,9 +434,10 @@ el('pf-export').addEventListener('click', () => {
   else manual();
 });
 el('pf-import').addEventListener('click', () => {
-  const next = parseBackup(el('pf-code').value);
-  if (!next) { setProfileStatus('올바른 백업 코드가 아니에요.'); return; }
-  if (!window.confirm('지금 기록을 지우고 백업 코드의 기록으로 바꿀까요?')) return;
+  const result = parseBackup(el('pf-code').value);
+  if (result.error) { setProfileStatus(result.error); return; }
+  const next = result.profile;
+  if (!window.confirm(`지금 기록(${profileSummary(Profile)})을 지우고\n백업 기록(${profileSummary(next)})으로 바꿀까요?`)) return;
   Profile = next; saveProfile();
   el('pf-nick').value = Profile.nick;
   renderProfile();
