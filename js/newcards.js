@@ -21,6 +21,33 @@ function hookLineBomb(ctx_, owner) {
   }
 }
 
+// 날아간 시간만큼 눈덩이가 커짐 (폭발 범위 최대 약 1.7배 + 중첩당 0.15배, 피해는 그 60%만큼)
+function hookSnowball(s, dt, owner) {
+  if (s.child) return;
+  const lv = owner.stats.snowball;
+  if (!s.snow) s.snow = { t: 0, r: s.r, radius: s.radius, damage: s.damage };
+  const b = s.snow;
+  b.t += dt;
+  const k = Math.min(1 + b.t * (0.28 + 0.1 * lv), 1.7 + lv * 0.15);
+  s.radius = b.radius * k; s.damage = b.damage * (1 + (k - 1) * 0.6); s.r = b.r * Math.min(k, 1.6);
+  s.icon = '⛄'; s.iconSize = 20 * Math.min(k, 2);
+}
+// 착탄 자리에 거대한 한라봉이 떨어지고, 조각이 튀어 오름
+function hookHallabong(ctx_, owner) {
+  if (ctx_.shell.child) return;
+  const lv = owner.stats.hallabong, n = 2 + lv;
+  G.pending.push({
+    t: 0.55, owner,
+    custom: { x: ctx_.x, y: Math.max(110, ctx_.y - 260), vx: 0, vy: 520, damage: 12 + lv * 5, radius: 52 + lv * 6, icon: '🍊', size: 76, r: 14 }
+  });
+  for (let i = 0; i < n; i++) {
+    G.shells.push(makeShell(owner, ctx_.x, ctx_.y - 14, (i - (n - 1) / 2) * 120 + rand(-25, 25), rand(-330, -240), {
+      r: 6, damage: 5, radius: 30, child: true, apex: true, age: 0.3, hops: 1, icon: '🍊'
+    }));
+  }
+  toast(ctx_.x, ctx_.y - 70, '🍊 한라봉 투하!', '#ffb74d');
+  Sfx.pop();
+}
 function hookPopcorn(ctx_, owner) {
   if (ctx_.shell.child) return;
   const lv = owner.stats.popcorn, count = 5 + lv * 2;
@@ -381,6 +408,8 @@ const newCard = (icon, name, short, cat, color, desc, stat, hooks) => ({
   apply(s) { s[stat] = (s[stat] || 0) + 1; for (const [ev, fn] of Object.entries(hooks)) addHook(s, ev, fn); }
 });
 const NEW_CARDS = {
+  snowball: newCard('⛄', '눈덩이 폭탄', '눈덩이', '탄환 변형', '#b3e5fc', ['멀리 날아갈수록 눈덩이가 커져 폭발이 커짐', '★중첩: 커지는 속도·최대 크기 증가'], 'snowball', { onUpdate: hookSnowball }),
+  hallabong: newCard('🍊', '한라봉 폭탄', '한라봉', '지원 포격', '#ff9800', ['착탄 지점에 커다란 한라봉이 쿵! 조각도 튀어 오름', '★중첩: 폭발 범위·피해·조각 증가'], 'hallabong', { onExplode: hookHallabong }),
   linebomb: newCard('🎇', '줄폭탄', '줄폭탄', '연쇄 폭발', '#ff9100', ['착탄점에서 양옆으로 타다다닥 6연발', '★중첩: 양옆 +1발씩'], 'linebomb', { onExplode: hookLineBomb }),
   popcorn: newCard('🍿', '팝콘 폭탄', '팝콘', '연쇄 폭발', '#fff176', ['알갱이 7개가 튀며 팝! 팝팝! 폭발', '★중첩: 알갱이 +2개'], 'popcorn', { onExplode: hookPopcorn }),
   echo: newCard('🥁', '메아리 폭발', '메아리', '연쇄 폭발', '#ff4081', ['같은 자리가 점점 크게 한 번씩 더 폭발', '2장이면 3연폭 · ★중첩: 폭발 +1회'], 'echo', { onExplode: hookEcho }),

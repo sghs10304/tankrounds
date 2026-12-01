@@ -1705,6 +1705,20 @@ function drawField(f) {
   ctx.restore();
 }
 
+// 한라봉: 크고 둥근 귤, 위쪽에 볼록한 꼭지와 작은 잎
+function drawHallabong(size) {
+  const R = size * 0.4;
+  ctx.fillStyle = '#ef6c00';
+  ctx.beginPath(); ctx.ellipse(0, -R * 0.98, R * 0.36, R * 0.3, 0, 0, TAU); ctx.fill();
+  const g = ctx.createRadialGradient(-R * 0.3, -R * 0.35, R * 0.1, 0, 0, R * 1.05);
+  g.addColorStop(0, '#ffd54f'); g.addColorStop(0.55, '#ffa000'); g.addColorStop(1, '#e65100');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(140,60,0,0.35)';
+  for (let i = 0; i < 9; i++) { const a = i * 2.4, d = R * (0.25 + 0.6 * ((i * 37) % 10) / 10); ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d + R * 0.05, R * 0.05, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = '#7cb342'; ctx.beginPath(); ctx.ellipse(R * 0.28, -R * 1.18, R * 0.3, R * 0.13, -0.5, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#4e342e'; ctx.fillRect(-R * 0.05, -R * 1.22, R * 0.1, R * 0.16);
+}
+
 function drawShell(s) {
   ctx.save();
   if (s.sawing) {
@@ -1727,6 +1741,7 @@ function drawShell(s) {
   if (s.icon) {
     // 큰 아이콘(고래·망치)은 빙글빙글 돌지 않고 흔들리기만 함
     ctx.translate(s.x, s.y); ctx.rotate(s.iconSize ? Math.sin(s.age * 7) * 0.2 : s.age * 8);
+    if (s.icon === '🍊' && s.iconSize >= 60) { drawHallabong(s.iconSize); ctx.restore(); return; }
     ctx.fillStyle = '#fff';
     // 거대화 등으로 커진 포탄은 아이콘도 같이 커짐
     const grow = s.child ? 1 : clamp(s.owner.stats.shellSize, 1, 2.4);

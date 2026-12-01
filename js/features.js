@@ -12,7 +12,7 @@ const AWAKEN_NAMES = {
   phoenix: '영원의 불사조', volcano: '태양의 화염구', nuke: '종말의 태양', meteor: '혜성 군단', lightning: '천벌의 뇌신',
   buckshot: '철의 폭풍', chainbomb: '무한 연쇄핵', jackpot: '황금 잭팟', mirror: '만화경 분신', sawblade: '지옥의 회전톱',
   armor: '불괴의 성벽', heavy: '유성 철갑탄', knockback: '천둥 주먹', banana: '바나나 대폭발', bee: '여왕벌의 분노',
-  firework: '불꽃 대축제', chicken: '봉황의 알', cactus: '가시 지옥', linebomb: '지평선 불꽃길', popcorn: '팝콘 대폭주',
+  firework: '불꽃 대축제', chicken: '봉황의 알', snowball: '설원의 대붕괴', hallabong: '제주 대폭발', linebomb: '지평선 불꽃길', popcorn: '팝콘 대폭주',
   echo: '무한 메아리', carpet: '폭탄 장마', tesla: '테슬라 폭풍', pineapple: '파인애플 폭우', supernova: '은하 대폭발',
   excalibur: '약속된 새벽의 검', titan: '태초의 거신', train: '은하 급행', reaper: '죽음의 군주', hammer: '묠니르',
   whale: '리바이어던', satellite: '신의 심판 위성', dragon: '고룡 강림', angel: '대천사의 날개', starfall: '은하 종말',
@@ -35,7 +35,7 @@ const STAR3 = {
   firework: { text: '폭죽 14발 대폭죽쇼', again: 2 },
   banana: { text: '바나나 7개 연쇄 폭발', again: 2 },
   chicken: { text: '폭탄 달걀 8개 융단폭격', again: 2 },
-  cactus: { text: '가시 15발 전방위 난사', again: 2 },
+  snowball: { text: '굴러갈수록 거대해지는 눈덩이 · 폭발 최대 약 2.4배', again: 2 },
   linebomb: { text: '양옆으로 8연발씩 타다다다닥', again: 2 },
   popcorn: { text: '팝콘 17알 대폭주', again: 2 },
   // 희귀

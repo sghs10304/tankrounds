@@ -28,7 +28,7 @@ function newStats() {
     armor: 0, repair: 0, knockback: 0, swap: 0, duck: 0, anvil: 0, banana: 0,
     satellite: 0, dragon: 0, angel: 0, starfall: 0,
     excalibur: 0, titan: 0, train: 0, reaper: 0,
-    penguin: 0, chicken: 0, cactus: 0, snowman: 0, pinata: 0, hammer: 0, specter: 0, whale: 0,
+    penguin: 0, chicken: 0, snowball: 0, hallabong: 0, snowman: 0, pinata: 0, hammer: 0, specter: 0, whale: 0,
     bee: 0, turtle: 0, bowling: 0, balloon: 0, frog: 0, firework: 0, mole: 0, burger: 0, octopus: 0, gift: 0,
     hooks: { onFire: [], onUpdate: [], onApex: [], onImpact: [], onDetonate: [], onExplode: [], onTurnStart: [] },
   };
@@ -377,17 +377,6 @@ function hookChicken(ctx_, owner) {
   }
   toast(ctx_.x, Math.max(170, ctx_.y - 250), '🐔 꼬꼬댁! 달걀 폭격', '#fff59d');
 }
-function hookCactus(ctx_, owner) {
-  if (ctx_.shell.child) return;
-  const lv = owner.stats.cactus, count = 5 + lv * 2;
-  for (let i = 0; i < count; i++) {
-    const a = -Math.PI * (0.08 + 0.84 * i / (count - 1));
-    G.shells.push(makeShell(owner, ctx_.x, ctx_.y - 14, Math.cos(a) * 300, Math.sin(a) * 300, {
-      r: 5, damage: 5 + lv, radius: 24, child: true, apex: true, age: 0.3, icon: '🌵'
-    }));
-  }
-  Sfx.pop();
-}
 function hookHammer(ctx_, owner) {
   if (ctx_.shell.child) return;
   const lv = owner.stats.hammer;
@@ -404,11 +393,6 @@ const CARD_DEFS = {
     icon: '🐔', name: '폭탄 암탉', short: '암탉', cat: '장난 카드', color: '#fff176',
     desc: ['암탉이 날아가며 폭탄 달걀 4개 투하', '★중첩: 달걀 수·피해 증가'],
     apply(s) { s.chicken += 1; addHook(s, 'onExplode', hookChicken); }
-  },
-  cactus: {
-    icon: '🌵', name: '선인장 폭발', short: '선인장', cat: '탄환 변형', color: '#8bc34a',
-    desc: ['착탄 시 가시 7발이 사방으로 발사', '★중첩: 가시 +2발 (자폭 주의)'],
-    apply(s) { s.cactus += 1; addHook(s, 'onExplode', hookCactus); }
   },
   hammer: {
     icon: '🔨', name: '천벌의 뿅망치', short: '뿅망치', cat: '지원 포격', color: '#ffab40',

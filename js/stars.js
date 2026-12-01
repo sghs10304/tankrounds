@@ -880,12 +880,10 @@ const DECOR = {
     if (n >= 2) emoji('🥚', -17, -23, 8);
     if (n >= 3) { emoji('🐤', 7, -37 - Math.abs(Math.sin(G.time * 6 + 1)) * 3, 10); emoji('👑', -6, -50, 8); }
   },
-  // 가시와 화분 선인장
-  cactus(n) {
-    ctx.strokeStyle = '#aed581'; ctx.lineWidth = 1.3; ctx.beginPath();
-    for (let i = 0; i < 3 + n * 2; i++) { const x = -20 + i * (38 / (2 + n * 2)); ctx.moveTo(x, -12); ctx.lineTo(x - 2.5, -17); ctx.moveTo(x, -12); ctx.lineTo(x + 2.5, -16); }
-    ctx.stroke();
-    emoji('🌵', 18, -25 - n, 11 + n * 2.5);
+  // 어깨 위의 눈사람과 눈 쌓임
+  snowball(n) {
+    ctx.fillStyle = '#f5faff'; ctx.beginPath(); ctx.ellipse(-6, -22, 16 + n * 2, 4, 0, 0, TAU); ctx.fill();
+    emoji('⛄', 18, -25 - n, 11 + n * 2.5);
   },
   // 뒤에서 타들어가는 도화선 폭탄
   linebomb(n) {
@@ -910,7 +908,7 @@ const DECOR = {
   }
 };
 // 겹쳐 그리는 순서 (거대화 장갑이 가장 아래)
-const DECOR_ORDER = ['giant', 'heavy', 'firework', 'banana', 'cactus', 'popcorn', 'chicken', 'bouncer', 'linebomb', 'bee'];
+const DECOR_ORDER = ['giant', 'heavy', 'firework', 'banana', 'snowball', 'popcorn', 'chicken', 'bouncer', 'linebomb', 'bee'];
 
 function drawDecor(p) {
   if (!p.alive || !p.cards || !p.cards.length) return;
