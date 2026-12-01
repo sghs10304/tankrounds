@@ -161,6 +161,7 @@ function rerollCard(i, remote = null) {
   if (G.deal && G.deal.index === i) G.deal = null;
   G.sel = i;
   G.rerollFx = { i, at: G.time };
+  trackOffer([id]);
   Sfx.portal();
 }
 
@@ -496,6 +497,10 @@ function menuKey(code) {
     else if (code === 'Space' || code === 'Enter') startAiMatch(levels[G.aiSel]);
     return;
   }
+  if (!G.menuPage) {
+    const hub = HUB_BTNS.find(b => b.key === code);
+    if (hub) { openHub(hub.tab); return; }
+  }
   if (G.menuPage) {
     if (G.codexSel) {
       if (code === 'KeyF') toggleFav(G.codexSel);
@@ -531,6 +536,8 @@ function menuClick(x, y) {
   }
   if (G.menuPage === 'codex' && codexClick(x, y)) return;
   if (godButtonAt(x, y)) { openGod(); return; }
+  const tab = hubTabAt(x, y);
+  if (tab) { openHub(tab); return; }
   if (G.menuPage) {
     if (G.menuPage === 'codex' && y > 770 && Math.abs(x - W / 2) > 150) {
       G.codexPage = (G.codexPage + (x > W / 2 ? 1 : codexPages() - 1)) % codexPages();
@@ -748,9 +755,10 @@ function drawTitle() {
 
   drawShowcase(TITLE_BTNS[G.menuSel]);
   drawTitleProfile();
+  drawHubMenu();
   drawGodButton();
   ctx.textAlign = 'center'; ctx.font = `bold 17px ${FONT}`;
   ctx.globalAlpha = 0.6 + 0.4 * Math.sin(G.time * 3.5); ctx.fillStyle = '#fff';
-  ctx.fillText(IS_TOUCH ? '원하는 메뉴를 터치하세요' : '↑↓ 선택  ·  Enter 시작  ·  마우스 클릭 가능', 346, 824);
+  ctx.fillText(IS_TOUCH ? '원하는 메뉴를 터치하세요' : '↑↓ 선택  ·  Enter 시작  ·  마우스 클릭 가능', 346, 820);
   ctx.globalAlpha = 1;
 }

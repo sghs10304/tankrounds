@@ -160,6 +160,7 @@ function drawVote() {
   });
   ctx.font = `18px ${FONT}`; ctx.fillStyle = '#9aa0c8';
   drawCoreSelect();
+  drawOpponentCards();
   ctx.font = `18px ${FONT}`; ctx.fillStyle = '#9aa0c8';
   if (!resolved) ctx.fillText(IS_TOUCH ? '원하는 승수를 눌러 주세요 · 표가 같으면 룰렛' : '클릭 / 숫자 1~3 / ← → 후 Space·Enter  ·  표가 같으면 룰렛' + (Net.active ? '' : '  ·  Esc: 메뉴'), W / 2, 795);
   ctx.restore();

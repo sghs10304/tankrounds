@@ -13,6 +13,7 @@ const godStatus = text => { el('god-status').textContent = text; };
 
 // 값을 바꾼 뒤: 범위를 다시 검사하고 저장
 function godCommit(message) {
+  Profile.modified = true; // 직접 고친 기록은 랭킹에 올리지 않음
   Profile = cleanProfile(Profile);
   saveProfile();
   renderGod();
@@ -39,6 +40,59 @@ function renderGod() {
   }));
 }
 
+/* ---------------------------- 관리자 (서버 로그인) ---------------------------- */
+const ADMIN_ERRORS = { wrong_login: '이메일 또는 비밀번호가 맞지 않아요.', not_admin: '로그인은 됐지만 관리자로 등록되지 않은 계정이에요.' };
+function renderAdmin() {
+  const on = adminOn();
+  el('adm-login').hidden = on;
+  el('adm-panel').hidden = !on;
+  if (on) loadAdminEvents();
+}
+async function submitAdminLogin() {
+  const email = el('adm-email').value.trim(), password = el('adm-password').value, msg = el('adm-msg');
+  if (!email || !password) { msg.textContent = '이메일과 비밀번호를 입력해 주세요.'; return; }
+  msg.textContent = '확인 중...';
+  try {
+    await adminLogin(email, password);
+    msg.textContent = '✅ 관리자로 로그인했어요. (새로고침하면 풀려요)';
+    Sfx.synergy();
+  } catch (e) { msg.textContent = ADMIN_ERRORS[e.message] || '⚠️ 로그인하지 못했어요. 인터넷 연결을 확인해 주세요.'; }
+  el('adm-password').value = '';
+  renderAdmin();
+}
+// 기간 이벤트 켜고 끄기, XP 배율, 종료일
+async function loadAdminEvents() {
+  let events;
+  try { events = await rpc('admin_get_events'); } catch (e) { el('adm-msg').textContent = '⚠️ 이벤트를 불러오지 못했어요.'; return; }
+  el('adm-events').replaceChildren(...(events || []).map(ev => {
+    const mul = make('input', ''), end = make('input', '');
+    mul.type = 'number'; mul.min = '1'; mul.max = '10'; mul.step = '0.5'; mul.value = ev.xp_mul;
+    end.type = 'date';
+    // 종료일은 한국 시간 기준 '그날까지'
+    end.value = new Date(Date.parse(ev.ends_at) + 9 * 3600000 - 1000).toISOString().slice(0, 10);
+    const apply = async active => {
+      try {
+        await rpc('admin_set_event', {
+          p_id: ev.id, p_active: active, p_xp_mul: num(mul.value, 1, 10, ev.xp_mul),
+          p_ends_at: end.value ? new Date(Date.parse(`${end.value}T00:00:00+09:00`) + 86400000).toISOString() : null
+        });
+        el('adm-msg').textContent = `✅ ${ev.name} 저장 (다른 기기는 최대 5분 뒤 반영)`;
+        await refreshLive(true);
+      } catch (e) { el('adm-msg').textContent = '⚠️ 저장하지 못했어요. 종료일이 시작일보다 뒤인지, 로그인이 유효한지 확인해 주세요.'; }
+      loadAdminEvents();
+    };
+    const toggle = make('button', 'btn' + (ev.active ? '' : ' btn-orange'), ev.active ? '켜짐 (누르면 끄기)' : '꺼짐 (누르면 켜기)');
+    const save = make('button', 'btn', '저장');
+    toggle.type = save.type = 'button';
+    toggle.onclick = () => apply(!ev.active);
+    save.onclick = () => apply(ev.active);
+    return make('div', 'adm-event', null, make('b', '', ev.name),
+      make('div', 'god-row', null, make('label', '', 'XP 배율'), mul),
+      make('div', 'god-row', null, make('label', '', '종료일 (이 날까지)'), end),
+      make('div', 'pf-backup', null, toggle, save));
+  }));
+}
+
 function openGod() {
   if (!Profile.dev) return;
   releaseTouch();
@@ -47,11 +101,16 @@ function openGod() {
   godModal.style.display = 'flex';
   godModal.scrollTop = 0;
   renderGod();
+  renderAdmin();
   godStatus('');
 }
 function closeGod() { godModal.style.display = 'none'; }
 
 el('god-close').onclick = closeGod;
+el('adm-login-btn').onclick = submitAdminLogin;
+el('adm-password').addEventListener('keydown', e => { if (e.key === 'Enter') submitAdminLogin(); });
+el('adm-feedback').onclick = () => { closeGod(); openHub('feedback'); };
+el('adm-logout').onclick = () => { adminLogout(); el('adm-msg').textContent = '로그아웃했어요.'; renderAdmin(); };
 el('god-level-apply').onclick = () => {
   Profile.xp = xpForLevel(Math.floor(num(el('god-level').value, 1, MAX_LEVEL, myLevel())));
   godCommit(`✅ Lv.${myLevel()} 로 설정`);
@@ -73,4 +132,5 @@ el('god-reset').onclick = () => {
   for (const k of STAT_KEYS) Profile.stats[k] = 0;
   for (const k of Object.keys(REC_LABELS)) Profile.rec[k] = 0;
   godCommit('초기화했어요. (닉네임·꾸미기는 그대로)');
+  Profile.modified = false; saveProfile(); // 전부 초기화하면 다시 랭킹 참여 가능
 };

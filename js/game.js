@@ -979,7 +979,7 @@ canvas.addEventListener('mousemove', e => {
   const hov = G.menuPage ? -1 : menuButtonAt(x, y);
   if (hov !== -1 && hov !== G.menuSel) { G.menuSel = hov; Sfx.cardMove(); }
   hoverTitleBtn = hov;
-  canvas.style.cursor = hov !== -1 || godButtonAt(x, y) || G.menuPage === 'codex' || (G.menuPage && y > 770) ? 'pointer' : 'default';
+  canvas.style.cursor = hov !== -1 || godButtonAt(x, y) || hubTabAt(x, y) || G.menuPage === 'codex' || (G.menuPage && y > 770) ? 'pointer' : 'default';
 });
 
 canvas.addEventListener('click', e => {
@@ -1015,6 +1015,7 @@ canvas.addEventListener('click', e => {
 window.addEventListener('keydown', e => {
   if (document.getElementById('p2p-modal').style.display === 'flex') return;
   if (profileOpen()) { if (e.code === 'Escape') closeProfile(); return; }
+  if (hubOpen()) { if (e.code === 'Escape') closeHub(); return; }
   if (godOpen()) { if (e.code === 'Escape') closeGod(); return; }
   if (BLOCK_KEYS.has(e.code)) e.preventDefault();
   Sfx.init();
@@ -1023,7 +1024,7 @@ window.addEventListener('keydown', e => {
   if (!e.repeat && !was) onKeyDown(e.code);
 });
 window.addEventListener('keyup', e => {
-  if (document.getElementById('p2p-modal').style.display === 'flex' || profileOpen() || godOpen()) return;
+  if (document.getElementById('p2p-modal').style.display === 'flex' || profileOpen() || godOpen() || hubOpen()) return;
   if (BLOCK_KEYS.has(e.code)) e.preventDefault();
   keys[e.code] = false;
   onKeyUp(e.code);
@@ -1279,6 +1280,7 @@ function pickCard(i, fromRemote = false) {
   const gotId = G.choices[i];
   if (p.id === myPlayerId() && !isAi(p)) {
     unlockCodex(gotId);
+    MStat.picked.push(gotId);
     if (countCards(p)[gotId] === MAX_STACK) { addStat('stars'); trackEvent(p, 'stars'); }
     if (rarityOf(gotId) === 'legend') { addStat('legends'); trackEvent(p, 'legends'); }
   }

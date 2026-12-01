@@ -119,6 +119,7 @@ function addStat(key) {
 
 // 게임 상태가 바뀔 때 호출
 function trackState(state) {
+  if (state === 'cards') trackOffer(G.choices);
   if (state !== 'roundEnd' && state !== 'matchOver') return;
   if (state === 'roundEnd') trackRoundScore();
   const me = players[myPlayerId()];
@@ -163,6 +164,8 @@ function drawUnlockToast() {
 /* ---------------------------- 게임에 적용 ---------------------------- */
 const publicProfile = () => ({
   nick: Profile.nick, color: Profile.color, hat: Profile.hat, trail: Profile.trail,
+  pid: Profile.pid,
+  sum: { played: Profile.stats.played, wins: Profile.stats.wins, kills: rec('kills'), longest: rec('longest'), combo: rec('bestCombo') },
   lv: myLevel(), titleText: myTitleText(), core: Profile.core, favs: Profile.favs.slice(), favW: Profile.dev ? Profile.god.favWeight : FAV_WEIGHT
 });
 
@@ -174,7 +177,9 @@ function cleanPublic(raw) {
     nick: cleanNick(src.nick), color: known('color', src.color, 'auto'), hat: known('hat', src.hat, 'none'), trail: known('trail', src.trail, 'smoke'),
     lv: Math.floor(num(src.lv, 1, MAX_LEVEL, 1)), titleText: cleanTitle(src.titleText),
     core: typeof src.core === 'string' && Object.hasOwn(CORES, src.core) ? src.core : 'none',
-    favs: cardIds(src.favs, 5), favW: num(src.favW, 1, 10, FAV_WEIGHT)
+    favs: cardIds(src.favs, 5), favW: num(src.favW, 1, 10, FAV_WEIGHT),
+    pid: typeof src.pid === 'string' && PID_RE.test(src.pid) ? src.pid : '',
+    sum: Object.fromEntries(['played', 'wins', 'kills', 'longest', 'combo'].map(k => [k, Math.floor(num(src.sum && src.sum[k], 0, 9999999, 0))]))
   };
 }
 

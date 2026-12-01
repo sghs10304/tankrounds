@@ -134,6 +134,41 @@
   .pf-backup{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
   .pf-backup .btn{padding:9px 14px;font-size:14px}
   .pf-dev{display:flex;gap:8px;align-items:center}
+  #hub-modal{position:fixed;inset:0;background:rgba(4,5,16,0.9);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;z-index:101;touch-action:pan-y}
+  #hub-modal .pf-box{width:660px}
+  .hub-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+  #hub-tabs{margin:0;flex:1}
+  .hub-chip{background:#0b0d1e;border:2px solid #394075;border-radius:18px;color:#c8ccec;cursor:pointer;padding:7px 12px;font:800 13px inherit;font-family:inherit}
+  .hub-chip.on{border-color:#69f0ae;background:#16324a;color:#fff}
+  #fb-body{width:100%;box-sizing:border-box;background:#0b0d1e;border:2px solid #394075;border-radius:12px;color:#fff;font:15px inherit;font-family:inherit;padding:10px;resize:vertical}
+  .hub-status{min-height:20px;margin:8px 0;font-size:13px;font-weight:800;color:#ffd54f}
+  .hub-note{background:#0b0d1e;border-radius:12px;padding:10px 14px;margin-bottom:8px;color:#e6e8ff;text-align:left}
+  .hub-note summary{cursor:pointer;font-weight:800;font-size:14px;color:#ffd54f}
+  .hub-note ul{margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.7}
+  .hub-empty{color:#9aa0c8;font-size:13px;text-align:center;padding:14px 0}
+  .rk-row{display:flex;gap:8px;align-items:center;width:100%;background:#0b0d1e;border:2px solid transparent;border-radius:10px;color:#fff;cursor:pointer;padding:8px 10px;margin-bottom:5px;font-family:inherit;text-align:left}
+  .rk-row.me{border-color:#69f0ae}
+  .rk-row>b{width:30px}
+  .rk-row>span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .rk-row small{color:#9aa0c8}
+  .rk-row em{font-style:normal;font-weight:900;color:#ffd54f;min-width:62px;text-align:right}
+  .cs-row{display:grid;grid-template-columns:1fr 64px 64px 52px;gap:6px;align-items:center;background:#0b0d1e;border-radius:8px;padding:6px 10px;margin-bottom:4px;font-size:13px;color:#fff;text-align:left}
+  .cs-row b,.cs-row small{text-align:right}
+  .cs-row.few{opacity:0.5}
+  .cs-head{background:transparent;color:#9aa0c8}
+  .fb-item{background:#0b0d1e;border-left:4px solid #5c6bc0;border-radius:10px;padding:9px 12px;margin-bottom:7px;text-align:left;color:#fff}
+  .fb-item.done{border-left-color:#00e676}
+  .fb-item.rejected{border-left-color:#ef5350}
+  .fb-item.hidden-post{opacity:0.55}
+  .fb-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}
+  .fb-head small{color:#9aa0c8;flex:1}
+  .fb-head em{font-style:normal;font-weight:900}
+  .fb-item p{margin:6px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+  .fb-item p.fb-reply{color:#69f0ae;font-size:13px}
+  .fb-admin{margin-top:8px}
+  .fb-admin input,.adm-event input{background:#171b45;border:2px solid #394075;border-radius:10px;color:#fff;font-family:inherit;box-sizing:border-box}
+  .fb-admin input{width:100%;padding:7px;margin-bottom:6px;font-size:13px}
+  .adm-event{background:#0b0d1e;border-radius:12px;padding:10px;margin-top:8px}
   .pf-level{display:flex;gap:14px;align-items:center}
   .pf-level canvas{width:64px;height:64px;background:none;box-shadow:none;border-radius:0}
   .pf-level>div{flex:1}
@@ -244,6 +279,17 @@
 <div id="god-modal">
   <div class="pf-box">
     <div class="pf-head"><h2>👑 신 모드</h2><button type="button" class="btn" id="god-close">완료</button></div>
+    <h3>🛡️ 관리자 (피드백 · 이벤트)</h3>
+    <div id="adm-login">
+      <div class="god-row"><label for="adm-email">관리자 이메일</label><input id="adm-email" type="email" autocomplete="username"></div>
+      <div class="god-row"><label for="adm-password">비밀번호</label><input id="adm-password" type="password" autocomplete="current-password"></div>
+      <div class="pf-backup"><button type="button" class="btn" id="adm-login-btn">관리자 로그인</button></div>
+    </div>
+    <div id="adm-panel" hidden>
+      <div class="pf-backup"><button type="button" class="btn" id="adm-feedback">📮 피드백 관리 열기</button><button type="button" class="btn btn-orange" id="adm-logout">로그아웃</button></div>
+      <div id="adm-events"></div>
+    </div>
+    <div class="hub-status" id="adm-msg" role="status"></div>
     <h3>🎖️ 레벨 · XP</h3>
     <div class="god-row"><label for="god-level">레벨 (1~100)</label><input id="god-level" type="number" min="1" max="100"><button type="button" class="btn" id="god-level-apply">적용</button></div>
     <div class="god-row"><label for="god-xp">총 XP</label><input id="god-xp" type="number" min="0"><button type="button" class="btn" id="god-xp-apply">적용</button></div>
@@ -261,24 +307,66 @@
   </div>
 </div>
 
+<!-- 라운지: 피드백 · 패치 노트 · 랭킹 · 카드 통계 -->
+<div id="hub-modal">
+  <div class="pf-box">
+    <div class="pf-head"><div class="hub-row" id="hub-tabs"></div><button type="button" class="btn" id="hub-close">닫기</button></div>
+    <section id="hub-feedback">
+      <h3>📮 어떤 의견인가요?</h3>
+      <div class="hub-row" id="fb-types"></div>
+      <textarea id="fb-body" rows="6" maxlength="500" placeholder="예) 어떤 카드 조합이 너무 세요 / 언제, 무엇을 했을 때 버그가 났어요" aria-label="피드백 내용"></textarea>
+      <small id="fb-count">0 / 500</small>
+      <div class="pf-backup"><button type="button" class="btn" id="fb-send">보내기</button></div>
+      <div class="hub-status" id="fb-status" role="status"></div>
+      <small>⚠️ 보낸 글은 <b>모든 플레이어에게 공개</b>돼요. 이름·연락처·학교 같은 개인정보는 적지 마세요. 보낸 시간, 게임 버전, PC·모바일 여부가 함께 저장돼요.</small>
+      <h3>📋 피드백 게시판</h3>
+      <div class="hub-status" id="fb-admin-note" hidden>🛡️ 관리자 모드: 각 글 아래에서 처리 결과를 표시할 수 있어요.</div>
+      <div class="hub-row" id="fb-filters"></div>
+      <div id="fb-list"></div>
+      <div class="pf-backup"><button type="button" class="btn" id="fb-more" hidden>더 보기</button></div>
+    </section>
+    <section id="hub-notes" hidden></section>
+    <section id="hub-ranking" hidden>
+      <h3 id="rk-season"></h3>
+      <div class="hub-row" id="rk-boards"></div>
+      <div id="rk-list"></div>
+      <div id="rk-detail"></div>
+      <small>시즌 점수: 온라인 승 25·패 8 / AI 어려움 승 10 · 보통 승 6 · 쉬움 승 3 (패 1~2) / 로컬 대전은 0점. 이름을 누르면 전적을 볼 수 있어요.</small>
+      <div class="hub-status" id="rk-me"></div>
+      <div class="pf-backup"><button type="button" class="btn" id="rk-share"></button></div>
+      <small>닉네임·레벨·칭호·전적이 모두에게 공개돼요. 실명은 닉네임으로 쓰지 마세요.</small>
+    </section>
+    <section id="hub-cards" hidden>
+      <h3>📊 카드 통계</h3>
+      <div class="hub-row" id="cs-sorts"></div>
+      <small id="cs-info"></small>
+      <div id="cs-list"></div>
+      <small>선택률: 선택창에 떴을 때 고른 비율 · 승률: 그 카드를 가진 채 끝낸 매치의 우승 비율</small>
+    </section>
+  </div>
+</div>
+
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=19"></script>
-<script src="js/cards.js?v=19"></script>
-<script src="js/extras.js?v=19"></script>
-<script src="js/mobile.js?v=19"></script>
-<script src="js/ai.js?v=19"></script>
-<script src="js/features.js?v=19"></script>
-<script src="js/camera.js?v=19"></script>
-<script src="js/legends.js?v=19"></script>
-<script src="js/newcards.js?v=19"></script>
-<script src="js/anime.js?v=19"></script>
-<script src="js/action.js?v=19"></script>
-<script src="js/stars.js?v=19"></script>
-<script src="js/match.js?v=19"></script>
-<script src="js/progress.js?v=19"></script>
-<script src="js/profile.js?v=19"></script>
-<script src="js/god.js?v=19"></script>
-<script src="js/network.js?v=19"></script>
-<script src="js/game.js?v=19"></script>
+<script src="js/core.js?v=20"></script>
+<script src="js/cards.js?v=20"></script>
+<script src="js/extras.js?v=20"></script>
+<script src="js/mobile.js?v=20"></script>
+<script src="js/ai.js?v=20"></script>
+<script src="js/features.js?v=20"></script>
+<script src="js/camera.js?v=20"></script>
+<script src="js/legends.js?v=20"></script>
+<script src="js/newcards.js?v=20"></script>
+<script src="js/anime.js?v=20"></script>
+<script src="js/action.js?v=20"></script>
+<script src="js/stars.js?v=20"></script>
+<script src="js/match.js?v=20"></script>
+<script src="js/progress.js?v=20"></script>
+<script src="js/profile.js?v=20"></script>
+<script src="js/god.js?v=20"></script>
+<script src="js/patchnotes.js?v=20"></script>
+<script src="js/online.js?v=20"></script>
+<script src="js/hub.js?v=20"></script>
+<script src="js/network.js?v=20"></script>
+<script src="js/game.js?v=20"></script>
 </body>
 </html>

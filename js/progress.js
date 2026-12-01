@@ -139,6 +139,20 @@ const cleanTitle = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f
 const num = (v, lo, hi, fallback) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback; };
 const cardIds = (list, max) => [...new Set(Array.isArray(list) ? list : [])].filter(id => typeof id === 'string' && CARD_POOL.includes(id)).slice(0, max);
 
+const PID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/;
+const randomHex = bytes => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), b => b.toString(16).padStart(2, '0')).join('');
+function newPid() {
+  const h = randomHex(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20)}`;
+}
+function cleanH2h(raw) {
+  const out = {};
+  for (const [id, v] of Object.entries(raw && typeof raw === 'object' ? raw : {}).slice(-50)) {
+    if (PID_RE.test(id) && v) out[id] = { n: String(v.n || '').slice(0, 12), w: Math.floor(num(v.w, 0, 99999, 0)), l: Math.floor(num(v.l, 0, 99999, 0)) };
+  }
+  return out;
+}
+
 function cleanProgress(src, dev) {
   const rec_ = {};
   for (const k of Object.keys(REC_LABELS)) rec_[k] = Math.floor(num(src.rec && src.rec[k], 0, 9999999, 0));
@@ -154,7 +168,13 @@ function cleanProgress(src, dev) {
     favs: cardIds(src.favs, dev ? god.favSlots : FAV_SLOTS),
     core: typeof src.core === 'string' && Object.hasOwn(CORES, src.core) && (dev || levelInfo(xp).level >= CORES[src.core].lv) ? src.core : 'none',
     title: typeof src.title === 'string' && Object.hasOwn(TITLES, src.title) && (dev || !TITLES[src.title].devOnly) ? src.title : '',
-    coresOn: src.coresOn !== false
+    coresOn: src.coresOn !== false,
+    // 온라인 랭킹용 임의 번호(이름·연락처 아님)와 그 번호를 지키는 비밀값
+    pid: typeof src.pid === 'string' && PID_RE.test(src.pid) ? src.pid : newPid(),
+    psecret: typeof src.psecret === 'string' && /^[0-9a-f]{48}$/.test(src.psecret) ? src.psecret : randomHex(24),
+    share: src.share !== false,
+    modified: src.modified === true,
+    h2h: cleanH2h(src.h2h)
   };
 }
 const favSlots = () => Profile.dev ? Profile.god.favSlots : FAV_SLOTS;
@@ -199,7 +219,7 @@ function pickFav(pool, p) {
 
 /* ---------------------------- 6. 매치 기록 & XP ---------------------------- */
 const COMBO_XP = { double: 5, triple: 10, pang: 20, bank: 10, multi: 15, long: 25 };
-const newMatchStats = () => ({ damage: 0, kills: 0, comboXp: 0, combos: 0, perfects: 0, sats: 0, barrels: 0, stars: 0, legends: 0, longshots: 0, longest: 0, bestCombo: 0, roundsWon: 0, deficit: 0 });
+const newMatchStats = () => ({ damage: 0, kills: 0, comboXp: 0, combos: 0, perfects: 0, sats: 0, barrels: 0, stars: 0, legends: 0, longshots: 0, longest: 0, bestCombo: 0, roundsWon: 0, deficit: 0, offered: [], picked: [] });
 let MStat = newMatchStats();
 let XpResult = null;
 
@@ -217,6 +237,8 @@ function trackBadge(id) {
 function trackCombo(attacker, hits) { if (isMe(attacker)) MStat.bestCombo = Math.max(MStat.bestCombo, hits); }
 function trackDirect(attacker, victim) { if (isMe(attacker)) MStat.longest = Math.max(MStat.longest, Math.round(Math.abs(victim.x - attacker.x) / 10)); }
 function trackEvent(p, key) { if (isMe(p)) MStat[key]++; }
+// 카드 통계: 내 선택창에 뜬 카드와 고른 카드
+function trackOffer(ids) { if (isMe(players[G.cardLoser])) MStat.offered.push(...ids); }
 function trackRoundScore() {
   const me = players[myPlayerId()];
   if (!me) return;
@@ -250,7 +272,8 @@ function finishMatch(won) {
   const { rows, comeback } = xpBreakdown(won);
   const [mul, label] = XP_MODES[Net.active ? 'online' : aiOn() ? G.ai : 'local'];
   const god = Profile.dev ? Profile.god.xpMul : 1;
-  const gain = Math.round(rows.reduce((a, r) => a + r[1], 0) * mul * god);
+  const ev = xpEvent();
+  const gain = Math.round(rows.reduce((a, r) => a + r[1], 0) * mul * god * (ev ? ev.mul : 1));
   const r = Profile.rec;
   for (const k of ['kills', 'perfects', 'barrels', 'longshots']) r[k] += MStat[k];
   r.damage += Math.round(MStat.damage);
@@ -265,9 +288,10 @@ function finishMatch(won) {
   const unlocks = [];
   for (const c of Object.values(CORES)) if (c.lv > before && c.lv <= after) unlocks.push(`새 코어: ${c.icon} ${c.name}`);
   if (rankOf(after) !== rankOf(before)) unlocks.push(`새 계급: ${rankOf(after).name}`);
-  XpResult = { rows, label, mul, god, gain, fromXp, before, after, unlocks, at: null };
+  XpResult = { rows, label, mul, god, ev, gain, fromXp, before, after, unlocks, upload: '', at: null };
   const me = players[myPlayerId()];
   if (me && me.prog) me.prog.level = after;
+  reportMatch(won, MStat, XpResult);
   MStat = newMatchStats();
 }
 
@@ -277,7 +301,7 @@ function drawXpPanel() {
   if (!x || G.stateT < 0.8) return;
   if (x.at === null || G.time < x.at) x.at = G.time;
   const t = G.time - x.at, k = clamp(t / 0.35, 0, 1);
-  const px = 24 - (1 - k) * 420, py = 24, pw = 372, ph = 196 + x.rows.length * 27 + x.unlocks.length * 28;
+  const px = 24 - (1 - k) * 420, py = 24, pw = 372, ph = 196 + x.rows.length * 27 + x.unlocks.length * 28 + (x.ev ? 30 : 0) + (x.upload ? 30 : 0);
   ctx.save();
   ctx.fillStyle = 'rgba(14,16,46,0.95)'; rr(px, py, pw, ph, 20); ctx.fill();
   ctx.strokeStyle = '#80deea'; ctx.lineWidth = 2.5; ctx.stroke();
@@ -302,6 +326,10 @@ function drawXpPanel() {
   if (frac > 0.02) { ctx.fillStyle = rankColor(rankOf(info.level)); rr(px + 78, y0 + 52, (pw - 98) * frac, 20, 10); ctx.fill(); }
   ctx.textAlign = 'left'; ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = '#c8ccec';
   ctx.fillText(info.need ? `Lv.${info.level} · 다음 레벨까지 ${Math.ceil(info.need - info.into)} XP` : `Lv.${MAX_LEVEL} 만렙!`, px + 78, y0 + 92);
+  ctx.textAlign = 'center'; ctx.font = `900 15px ${FONT}`;
+  let foot = py + ph - 18;
+  if (x.upload) { ctx.fillStyle = '#80deea'; ctx.fillText(x.upload, px + pw / 2, foot, pw - 20); foot -= 28; }
+  if (x.ev) { ctx.fillStyle = '#ff8a80'; ctx.fillText(`🎄 ${x.ev.name} XP ×${x.ev.mul} 적용!`, px + pw / 2, foot, pw - 20); }
   if (fill >= 1 && x.after > x.before) {
     ctx.textAlign = 'center'; ctx.font = `900 22px ${FONT}`; ctx.fillStyle = `hsl(${(G.time * 220) % 360},100%,72%)`;
     ctx.fillText(`🎉 LEVEL UP!  Lv.${x.before} → ${x.after}`, px + pw / 2, y0 + 118);
@@ -333,7 +361,8 @@ function receiveLoadout(msg) {
   if (typeof msg.core === 'string' && Object.hasOwn(CORES, msg.core)) p.core = msg.core;
 }
 function applyLoadout(p, prof) {
-  if (!prof) { p.prog = null; p.favs = []; return; }
+  if (!prof) { p.prog = null; p.favs = []; p.pid = ''; p.sum = null; return; }
+  p.pid = prof.pid; p.sum = prof.sum;
   p.prog = { level: prof.lv, titleText: prof.titleText };
   p.favs = prof.favs; p.favW = prof.favW; p.core = prof.core;
 }
@@ -349,6 +378,7 @@ function setupLoadouts() {
 }
 // 투표가 열릴 때
 function openLoadout() {
+  refreshLive();
   sendLoadout();
   if (Net.active && Net.isHost) Net.send({ type: 'coreOpt', on: G.coresOn }, 1);
 }
