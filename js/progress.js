@@ -119,7 +119,7 @@ const TITLES = {
   slayer: { name: '전장의 학살자', desc: '통산 50킬', goal: 50, val: () => rec('kills') },
   combo: { name: '팡팡 장인', desc: '한 번의 발사로 8회 명중', goal: 8, val: () => rec('bestCombo') },
   legendary: { name: '전설 수집가', desc: '전설 카드 15번 획득', goal: 15, val: () => Profile.stats.legends },
-  scholar: { name: '도감 박사', desc: '모든 카드를 도감에 등록', goal: () => CARD_POOL.length, val: () => Profile.codex.length },
+  scholar: { name: '도감 박사', desc: '모든 카드를 도감에 등록', goal: () => CARD_POOL.length, val: () => codexFound() },
   veteran: { name: '백전노장', desc: '최종 우승 20번', goal: 20, val: () => Profile.stats.wins },
   myth: { name: '살아있는 신화', desc: 'Lv.100 달성', goal: MAX_LEVEL, val: () => myLevel() },
   god: { name: '전장의 신', desc: '신 모드 전용', goal: 1, val: () => 0, devOnly: true }
@@ -150,7 +150,7 @@ function cleanProgress(src, dev) {
   const xp = Math.floor(num(src.xp, 0, 99999999, 0));
   return {
     xp, rec: rec_, god,
-    codex: cardIds(src.codex, 999),
+    codex: [...new Set(Array.isArray(src.codex) ? src.codex : [])].filter(id => typeof id === 'string' && Object.hasOwn(CARD_DEFS, id)),
     favs: cardIds(src.favs, dev ? god.favSlots : FAV_SLOTS),
     core: typeof src.core === 'string' && Object.hasOwn(CORES, src.core) && (dev || levelInfo(xp).level >= CORES[src.core].lv) ? src.core : 'none',
     title: typeof src.title === 'string' && Object.hasOwn(TITLES, src.title) && (dev || !TITLES[src.title].devOnly) ? src.title : '',
@@ -175,6 +175,7 @@ function unlockCodex(id) {
   announceTitles(had);
   saveProfile();
 }
+const codexFound = () => Profile.codex.filter(id => CARD_POOL.includes(id)).length;
 const unlockedTitles = () => Object.keys(TITLES).filter(titleUnlocked);
 function announceTitles(before) {
   for (const id of unlockedTitles()) {
@@ -440,7 +441,7 @@ function codexClick(x, y) {
 
 function drawCodex() {
   drawMenuPanel('📖 카드 도감');
-  const found = Profile.codex.length;
+  const found = codexFound();
   ctx.textAlign = 'left'; ctx.font = `900 20px ${FONT}`; ctx.fillStyle = '#69f0ae';
   ctx.fillText(`발견 ${found} / ${CARD_POOL.length}`, 110, 130);
   ctx.textAlign = 'right'; ctx.fillStyle = '#ffd54f';

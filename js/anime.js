@@ -871,3 +871,13 @@ const MORE_CARDS = {
 };
 Object.assign(CARD_DEFS, MORE_CARDS);
 CARD_POOL.push(...Object.keys(MORE_CARDS));
+
+/* ---------------------------- 임시 비활성화 카드 ---------------------------- */
+// 밸런스 패치가 끝나면 목록에서 지우면 다시 나옴 (카드 코드는 그대로 둠)
+const DISABLED_CARDS = ['sawblade']; // 톱날탄
+for (const list of [CARD_POOL, ...Object.values(RARITY_LIST)]) {
+  for (const id of DISABLED_CARDS) {
+    const i = list.indexOf(id);
+    if (i !== -1) list.splice(i, 1);
+  }
+}

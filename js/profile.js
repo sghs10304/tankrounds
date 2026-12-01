@@ -497,7 +497,7 @@ function renderProgress() {
     ['승 / 패', `${s.wins} / ${lost}`], ['승률', s.played ? `${Math.round((s.wins / s.played) * 100)}%` : '-'],
     ['총 킬', rec('kills')], ['총 피해량', rec('damage')], ['최장거리 명중', `${rec('longest')}m`], ['위성 격추', s.sats],
     ['롱 샷', rec('longshots')], ['퍼펙트 발사', rec('perfects')], ['드럼통 폭발', rec('barrels')], ['역전 우승', rec('comebacks')],
-    ['최대 콤보', rec('bestCombo')], ['도감', `${Profile.codex.length} / ${CARD_POOL.length}`],
+    ['최대 콤보', rec('bestCombo')], ['도감', `${codexFound()} / ${CARD_POOL.length}`],
     ['선호 카드 (도감에서 지정)', Profile.favs.map(id => CARD_DEFS[id].icon).join(' ') || '없음']
   ];
   el('pf-records').replaceChildren(...rows.map(([label, value]) => {

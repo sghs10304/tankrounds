@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/GAME-TURN--BASED%20BATTLE-orange?style=for-the-badge" />
   <img src="https://img.shields.io/badge/PLATFORM-PC%20%26%20MOBILE%20WEB-blue?style=for-the-badge" />
   <img src="https://img.shields.io/badge/MULTIPLAYER-ONLINE%20%26%20LOCAL-success?style=for-the-badge" />
-  <img src="https://img.shields.io/badge/CARDS-61-ffca28?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/CARDS-60-ffca28?style=for-the-badge" />
 </p>
 
 <h2 align="center">🔥 전략을 세우고, 카드를 선택하고, 최후의 승자가 되어라!</h2>
@@ -46,7 +46,7 @@
 ## 🎯 GAME FEATURES
 
 - ⚔️ 전략적인 턴제 전투
-- 🃏 61종 카드 · 모든 포탄에 능력이 터지는 연쇄 폭발
+- 🃏 60종 카드 · 모든 포탄에 능력이 터지는 연쇄 폭발
 - 🏆 게임 시작 전 **3·5·7승제 투표**
 - ⭐ **퍼펙트 타이밍** — 게이지의 금색 구간에서 발사하면 피해 +25%, 탄이 더 빠르게
 - 📣 **콤보 배지** — 더블 히트, 팡팡 콤보, 뱅크 샷, 그리고 「롱 샷 테이커」
@@ -85,7 +85,7 @@
 | 등급 | 장수 | 특징 |
 |:--|:--:|:--|
 | ⚪ Common | 10 | 3성을 만들면 확 달라지는 기본기 |
-| 🔵 Rare | 12 | 전투 방식을 바꾸는 특수탄 |
+| 🔵 Rare | 11 | 전투 방식을 바꾸는 특수탄 |
 | 🟣 Epic | 22 | 판을 뒤집는 강력한 능력 |
 | 🟡 Legendary | 17 | 선택창에 약 20% 확률로 등장, 전용 연출과 최대 체력 비례의 강력한 일격 (2성·3성은 외형도 진화) |
 
