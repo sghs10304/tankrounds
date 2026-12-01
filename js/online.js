@@ -80,9 +80,8 @@ function xpEvent() {
 const daysLeft = iso => Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 86400000));
 
 /* ---------------------------- 매치 결과 올리기 ---------------------------- */
-// 개발자 모드이거나 신 모드로 기록을 고친 적이 있으면 랭킹·통계에서 제외
-const uploadBlocked = () => Profile.dev ? '개발자 모드라서 랭킹·통계에 올리지 않아요'
-  : Profile.modified ? '신 모드로 기록을 수정한 적이 있어 랭킹·통계에 올리지 않아요'
+// 신 모드로 기록을 고친 적이 있거나 랭킹 참여를 끈 경우에만 랭킹·통계에서 제외
+const uploadBlocked = () => Profile.modified ? '신 모드로 기록을 수정한 적이 있어 랭킹·통계에 올리지 않아요'
   : !Profile.share ? '랭킹 참여가 꺼져 있어요' : '';
 
 const matchMode = () => Net.active ? 'online' : aiOn() ? G.ai : 'local';
