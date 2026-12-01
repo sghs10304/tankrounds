@@ -137,7 +137,7 @@ const FAV_SLOTS = 2, FAV_WEIGHT = 1.8; // 선호 카드 칸은 레벨과 상관�
 const TITLE_MAX = 12;
 const cleanTitle = v => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, TITLE_MAX);
 const num = (v, lo, hi, fallback) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback; };
-const cardIds = (list, max) => [...new Set(Array.isArray(list) ? list : [])].filter(id => typeof id === 'string' && CARD_POOL.includes(id)).slice(0, max);
+const cardIds = (list, max) => [...new Set(Array.isArray(list) ? list : [])].filter(id => typeof id === 'string' && Object.hasOwn(CARD_DEFS, id)).slice(0, max);
 
 const PID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/;
 const randomHex = bytes => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), b => b.toString(16).padStart(2, '0')).join('');
@@ -380,7 +380,7 @@ function setupLoadouts() {
 function openLoadout() {
   refreshLive();
   sendLoadout();
-  if (Net.active && Net.isHost) Net.send({ type: 'coreOpt', on: G.coresOn }, 1);
+  if (Net.active && Net.isHost) Net.send({ type: 'coreOpt', on: G.coresOn, cards: disabledCards }, 1);
 }
 
 function cycleCore(id) {
@@ -395,7 +395,7 @@ function toggleCores() {
   if (G.state !== 'vote' || G.vote.started || (Net.active && !Net.isHost)) return;
   G.coresOn = !G.coresOn;
   Profile.coresOn = G.coresOn; saveProfile();
-  if (Net.active) Net.send({ type: 'coreOpt', on: G.coresOn }, 1);
+  if (Net.active) Net.send({ type: 'coreOpt', on: G.coresOn, cards: disabledCards }, 1);
   Sfx.cardPick();
 }
 

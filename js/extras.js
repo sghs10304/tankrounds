@@ -17,7 +17,9 @@ const RARITY_LIST = {
   epic: ['airstrike', 'homing', 'burst', 'blackhole', 'glass', 'leech', 'phoenix', 'volcano', 'lightning', 'buckshot', 'jackpot', 'mirror', 'hammer', 'train', 'reaper', 'pineapple', 'supernova', 'crescendo', 'laserwire', 'prism', 'timestop', 'spiral'],
   legend: ['nuke', 'satellite', 'dragon', 'angel', 'starfall', 'whale', 'excalibur', 'titan', 'jets', 'thor', 'eruption', 'missiles', 'finale', 'tiger', 'shark', 'circle8', 'kibeam']
 };
-const rarityOf = id => Object.keys(RARITY_LIST).find(k => RARITY_LIST[k].includes(id)) || 'common';
+// 원격 설정으로 카드를 꺼도 원래 등급을 알 수 있게 전체 목록을 따로 보관
+const FULL_RARITY = Object.fromEntries(Object.entries(RARITY_LIST).map(([k, list]) => [k, list.slice()]));
+const rarityOf = id => Object.keys(FULL_RARITY).find(k => FULL_RARITY[k].includes(id)) || 'common';
 
 /* ---------------------------- 2. 선택지 & 악마의 거래 ---------------------------- */
 const DEAL_COSTS = {

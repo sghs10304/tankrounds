@@ -43,15 +43,29 @@ let Live = { events: [], season: null };
 let liveAt = 0;
 try { Live = Object.assign(Live, JSON.parse(localStorage.getItem(LIVE_KEY)) || {}); } catch (e) { /* 저장이 막힌 브라우저 */ }
 
-async function refreshLive(force = false) {
+async function refreshLive(force = false, strict = false) {
   if (!force && Date.now() - liveAt < 5 * 60000) return;
   liveAt = Date.now();
   try {
     const data = await rpc('get_live');
-    Live = { events: Array.isArray(data.events) ? data.events : [], season: data.season || null };
+    Live = {
+      events: Array.isArray(data.events) ? data.events : [], season: data.season || null,
+      disabled: Array.isArray(data.disabled_cards) ? data.disabled_cards : undefined
+    };
     try { localStorage.setItem(LIVE_KEY, JSON.stringify(Live)); } catch (e) { /* 무시 */ }
-  } catch (e) { liveAt = Date.now() - 4 * 60000; } // 실패하면 1분 뒤 다시 시도
+    // 진행 중인 매치에는 끼어들지 않고, 메인 메뉴에서만 바로 반영
+    if (typeof G !== 'undefined' && G.state === 'title') syncCards();
+  } catch (e) {
+    liveAt = Date.now() - 4 * 60000; // 실패하면 1분 뒤 다시 시도
+    if (strict) throw e;
+  }
 }
+
+// 온라인 참가자는 방장의 카드 설정을 따름
+function syncCards() {
+  applyCardSettings(typeof Net !== 'undefined' && !Net.isHost && Net.hostCards ? Net.hostCards : Live.disabled);
+}
+applyCardSettings(Live.disabled); // 지난번에 받아 둔 설정을 먼저 적용
 
 const running = item => !!item && Date.parse(item.ends_at) > Date.now();
 const liveSeason = () => running(Live.season) ? Live.season : null;

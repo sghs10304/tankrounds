@@ -872,12 +872,20 @@ const MORE_CARDS = {
 Object.assign(CARD_DEFS, MORE_CARDS);
 CARD_POOL.push(...Object.keys(MORE_CARDS));
 
-/* ---------------------------- 임시 비활성화 카드 ---------------------------- */
-// 밸런스 패치가 끝나면 목록에서 지우면 다시 나옴 (카드 코드는 그대로 둠)
-const DISABLED_CARDS = ['sawblade']; // 톱날탄
-for (const list of [CARD_POOL, ...Object.values(RARITY_LIST)]) {
-  for (const id of DISABLED_CARDS) {
-    const i = list.indexOf(id);
-    if (i !== -1) list.splice(i, 1);
+/* ---------------------------- 원격 카드 설정 (켜고 끄기) ---------------------------- */
+// 관리자가 서버에서 끈 카드는 뽑기·도감에서 빠짐. 카드 코드는 그대로라 다시 켜면 돌아옴
+const FULL_POOL = CARD_POOL.slice(); // 새 카드를 추가하는 코드는 이 줄보다 위에 있어야 함
+const DEFAULT_DISABLED = ['sawblade']; // 서버에 한 번도 연결하지 못했을 때 쓰는 값
+const MIN_PER_RARITY = 4;
+let disabledCards = [];
+function applyCardSettings(ids) {
+  const off = new Set(Array.isArray(ids) ? ids : DEFAULT_DISABLED);
+  for (const [grade, full] of Object.entries(FULL_RARITY)) {
+    let list = full.filter(id => !off.has(id));
+    if (list.length < MIN_PER_RARITY) list = full; // 한 등급이 너무 적어지면 그 등급은 끄기를 무시
+    RARITY_LIST[grade].splice(0, Infinity, ...list);
   }
+  CARD_POOL.splice(0, Infinity, ...FULL_POOL.filter(id => RARITY_LIST[rarityOf(id)].includes(id)));
+  disabledCards = FULL_POOL.filter(id => !CARD_POOL.includes(id));
 }
+applyCardSettings();

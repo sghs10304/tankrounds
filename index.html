@@ -58,6 +58,8 @@
   .input-row{display:flex;gap:10px;margin-bottom:16px}
   .input-row input{flex:1;background:#0b0d1e;border:2px solid #394075;border-radius:12px;padding:12px;color:#fff;font-size:20px;text-align:center;text-transform:uppercase;letter-spacing:3px;outline:none}
   .input-row input:focus{border-color:#ff8a65}
+  .input-row input{min-width:0}
+  .input-row .btn{white-space:nowrap}
   .btn{background:#4fc3f7;color:#05060d;border:none;border-radius:12px;padding:12px 20px;font-size:16px;font-weight:800;cursor:pointer;transition:transform 0.1s}
   .btn:hover:not(:disabled){transform:scale(1.03)}
   .btn:disabled{opacity:0.5;cursor:not-allowed}
@@ -67,6 +69,22 @@
   .mode-btn{flex:1;background:#0b0d1e;color:#b8bcd8;border:2px solid #394075;border-radius:10px;padding:10px 4px;font-weight:800;cursor:pointer}
   .mode-btn.on{border-color:#69f0ae;color:#69f0ae}
   .mode-btn:disabled{cursor:default}
+  #p2p-modal .modal-box{max-height:calc(100vh - 24px);overflow-y:auto;touch-action:pan-y;box-sizing:border-box}
+  .pub-check{display:flex;justify-content:center;align-items:center;gap:8px;font-size:14px;font-weight:800;color:#fff;cursor:pointer;margin:-8px 0 4px}
+  .pub-check input{width:18px;height:18px;accent-color:#69f0ae}
+  #pub-note{font-size:12px;color:#ffd54f;margin-bottom:10px;min-height:4px}
+  .pub-head{display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px;font-size:14px;color:#80deea}
+  #pub-list{max-height:176px;overflow-y:auto;touch-action:pan-y}
+  .pub-room{display:flex;gap:10px;align-items:center;text-align:left;background:#0b0d1e;border-radius:10px;padding:7px 10px;margin-bottom:5px}
+  .pub-room div{flex:1;min-width:0}
+  .pub-room b{display:block;font-size:14px}
+  .pub-room small{font-size:12px;color:#9aa0c8}
+  .pub-room .btn{padding:7px 12px;font-size:13px}
+  .fb-vote{margin-top:8px;padding:5px 12px}
+  .adm-grade{margin-top:8px;font-size:13px}
+  .adm-grade .hub-row{margin:5px 0 0}
+  .adm-card.off{opacity:0.55;border-color:#ef5350;text-decoration:line-through}
+  .adm-card.on{border-color:#394075;background:#0b0d1e}
   #p2p-status{font-size:14px;color:#ffd54f;margin-top:10px;min-height:20px;line-height:1.4}
   @supports (height:100dvh){canvas{width:min(100vw,calc(100dvh*16/9))}body{height:100dvh}}
   /* ---------- 모바일 ---------- */
@@ -137,7 +155,6 @@
   #hub-modal{position:fixed;inset:0;background:rgba(4,5,16,0.9);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;z-index:101;touch-action:pan-y}
   #hub-modal .pf-box{width:660px}
   .hub-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-  #hub-tabs{margin:0;flex:1}
   .hub-chip{background:#0b0d1e;border:2px solid #394075;border-radius:18px;color:#c8ccec;cursor:pointer;padding:7px 12px;font:800 13px inherit;font-family:inherit}
   .hub-chip.on{border-color:#69f0ae;background:#16324a;color:#fff}
   #fb-body{width:100%;box-sizing:border-box;background:#0b0d1e;border:2px solid #394075;border-radius:12px;color:#fff;font:15px inherit;font-family:inherit;padding:10px;resize:vertical}
@@ -233,12 +250,16 @@
     <div id="host-section">
       <div style="font-size:13px;color:#80deea;margin-bottom:6px">내 방 코드 (클릭해서 복사)</div>
       <div class="code-display" id="my-room-code">생성 중...</div>
+      <label class="pub-check"><input type="checkbox" id="pub-toggle"> 🌍 공개 방 목록에 올리기</label>
+      <div id="pub-note" role="status"></div>
     </div>
     <div class="input-row">
       <input type="text" id="join-code-input" maxlength="4" placeholder="코드4자리">
       <button class="btn btn-orange" id="btn-join-room">입장하기</button>
     </div>
     <div id="p2p-status">클라우드 중계 서버 연결 대기 중...</div>
+    <div class="pub-head"><b>🌍 공개 방 목록</b><button type="button" class="hub-chip" id="pub-refresh">🔄 새로고침</button></div>
+    <div id="pub-list"></div>
     <button class="btn btn-gray" id="btn-close-p2p">취소하고 돌아가기</button>
   </div>
 </div>
@@ -288,6 +309,9 @@
     <div id="adm-panel" hidden>
       <div class="pf-backup"><button type="button" class="btn" id="adm-feedback">📮 피드백 관리 열기</button><button type="button" class="btn btn-orange" id="adm-logout">로그아웃</button></div>
       <div id="adm-events"></div>
+      <h3>🃏 원격 카드 설정</h3>
+      <small id="adm-card-count"></small>
+      <div id="adm-cards"></div>
     </div>
     <div class="hub-status" id="adm-msg" role="status"></div>
     <h3>🎖️ 레벨 · XP</h3>
@@ -307,10 +331,10 @@
   </div>
 </div>
 
-<!-- 라운지: 피드백 · 패치 노트 · 랭킹 · 카드 통계 -->
+<!-- 피드백 · 패치 노트 · 랭킹 · 카드 통계: 메인 메뉴 버튼마다 따로 열리는 창 -->
 <div id="hub-modal">
   <div class="pf-box">
-    <div class="pf-head"><div class="hub-row" id="hub-tabs"></div><button type="button" class="btn" id="hub-close">닫기</button></div>
+    <div class="pf-head"><h2 id="hub-title"></h2><button type="button" class="btn" id="hub-close">닫기</button></div>
     <section id="hub-feedback">
       <h3>📮 어떤 의견인가요?</h3>
       <div class="hub-row" id="fb-types"></div>
@@ -321,6 +345,7 @@
       <small>⚠️ 보낸 글은 <b>모든 플레이어에게 공개</b>돼요. 이름·연락처·학교 같은 개인정보는 적지 마세요. 보낸 시간, 게임 버전, PC·모바일 여부가 함께 저장돼요.</small>
       <h3>📋 피드백 게시판</h3>
       <div class="hub-status" id="fb-admin-note" hidden>🛡️ 관리자 모드: 각 글 아래에서 처리 결과를 표시할 수 있어요.</div>
+      <div class="hub-row" id="fb-sorts"></div>
       <div class="hub-row" id="fb-filters"></div>
       <div id="fb-list"></div>
       <div class="pf-backup"><button type="button" class="btn" id="fb-more" hidden>더 보기</button></div>
@@ -347,26 +372,28 @@
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=20"></script>
-<script src="js/cards.js?v=20"></script>
-<script src="js/extras.js?v=20"></script>
-<script src="js/mobile.js?v=20"></script>
-<script src="js/ai.js?v=20"></script>
-<script src="js/features.js?v=20"></script>
-<script src="js/camera.js?v=20"></script>
-<script src="js/legends.js?v=20"></script>
-<script src="js/newcards.js?v=20"></script>
-<script src="js/anime.js?v=20"></script>
-<script src="js/action.js?v=20"></script>
-<script src="js/stars.js?v=20"></script>
-<script src="js/match.js?v=20"></script>
-<script src="js/progress.js?v=20"></script>
-<script src="js/profile.js?v=20"></script>
-<script src="js/god.js?v=20"></script>
-<script src="js/patchnotes.js?v=20"></script>
-<script src="js/online.js?v=20"></script>
-<script src="js/hub.js?v=20"></script>
-<script src="js/network.js?v=20"></script>
-<script src="js/game.js?v=20"></script>
+<script src="js/core.js?v=21"></script>
+<script src="js/cards.js?v=21"></script>
+<script src="js/extras.js?v=21"></script>
+<script src="js/mobile.js?v=21"></script>
+<script src="js/ai.js?v=21"></script>
+<script src="js/features.js?v=21"></script>
+<script src="js/camera.js?v=21"></script>
+<script src="js/legends.js?v=21"></script>
+<script src="js/newcards.js?v=21"></script>
+<script src="js/anime.js?v=21"></script>
+<script src="js/action.js?v=21"></script>
+<script src="js/stars.js?v=21"></script>
+<script src="js/match.js?v=21"></script>
+<script src="js/progress.js?v=21"></script>
+<script src="js/profile.js?v=21"></script>
+<script src="js/god.js?v=21"></script>
+<script src="js/patchnotes.js?v=21"></script>
+<script src="js/online.js?v=21"></script>
+<script src="js/hub.js?v=21"></script>
+<script src="js/network.js?v=21"></script>
+<script src="js/lobby.js?v=21"></script>
+<script src="js/xmas.js?v=21"></script>
+<script src="js/game.js?v=21"></script>
 </body>
 </html>

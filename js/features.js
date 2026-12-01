@@ -380,7 +380,7 @@ const emoteReady = () => ['aiming', 'resolving', 'roundEnd'].includes(G.state);
 
 function showEmote(id, idx) {
   const p = players[id];
-  if (!p || !EMOTES[idx]) return;
+  if (!p || !Number.isInteger(idx) || !EMOTES[idx]) return; // 상대가 보낸 값이라 숫자만 허용
   p.chat = { text: EMOTES[idx], until: G.time + 2.5, at: G.time };
   Sfx.pop();
 }
@@ -576,6 +576,7 @@ function drawMenuTank(x, y, dir, color) {
   ctx.beginPath(); ctx.arc(0, -21, 10, Math.PI, 0); ctx.fill();
   ctx.strokeStyle = color; ctx.lineWidth = 5; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(3, -24); ctx.lineTo(27, -40); ctx.stroke();
+  if (xmasOn()) drawSantaHat(-3, -29, 0.85, -0.18);
   ctx.restore();
 }
 
@@ -731,9 +732,13 @@ function drawTitle() {
   if (G.menuPage === 'help') { drawHelp(); return; }
   if (G.menuPage === 'ai') { drawAiSelect(); return; }
 
+  const xmas = xmasOn(), logoY = 44 + Math.sin(G.time * 1.8) * 5;
   drawRays(W / 2, 160, 1000, 0.22);
+  if (xmas) drawXmasBack();
   drawMenuBattle();
-  drawLogo(W / 2, 44 + Math.sin(G.time * 1.8) * 5);
+  if (xmas) drawStringLights();
+  drawLogo(W / 2, logoY);
+  if (xmas) drawSantaHat(W / 2 - 308, logoY + 36, 3.1, -0.42);
   ctx.textAlign = 'center';
   ctx.font = `bold 21px ${FONT}`; ctx.fillStyle = '#ffe7c2';
   ctx.fillText(`CARD  ARTILLERY  BATTLE  ·  ${CARD_POOL.length}종 카드  ·  3·5·7승제 투표`, W / 2, 272);
@@ -757,6 +762,10 @@ function drawTitle() {
   drawTitleProfile();
   drawHubMenu();
   drawGodButton();
+  if (xmas) {
+    drawSnow(26, 0.5, 52, 500);
+    ctx.fillStyle = 'rgba(10,11,36,0.85)'; rr(146, 802, 400, 26, 13); ctx.fill(); // 눈 위에서도 안내 글이 보이게
+  }
   ctx.textAlign = 'center'; ctx.font = `bold 17px ${FONT}`;
   ctx.globalAlpha = 0.6 + 0.4 * Math.sin(G.time * 3.5); ctx.fillStyle = '#fff';
   ctx.fillText(IS_TOUCH ? '원하는 메뉴를 터치하세요' : '↑↓ 선택  ·  Enter 시작  ·  마우스 클릭 가능', 346, 820);

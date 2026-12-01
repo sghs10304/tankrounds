@@ -19,6 +19,7 @@ const Net = {
   profiles: {}, // 자리 번호별 닉네임·꾸미기
   peers: {}, // 호스트: clientId -> { id, seen } / 참가자: 미사용
   hostId: null,
+  hostCards: null, // 참가자: 방장이 알려준 꺼진 카드 목록
   welcomed: false,
   helloTimer: null,
   client: null,
@@ -43,6 +44,8 @@ const Net = {
     // 로비·게임 중에 나가면 상대에게 알림
     if (this.welcomed || (this.isHost && Object.keys(this.peers).length)) this.send({ type: '_leave' }, 1);
     if (this.helloTimer) { clearInterval(this.helloTimer); this.helloTimer = null; }
+    PublicRoom.close();
+    this.hostCards = null;
     this.peers = {};
     this.profiles = {};
     this.hostId = null;
@@ -121,6 +124,7 @@ const Net = {
     this.isHost = true;
     this.myId = 0;
     highlightModeButtons();
+    PublicRoom.reset();
 
     codeBox.textContent = '연결 중...';
     status.style.color = '#ffd54f';
@@ -151,6 +155,7 @@ const Net = {
       return;
     }
     if (this.joining) return;
+    PublicRoom.close(); // 남의 방에 들어가면 내 방은 목록에서 내림
 
     if (this.connectTimeout) clearTimeout(this.connectTimeout);
     this.joining = true;
@@ -222,6 +227,7 @@ const Net = {
     status.style.color = '#69f0ae';
     status.textContent = text + ' · 인원이 차면 자동 시작';
     this.send({ type: '_lobby', mode: this.mode, joined }, 1);
+    PublicRoom.publish();
   },
 
   checkStart() {
@@ -232,7 +238,9 @@ const Net = {
     for (const peer of Object.values(this.peers)) peer.seen = now;
     this.profiles = { 0: publicProfile() };
     for (const peer of Object.values(this.peers)) this.profiles[peer.id] = peer.profile;
-    this.send({ type: '_start', mode: this.mode, profiles: this.profiles }, 1);
+    PublicRoom.close();
+    syncCards();
+    this.send({ type: '_start', mode: this.mode, profiles: this.profiles, cards: disabledCards }, 1);
     document.getElementById('p2p-modal').style.display = 'none';
     canvas.focus();
     startMatch(this.mode);
@@ -372,6 +380,7 @@ const Net = {
         if (msg.type === '_start' && !this.active) {
           this.active = true;
           this.mode = msg.mode;
+          this.hostCards = Array.isArray(msg.cards) ? msg.cards : null;
           this.profiles = {};
           for (let i = 0; i < 4; i++) if (msg.profiles && msg.profiles[i]) this.profiles[i] = cleanPublic(msg.profiles[i]);
           document.getElementById('p2p-modal').style.display = 'none';
@@ -499,7 +508,10 @@ const Net = {
         break;
       }
       case 'coreOpt': {
-        if (!this.isHost && msg.sender === this.hostId) G.coresOn = !!msg.on;
+        if (!this.isHost && msg.sender === this.hostId) {
+          G.coresOn = !!msg.on;
+          if (Array.isArray(msg.cards)) { this.hostCards = msg.cards; syncCards(); }
+        }
         break;
       }
       case 'vote': {

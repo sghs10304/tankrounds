@@ -46,7 +46,7 @@ function renderAdmin() {
   const on = adminOn();
   el('adm-login').hidden = on;
   el('adm-panel').hidden = !on;
-  if (on) loadAdminEvents();
+  if (on) { loadAdminEvents(); loadAdminCards(); }
 }
 async function submitAdminLogin() {
   const email = el('adm-email').value.trim(), password = el('adm-password').value, msg = el('adm-msg');
@@ -91,6 +91,45 @@ async function loadAdminEvents() {
       make('div', 'god-row', null, make('label', '', '종료일 (이 날까지)'), end),
       make('div', 'pf-backup', null, toggle, save));
   }));
+}
+
+// 카드 켜고 끄기 (모든 사람에게 적용)
+let adminCardBusy = false;
+async function loadAdminCards() {
+  try { await refreshLive(true, true); } catch (e) { el('adm-msg').textContent = '⚠️ 카드 설정을 불러오지 못했어요.'; return; }
+  drawAdminCards();
+}
+function drawAdminCards() {
+  const off = new Set(Live.disabled || DEFAULT_DISABLED);
+  el('adm-card-count').textContent = `꺼진 카드 ${off.size}장 (한 등급은 최소 ${MIN_PER_RARITY}장이 켜져 있어야 적용돼요)`;
+  el('adm-cards').replaceChildren(...['legend', 'epic', 'rare', 'common'].map(grade => make('div', 'adm-grade', null,
+    make('b', '', RARITY[grade].name),
+    make('div', 'hub-row', null, ...FULL_RARITY[grade].map(id => {
+      const d = CARD_DEFS[id], isOff = off.has(id);
+      const b = make('button', 'hub-chip adm-card' + (isOff ? ' off' : ' on'), `${d.icon} ${d.name}${isOff ? ' · 꺼짐' : ''}`);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(!isOff));
+      b.onclick = () => setAdminCard(id, !isOff, off);
+      return b;
+    })))));
+}
+async function setAdminCard(id, disable, off) {
+  if (adminCardBusy) return;
+  if (disable && FULL_RARITY[rarityOf(id)].filter(c => c !== id && !off.has(c)).length < MIN_PER_RARITY) {
+    el('adm-msg').textContent = `한 등급에 최소 ${MIN_PER_RARITY}장은 켜 두어야 해요.`;
+    return;
+  }
+  adminCardBusy = true;
+  try {
+    await rpc('admin_set_card', { p_card: id, p_disabled: disable });
+    await refreshLive(true, true);
+    el('adm-msg').textContent = `✅ ${CARD_DEFS[id].name} ${disable ? '끄기' : '켜기'} 저장 (다른 기기는 최대 5분 뒤 새 매치부터 반영)`;
+    Sfx.cardPick();
+  } catch (e) {
+    el('adm-msg').textContent = /too_many/.test(e.message) ? '카드는 최대 20장까지 끌 수 있어요.' : '⚠️ 저장하지 못했어요. 로그인이 만료됐는지 확인해 주세요.';
+  }
+  adminCardBusy = false;
+  drawAdminCards();
 }
 
 function openGod() {

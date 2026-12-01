@@ -1,7 +1,7 @@
 'use strict';
 
 /* ============================================================
-   라운지 창: 피드백 · 패치 노트 · 랭킹 · 카드 통계
+   피드백 · 패치 노트 · 랭킹 · 카드 통계: 버튼마다 따로 열리는 창
    서버에서 받은 글자는 모두 textContent 로만 넣음
    ============================================================ */
 const hubModal = document.getElementById('hub-modal');
@@ -9,10 +9,12 @@ const hubOpen = () => hubModal.style.display === 'flex';
 const FEEDBACK_TYPES = [['bug', '🐞 버그'], ['balance', '⚖️ 밸런스'], ['idea', '💡 아이디어'], ['etc', '💬 기타']];
 const FEEDBACK_STATES = { new: '📨 접수', done: '✅ 완료됨', rejected: '❌ 거절됨' };
 const FEEDBACK_FILTERS = [['all', '전체'], ...Object.entries(FEEDBACK_STATES)];
+const FEEDBACK_SORTS = [['new', '🕒 최신순'], ['top', '👍 공감순']];
 const BOARDS = [['season', '❄️ 시즌 점수'], ['wins', '🏆 통산 우승'], ['level', '🎖️ 레벨'], ['longest', '🎯 최장거리'], ['combo', '💥 최대 콤보']];
 const STAT_SORTS = [['pick', '선택률 순'], ['win', '승률 순'], ['matches', '많이 쓴 순']];
 const MIN_SAMPLE = 10;
-let hubTab = 'feedback', feedbackType = 'balance', feedbackSentAt = 0, feedbackSending = false;
+let feedbackType = 'balance', feedbackSentAt = 0, feedbackSending = false;
+let feedbackSort = 'new', feedbackVoting = new Set();
 let feedbackFilter = 'all', feedbackRows = [], feedbackMore = false, feedbackRequest = 0;
 let board = 'season', statSort = 'pick', statData = null, hubRequest = 0;
 
@@ -36,14 +38,17 @@ function tabButtons(list, current, onPick) {
 function openHub(tab) {
   releaseTouch();
   hubModal.style.display = 'flex';
-  showHubTab(tab);
+  showHubPage(tab);
   Sfx.cardPick();
 }
 function closeHub() { hubModal.style.display = 'none'; hubRequest++; }
 
-function showHubTab(tab) {
-  hubTab = tab; hubRequest++;
-  el('hub-tabs').replaceChildren(...tabButtons(HUB_BTNS.map(b => [b.tab, b.label]), tab, showHubTab));
+// 한 창에는 한 가지 내용만 보여 줌. 제목과 테두리 색은 누른 버튼을 따름
+function showHubPage(tab) {
+  hubRequest++;
+  const info = HUB_BTNS.find(b => b.tab === tab);
+  el('hub-title').textContent = info.label;
+  hubModal.firstElementChild.style.borderColor = info.color;
   for (const b of HUB_BTNS) el('hub-' + b.tab).hidden = b.tab !== tab;
   hubModal.scrollTop = 0;
   if (tab === 'feedback') { renderFeedback(); loadFeedback(); }
@@ -83,20 +88,24 @@ async function sendFeedback() {
 async function loadFeedback(more = false) {
   const request = ++feedbackRequest, list = el('fb-list');
   el('fb-filters').replaceChildren(...tabButtons(FEEDBACK_FILTERS, feedbackFilter, id => { feedbackFilter = id; loadFeedback(); }));
+  el('fb-sorts').replaceChildren(...tabButtons(FEEDBACK_SORTS, feedbackSort, id => { feedbackSort = id; loadFeedback(); }));
   if (!more) { feedbackRows = []; list.replaceChildren(make('p', 'hub-empty', '불러오는 중...')); }
   el('fb-more').hidden = true;
   let rows;
   try {
     rows = await rpc('get_feedback', {
       p_status: feedbackFilter === 'all' ? null : feedbackFilter,
-      p_before: more && feedbackRows.length ? feedbackRows[feedbackRows.length - 1].id : null
+      // 최신순은 마지막 글 번호, 공감순은 지금까지 받은 개수부터 이어서 받음
+      p_before: more && feedbackSort === 'new' && feedbackRows.length ? feedbackRows[feedbackRows.length - 1].id : null,
+      p_sort: feedbackSort, p_offset: more && feedbackSort === 'top' ? feedbackRows.length : 0, p_secret: Profile.psecret
     });
   } catch (e) {
     if (request === feedbackRequest) list.replaceChildren(make('p', 'hub-empty', '⚠️ 게시판을 불러오지 못했어요.'));
     return;
   }
   if (request !== feedbackRequest) return;
-  feedbackRows.push(...(rows || []));
+  const seen = new Set(feedbackRows.map(f => f.id)); // 그사이 순서가 바뀌어도 같은 글은 한 번만
+  feedbackRows.push(...(rows || []).filter(f => !seen.has(f.id)));
   feedbackMore = !!rows && rows.length === 30;
   drawFeedbackList();
 }
@@ -115,9 +124,32 @@ function feedbackCard(f) {
       make('em', '', FEEDBACK_STATES[f.status] || FEEDBACK_STATES.new)),
     make('p', '', f.body));
   if (f.reply) card.append(make('p', 'fb-reply', `↳ 개발자: ${f.reply}`));
+  card.append(voteButton(f));
   if (adminOn()) card.append(adminControls(f));
   return card;
 }
+// 공감: 한 글에 한 번, 다시 누르면 취소
+function voteButton(f) {
+  const b = make('button', 'hub-chip fb-vote' + (f.voted ? ' on' : ''), `👍 공감 ${f.votes || 0}`);
+  b.type = 'button';
+  b.setAttribute('aria-pressed', String(!!f.voted));
+  b.onclick = async () => {
+    if (feedbackVoting.has(f.id)) return;
+    feedbackVoting.add(f.id); b.disabled = true;
+    try {
+      const d = await rpc('toggle_vote', { p_id: f.id, p_secret: Profile.psecret });
+      f.votes = d.votes; f.voted = d.voted;
+      el('fb-status').textContent = '';
+      Sfx.cardPick();
+    } catch (e) {
+      el('fb-status').textContent = /rate_limited/.test(e.message) ? '공감이 너무 많이 몰렸어요. 잠시 뒤에 눌러 주세요.' : '⚠️ 공감을 저장하지 못했어요.';
+    }
+    feedbackVoting.delete(f.id);
+    drawFeedbackList(); // 순서는 그대로 두고 숫자만 갱신
+  };
+  return b;
+}
+
 // 관리자 전용: 상태 표시, 답글, 숨기기
 function adminControls(f) {
   const reply = make('input', '');

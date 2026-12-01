@@ -52,6 +52,7 @@ function setState(s) {
   const changed = G.state !== s;
   G.state = s; G.stateT = 0;
   if (changed) trackState(s);
+  if (changed && s === 'title') syncCards();
 }
 
 function setBiome(key) {
@@ -183,6 +184,7 @@ function setupField() {
 }
 
 function startMatch(mode = '1v1') {
+  syncCards();
   G.mode = mode;
   const count = mode === '1v1' ? 2 : 4;
   players = Array.from({ length: count }, (_, i) => {
