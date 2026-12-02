@@ -498,16 +498,17 @@ function enterBattleChoice() {
 function menuKey(code) {
   if (G.menuPage === 'battle' || G.menuPage === 'local') {
     const isLocal = G.menuPage === 'local';
-    const max = isLocal ? 2 : 2;
+    const max = 2;
     if (code === 'Escape' || code === 'Backspace') G.menuPage = isLocal ? 'battle' : null;
-    else if (code === 'ArrowLeft' || code === 'KeyA' || code === 'ArrowRight' || code === 'KeyD') {
+    else if (code === 'ArrowLeft' || code === 'KeyA') {
       const key = isLocal ? 'localSel' : 'battleSel';
-      G[key] = (G[key] + 1) % max;
-      Sfx.cardMove();
+      G[key] = (G[key] + max - 1) % max; Sfx.cardMove();
+    } else if (code === 'ArrowRight' || code === 'KeyD') {
+      const key = isLocal ? 'localSel' : 'battleSel';
+      G[key] = (G[key] + 1) % max; Sfx.cardMove();
     } else if (code === 'Digit1' || code === 'Digit2') {
       const key = isLocal ? 'localSel' : 'battleSel';
-      G[key] = Number(code.slice(-1)) - 1;
-      enterBattleChoice();
+      G[key] = Number(code.slice(-1)) - 1; Sfx.cardMove();
     } else if (code === 'Space' || code === 'Enter') enterBattleChoice();
     return;
   }
@@ -554,11 +555,12 @@ function menuClick(x, y) {
   if (G.menuPage === 'battle' || G.menuPage === 'local') {
     const isLocal = G.menuPage === 'local';
     const buttons = isLocal ? LOCAL_BTNS : BATTLE_BTNS;
-    const i = buttons.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    const i = battleCardAt(x, y, isLocal);
     if (i !== -1) {
-      if (isLocal) { G.localSel = i; enterBattleChoice(); }
-      else { G.battleSel = i; enterBattleChoice(); }
-    } else if (y > 760) G.menuPage = isLocal ? 'battle' : null;
+      const key = isLocal ? 'localSel' : 'battleSel';
+      if (IS_TOUCH && G[key] !== i) { G[key] = i; Sfx.cardMove(); }
+      else { G[key] = i; enterBattleChoice(); }
+    } else if (y > 740) G.menuPage = isLocal ? 'battle' : null;
     return;
   }
   if (G.menuPage === 'ai') {
@@ -738,37 +740,83 @@ function drawLogo(cx, y) {
 }
 
 const BATTLE_BTNS = [
-  { x: 420, y: 330, w: 350, h: 245, icon: '🖥️', title: '로컬 대전', color: '#4fc3f7', desc: '한 기기에서 친구와 함께' },
-  { x: 830, y: 330, w: 350, h: 245, icon: '🌐', title: '온라인 멀티', color: '#69f0ae', desc: '방을 만들거나 공개 방 참가' }
+  { x: 430, y: 250, w: 340, h: 430, icon: '🖥️', title: '로컬 대전', color: '#4fc3f7', desc: '한 기기에서 친구와 함께', tag: 'LOCAL MATCH' },
+  { x: 830, y: 250, w: 340, h: 430, icon: '🌐', title: '온라인 멀티', color: '#69f0ae', desc: '방을 만들거나 공개 방 참가', tag: 'ONLINE MATCH' }
 ];
 const LOCAL_BTNS = [
-  { x: 420, y: 330, w: 350, h: 245, icon: '⚔️', title: '1 : 1 결투', color: '#4fc3f7', desc: 'P1 vs P2 · 한 기기에서 대결' },
-  { x: 830, y: 330, w: 350, h: 245, icon: '🛡️', title: '2 : 2 팀전', color: '#ff8a65', desc: '블루팀 vs 레드팀 · 최대 4인' }
+  { x: 430, y: 250, w: 340, h: 430, icon: '⚔️', title: '1 : 1 결투', color: '#4fc3f7', desc: 'P1 vs P2 · 한 기기에서 대결', tag: 'DUEL MODE' },
+  { x: 830, y: 250, w: 340, h: 430, icon: '🛡️', title: '2 : 2 팀전', color: '#ff8a65', desc: '블루팀 vs 레드팀 · 최대 4인', tag: 'TEAM MODE' }
 ];
 
+function battleCardAt(x, y, local = G.menuPage === 'local') {
+  const cards = local ? LOCAL_BTNS : BATTLE_BTNS;
+  return cards.findIndex(b => x >= b.x - 12 && x <= b.x + b.w + 12 && y >= b.y - 18 && y <= b.y + b.h + 18);
+}
+
 function drawBattleChoice(local = false) {
-  const buttons = local ? LOCAL_BTNS : BATTLE_BTNS;
+  const cards = local ? LOCAL_BTNS : BATTLE_BTNS;
+  const selected = local ? G.localSel : G.battleSel;
   drawMenuPanel(local ? '🖥️ 로컬 대전' : '⚔️ 대전 방식 선택');
-  ctx.textAlign = 'center';
-  buttons.forEach((b, i) => {
-    const on = (local ? G.localSel : G.battleSel) === i;
-    // 메인 메뉴와 같은 짙은 남보라 패널 + 얇은 모드별 포인트 컬러
-    ctx.fillStyle = on ? 'rgba(30,34,84,0.96)' : 'rgba(10,11,36,0.82)';
-    rr(b.x, b.y, b.w, b.h, 15); ctx.fill();
-    ctx.strokeStyle = on ? b.color : 'rgba(255,255,255,0.2)';
-    ctx.lineWidth = on ? 3 : 1.5; ctx.stroke();
-    ctx.fillStyle = b.color; rr(b.x + 16, b.y + 17, 5, b.h - 34, 3); ctx.fill();
-    ctx.font = '54px ' + FONT; ctx.fillStyle = '#fff';
-    ctx.fillText(b.icon, b.x + b.w / 2, b.y + 91);
-    ctx.font = '900 29px ' + FONT; ctx.fillStyle = on ? '#fff' : b.color;
-    ctx.fillText(b.title, b.x + b.w / 2, b.y + 145);
-    ctx.font = '16px ' + FONT; ctx.fillStyle = '#c9cdee';
-    ctx.fillText(b.desc, b.x + b.w / 2, b.y + 180, b.w - 28);
-    ctx.font = 'bold 14px ' + FONT; ctx.fillStyle = on ? b.color : '#858bad';
-    ctx.fillText(on ? 'ENTER  시작' : '0' + (i + 1), b.x + b.w / 2, b.y + 218);
+
+  // 인게임 카드 선택창과 같은 강조·부상·광택 효과
+  cards.forEach((b, i) => {
+    const on = selected === i;
+    const pulse = on ? 0.72 + Math.sin(G.time * 5) * 0.12 : 0;
+    const lift = on ? -9 + Math.sin(G.time * 3) * 3 : 0;
+    const scale = on ? 1.035 : 0.97;
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2 + lift;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    if (on) {
+      ctx.save();
+      ctx.shadowColor = b.color;
+      ctx.shadowBlur = 30 + pulse * 16;
+      ctx.fillStyle = b.color;
+      rr(-b.w / 2, -b.h / 2, b.w, b.h, 23); ctx.fill();
+      ctx.restore();
+    }
+
+    const L = -b.w / 2, T = -b.h / 2;
+    const grad = ctx.createLinearGradient(0, T, 0, -T);
+    if (on) {
+      grad.addColorStop(0, 'rgba(42,48,108,0.99)');
+      grad.addColorStop(1, 'rgba(11,14,43,0.98)');
+    } else {
+      grad.addColorStop(0, 'rgba(24,25,54,0.98)');
+      grad.addColorStop(1, 'rgba(8,10,31,0.98)');
+    }
+    ctx.fillStyle = grad; rr(L, T, b.w, b.h, 22); ctx.fill();
+    ctx.strokeStyle = on ? b.color : 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = on ? 4 : 2; ctx.stroke();
+
+    // 카드 상단의 희귀도 바와 하단 장식선
+    ctx.fillStyle = b.color; rr(L + 2, T + 2, b.w - 4, 9, 5); ctx.fill();
+    ctx.globalAlpha = on ? 0.24 : 0.09;
+    ctx.fillStyle = b.color;
+    for (let n = 0; n < 5; n++) ctx.fillRect(L + 24 + n * 65, T + 28, 1, b.h - 56);
+    ctx.globalAlpha = 1;
+
+    ctx.textAlign = 'center';
+    ctx.font = '900 13px ' + FONT; ctx.fillStyle = b.color;
+    ctx.fillText(b.tag, 0, T + 48);
+    ctx.font = '88px ' + FONT; ctx.fillStyle = '#fff';
+    ctx.fillText(b.icon, 0, T + 177);
+    ctx.font = '900 32px ' + FONT; ctx.fillStyle = on ? '#fff' : b.color;
+    ctx.fillText(b.title, 0, T + 250);
+    ctx.font = '17px ' + FONT; ctx.fillStyle = '#c9cdee';
+    ctx.fillText(b.desc, 0, T + 291, b.w - 34);
+
+    ctx.strokeStyle = on ? b.color : 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L + 34, T + 330); ctx.lineTo(-L - 34, T + 330); ctx.stroke();
+    ctx.font = '900 16px ' + FONT; ctx.fillStyle = on ? b.color : '#858bad';
+    ctx.fillText(on ? '▶ 선택됨 · ENTER 확인' : '0' + (i + 1) + '  ·  선택', 0, T + 374);
+    ctx.restore();
   });
-  ctx.font = 'bold 17px ' + FONT; ctx.fillStyle = '#aeb4d8';
-  ctx.fillText('← → 선택  ·  Enter 확인  ·  Esc 뒤로', W / 2, 690);
+
+  ctx.textAlign = 'center'; ctx.font = 'bold 18px ' + FONT; ctx.fillStyle = '#aeb4d8';
+  ctx.fillText('← → 카드 이동  ·  Enter 확정  ·  Esc 뒤로', W / 2, 770);
 }
 
 function drawAiSelect() {
