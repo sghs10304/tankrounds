@@ -6,7 +6,7 @@
 const godModal = document.getElementById('god-modal');
 const godOpen = () => godModal.style.display === 'flex';
 const GOD_STAT_LABELS = { played: '플레이한 판', wins: '최종 우승', rounds: '라운드 승리', hardWins: 'AI 어려움 승리', sats: '위성 격추', stars: '3성 완성', legends: '전설 획득' };
-const GOD_FIELDS = ['xpMul', 'favSlots', 'favWeight', 'customTitle'];
+const GOD_FIELDS = ['xpMul', 'favSlots', 'favWeight', 'customTitle', 'hpMul'];
 let godResetArmed = false;
 
 const godStatus = text => { el('god-status').textContent = text; };
@@ -25,6 +25,15 @@ function renderGod() {
   el('god-level').value = myLevel();
   el('god-xp').value = Profile.xp;
   for (const key of GOD_FIELDS) el('god-' + key).value = Profile.god[key];
+  const pick = el('god-start-pick');
+  if (!pick.options.length) pick.replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(b))).map(id => {
+    const o = document.createElement('option'); o.value = id; o.textContent = `${CARD_DEFS[id].icon} ${CARD_DEFS[id].name} (${RARITY[rarityOf(id)].name})`; return o;
+  }));
+  el('god-start-list').replaceChildren(...Profile.god.startCards.map((id, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'hub-chip on'; b.textContent = `${CARD_DEFS[id].icon} ${CARD_DEFS[id].name} ✕`;
+    b.onclick = () => { Profile.god.startCards.splice(i, 1); godCommit('카드를 뺐어요.'); };
+    return b;
+  }));
   const rt = Profile.god.rates;
   for (const k of ['common', 'rare', 'epic']) el('god-r-' + k).value = rt.tier[k] ?? '';
   el('god-r-legend').value = rt.legend ?? '';
@@ -182,6 +191,15 @@ for (const k of ['common', 'rare', 'epic', 'legend']) {
   };
 }
 el('god-rate-reset').onclick = () => { Profile.god.rates = { tier: {}, legend: null, cards: {} }; godCommit('확률을 기본값으로 되돌렸어요.'); };
+const addStart = n => { const id = el('god-start-pick').value; for (let i = 0; i < n; i++) Profile.god.startCards.push(id); godCommit(`✅ ${CARD_DEFS[id].name} 추가`); };
+el('god-start-add').onclick = () => addStart(1);
+el('god-start-add3').onclick = () => addStart(3);
+el('god-start-clear').onclick = () => { Profile.god.startCards = []; godCommit('시작 카드를 비웠어요.'); };
+el('adm-award').onclick = async () => {
+  el('adm-msg').textContent = '부여 중...';
+  try { const n = await rpc('admin_award_top'); el('adm-msg').textContent = `✅ 새로 ${n}개 칭호를 부여했어요. 해당 유저가 접속하면 팝업이 떠요.`; Sfx.synergy(); }
+  catch (e) { el('adm-msg').textContent = '⚠️ 부여하지 못했어요. (관리자 로그인 필요)'; }
+};
 el('god-codex-all').onclick = () => { Profile.codex = CARD_POOL.slice(); godCommit('✅ 도감을 전부 해금했어요.'); };
 el('god-codex-reset').onclick = () => { Profile.codex = []; Profile.favs = []; godCommit('도감을 초기화했어요.'); };
 el('god-reset').onclick = () => {

@@ -121,7 +121,7 @@ function getRoundMaxHp(p) {
   // 강한 카드가 터져도 몇 턴은 주고받도록 체력을 넉넉하게 (체력 카드는 1라운드부터 반영)
   const early = [80, 115, 150][G.round - 1];
   const base = early ? early * p.stats.maxHp / 150 : p.stats.maxHp * Math.min(2.4, 1.4 + 0.25 * (G.round - 4));
-  return Math.max(20, Math.round(base * 0.75 ** p.deals.filter(d => d === 'hp').length));
+  return Math.max(20, Math.round(base * 0.75 ** p.deals.filter(d => d === 'hp').length * devHpMul(p)));
 }
 
 function resetPlayersForRound() {
@@ -202,6 +202,7 @@ function startMatch(mode = '1v1') {
   applyProfiles(players, mode);
   if (aiOn() && mode === '1v1') players[AI_ID].name = `AI (${AI_LEVELS[G.ai].name})`;
   setupLoadouts();
+  applyDevStart();
   G.bot = null; G.camClose = false; G.badge = null;
   G.teamScores = [0, 0];
   G.round = 0; G.nextFirst = 0; G.winner = -1; G.localHintShown = false;

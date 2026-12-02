@@ -227,6 +227,7 @@
   .god-row label{flex:1;font-size:13px;color:#c8ccec}
   .pf-box .god-row input{width:170px;font-size:15px;padding:7px}
   .god-row .btn{padding:8px 14px;font-size:14px}
+  .god-row select{flex:1;min-width:0;background:#0b0d1e;border:2px solid #394075;border-radius:10px;color:#fff;padding:7px;font-size:14px}
   #god-status{min-height:20px;margin-top:8px;font-size:13px;font-weight:800;color:#ffd54f}
   .pf-box .pf-dev input{flex:1;min-width:0;font-size:15px;padding:9px}
   .pf-dev .btn{padding:9px 14px;font-size:14px;white-space:nowrap}
@@ -342,7 +343,7 @@
       <div class="pf-backup"><button type="button" class="btn" id="adm-login-btn">관리자 로그인</button></div>
     </div>
     <div id="adm-panel" hidden>
-      <div class="pf-backup"><button type="button" class="btn" id="adm-feedback">📮 피드백 관리 열기</button><button type="button" class="btn btn-orange" id="adm-logout">로그아웃</button></div>
+      <div class="pf-backup"><button type="button" class="btn" id="adm-award">👑 랭킹 1위에게 칭호 부여</button><button type="button" class="btn" id="adm-feedback">📮 피드백 관리 열기</button><button type="button" class="btn btn-orange" id="adm-logout">로그아웃</button></div>
       <div id="adm-events"></div>
       <h3>🃏 원격 카드 설정</h3>
       <small id="adm-card-count"></small>
@@ -367,6 +368,12 @@
     <div class="god-row"><label>카드별 배수 (1=기본, 0=안 나옴, 최대 100)</label></div>
     <div id="god-rate-cards" style="max-height:260px;overflow-y:auto"></div>
     <div class="pf-backup"><button type="button" class="btn btn-orange" id="god-rate-reset">확률 기본값으로</button></div>
+    <h3>🧪 테스트 도구 (로컬·AI 대전의 내 탱크)</h3>
+    <small>대전을 시작할 때 아래 카드를 이미 가진 채로 시작해요. 같은 카드를 3번 넣으면 3성이에요.</small>
+    <div class="god-row"><label for="god-start-pick">시작 카드</label><select id="god-start-pick"></select><button type="button" class="btn" id="god-start-add">추가</button><button type="button" class="btn" id="god-start-add3">3성</button></div>
+    <div id="god-start-list" class="hub-row"></div>
+    <div class="god-row"><label for="god-hpMul">내 체력 배수 (0.1~10)</label><input id="god-hpMul" type="number" min="0.1" max="10" step="0.1"></div>
+    <div class="pf-backup"><button type="button" class="btn btn-orange" id="god-start-clear">시작 카드 비우기</button></div>
     <h3>📖 도감</h3>
     <div class="pf-backup"><button type="button" class="btn" id="god-codex-all">전부 해금</button><button type="button" class="btn btn-orange" id="god-codex-reset">초기화</button></div>
     <h3>📊 전적 · 기록 수정</h3><div id="god-records"></div>
@@ -428,32 +435,32 @@
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=27"></script>
-<script src="js/cards.js?v=27"></script>
-<script src="js/extras.js?v=27"></script>
-<script src="js/mobile.js?v=27"></script>
-<script src="js/ai.js?v=27"></script>
-<script src="js/features.js?v=27"></script>
-<script src="js/camera.js?v=27"></script>
-<script src="js/legends.js?v=27"></script>
-<script src="js/newcards.js?v=27"></script>
-<script src="js/anime.js?v=27"></script>
-<script src="js/action.js?v=27"></script>
-<script src="js/stars.js?v=27"></script>
-<script src="js/easter.js?v=27"></script>
-<script src="js/match.js?v=27"></script>
-<script src="js/progress.js?v=27"></script>
-<script src="js/profile.js?v=27"></script>
-<script src="js/god.js?v=27"></script>
-<script src="js/patchnotes.js?v=27"></script>
-<script src="js/online.js?v=27"></script>
-<script src="js/cloud.js?v=27"></script>
-<script src="js/missions.js?v=27"></script>
-<script src="js/hub.js?v=27"></script>
-<script src="js/network.js?v=27"></script>
-<script src="js/lobby.js?v=27"></script>
+<script src="js/core.js?v=28"></script>
+<script src="js/cards.js?v=28"></script>
+<script src="js/extras.js?v=28"></script>
+<script src="js/mobile.js?v=28"></script>
+<script src="js/ai.js?v=28"></script>
+<script src="js/features.js?v=28"></script>
+<script src="js/camera.js?v=28"></script>
+<script src="js/legends.js?v=28"></script>
+<script src="js/newcards.js?v=28"></script>
+<script src="js/anime.js?v=28"></script>
+<script src="js/action.js?v=28"></script>
+<script src="js/stars.js?v=28"></script>
+<script src="js/easter.js?v=28"></script>
+<script src="js/match.js?v=28"></script>
+<script src="js/progress.js?v=28"></script>
+<script src="js/profile.js?v=28"></script>
+<script src="js/god.js?v=28"></script>
+<script src="js/patchnotes.js?v=28"></script>
+<script src="js/online.js?v=28"></script>
+<script src="js/cloud.js?v=28"></script>
+<script src="js/missions.js?v=28"></script>
+<script src="js/hub.js?v=28"></script>
+<script src="js/network.js?v=28"></script>
+<script src="js/lobby.js?v=28"></script>
 <script src="js/presence.js?v=2"></script>
-<script src="js/xmas.js?v=27"></script>
-<script src="js/game.js?v=27"></script>
+<script src="js/xmas.js?v=28"></script>
+<script src="js/game.js?v=28"></script>
 </body>
 </html>

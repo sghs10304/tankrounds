@@ -57,10 +57,30 @@ async function refreshLive(force = false, strict = false) {
     try { localStorage.setItem(LIVE_KEY, JSON.stringify(Live)); } catch (e) { /* 무시 */ }
     // 진행 중인 매치에는 끼어들지 않고, 메인 메뉴에서만 바로 반영
     if (typeof G !== 'undefined' && G.state === 'title') syncCards();
+    claimAwards();
   } catch (e) {
     liveAt = Date.now() - 4 * 60000; // 실패하면 1분 뒤 다시 시도
     if (strict) throw e;
   }
+}
+
+// 랭킹 1위 칭호: 서버가 이 기기의 주인에게만 알려 주고, 처음 받을 때 한 번만 팝업
+let awardsAt = 0;
+async function claimAwards() {
+  if (!Profile.pid || !Profile.psecret || Date.now() - awardsAt < 60000) return;
+  awardsAt = Date.now();
+  try {
+    const r = await rpc('claim_awards', { p_player: Profile.pid, p_secret: Profile.psecret }, null);
+    const all = (r && Array.isArray(r.all) ? r.all : []).filter(id => AWARD_IDS.includes(id));
+    const fresh = (r && Array.isArray(r.fresh) ? r.fresh : []).filter(id => AWARD_IDS.includes(id));
+    if (!all.length) return;
+    Profile.awards = [...new Set([...(Profile.awards || []), ...all])];
+    for (const id of fresh) {
+      unlockQueue.push({ id: 'award_' + id, kind: 'title', icon: '👑', name: TITLES[id].name, desc: '랭킹 1위 달성! 프로필에서 칭호를 장착해 보세요' });
+      if (!Profile.title) Profile.title = id;
+    }
+    saveProfile();
+  } catch (e) { awardsAt = 0; }
 }
 
 // 온라인 참가자는 방장의 카드 설정을 따름

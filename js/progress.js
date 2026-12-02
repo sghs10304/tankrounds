@@ -122,10 +122,17 @@ const TITLES = {
   scholar: { name: '도감 박사', desc: '모든 카드를 도감에 등록', goal: () => CARD_POOL.length, val: () => codexFound() },
   veteran: { name: '백전노장', desc: '최종 우승 20번', goal: 20, val: () => Profile.stats.wins },
   myth: { name: '살아있는 신화', desc: 'Lv.100 달성', goal: MAX_LEVEL, val: () => myLevel() },
-  god: { name: '전장의 신', desc: '신 모드 전용', goal: 1, val: () => 0, devOnly: true }
+  god: { name: '전장의 신', desc: '신 모드 전용', goal: 1, val: () => 0, devOnly: true },
+  // 랭킹 1위에게 서버가 주는 칭호 (id 가 곧 서버의 칭호 키)
+  top_season: { name: '❄️ 윈터 시즌 챔피언', desc: '시즌 랭킹 1위에게 주어지는 칭호', goal: 1, val: () => 0, award: true },
+  top_level: { name: '🎖️ 최강의 고수', desc: '레벨 랭킹 1위에게 주어지는 칭호', goal: 1, val: () => 0, award: true },
+  top_wins: { name: '🏆 불패의 승자', desc: '최다 승리 랭킹 1위에게 주어지는 칭호', goal: 1, val: () => 0, award: true },
+  top_longest: { name: '🎯 신의 저격수', desc: '최장거리 명중 랭킹 1위에게 주어지는 칭호', goal: 1, val: () => 0, award: true },
+  top_combo: { name: '💥 연쇄의 제왕', desc: '최대 콤보 랭킹 1위에게 주어지는 칭호', goal: 1, val: () => 0, award: true }
 };
+const AWARD_IDS = Object.keys(TITLES).filter(id => TITLES[id].award);
 const titleGoal = t => typeof t.goal === 'function' ? t.goal() : t.goal;
-const titleUnlocked = id => !!TITLES[id] && (Profile.dev || (!TITLES[id].devOnly && TITLES[id].val() >= titleGoal(TITLES[id])));
+const titleUnlocked = id => !!TITLES[id] && (TITLES[id].award ? (Profile.awards || []).includes(id) : Profile.dev || (!TITLES[id].devOnly && TITLES[id].val() >= titleGoal(TITLES[id])));
 function myTitleText() {
   if (Profile.dev && Profile.god.customTitle) return Profile.god.customTitle;
   return TITLES[Profile.title] ? TITLES[Profile.title].name : '';
@@ -184,7 +191,8 @@ function cleanProgress(src, dev) {
   const god = {
     xpMul: num(g.xpMul, 0, 100, 1), favSlots: Math.floor(num(g.favSlots, 0, 5, FAV_SLOTS)),
     favWeight: num(g.favWeight, 1, 10, FAV_WEIGHT), customTitle: cleanTitle(g.customTitle),
-    rates: cleanRates(g.rates)
+    rates: cleanRates(g.rates),
+    startCards: (Array.isArray(g.startCards) ? g.startCards : []).filter(id => typeof id === 'string' && Object.hasOwn(CARD_DEFS, id)).slice(0, 30), hpMul: num(g.hpMul, 0.1, 10, 1)
   };
   const xp = Math.floor(num(src.xp, 0, 99999999, 0));
   return {
@@ -192,7 +200,8 @@ function cleanProgress(src, dev) {
     codex: [...new Set(Array.isArray(src.codex) ? src.codex : [])].filter(id => typeof id === 'string' && Object.hasOwn(CARD_DEFS, id)),
     favs: cardIds(src.favs, dev ? god.favSlots : FAV_SLOTS),
     core: typeof src.core === 'string' && Object.hasOwn(CORES, src.core) && (dev || levelInfo(xp).level >= CORES[src.core].lv) ? src.core : 'none',
-    title: typeof src.title === 'string' && Object.hasOwn(TITLES, src.title) && (dev || !TITLES[src.title].devOnly) ? src.title : '',
+    awards: [...new Set(Array.isArray(src.awards) ? src.awards : [])].filter(id => AWARD_IDS.includes(id)),
+    title: typeof src.title === 'string' && Object.hasOwn(TITLES, src.title) && (TITLES[src.title].award ? (Array.isArray(src.awards) && src.awards.includes(src.title)) : (dev || !TITLES[src.title].devOnly)) ? src.title : '',
     coresOn: src.coresOn !== false,
     // 온라인 랭킹용 임의 번호(이름·연락처 아님)와 그 번호를 지키는 비밀값
     pid: typeof src.pid === 'string' && PID_RE.test(src.pid) ? src.pid : newPid(),

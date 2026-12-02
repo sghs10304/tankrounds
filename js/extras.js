@@ -30,6 +30,7 @@ const DEAL_COSTS = {
 const DEAL_CHANCE = 0.05;
 // 선택창에 전설이 1장 섞일 확률 (악마의 거래·보장까지 합치면 약 20%)
 const LEGEND_SCREEN_CHANCE = 0.12;
+const LEGEND_AGAIN_BONUS = 0.1; // 가진 전설(1장)이 다시 나올 추가 확률
 const LEGEND_PITY = 8; // 전설이 없는 선택창이 이만큼 이어지면 다음에 1장 보장
 
 // 패배자 컴백 보너스 확률 (합계 100)
@@ -42,6 +43,15 @@ const OWNED_WEIGHT = { common: 4, rare: 3.2, epic: 1.8, legend: 1 };
 const devRates = p => (p && p.id === 0 && Profile.dev && !(Net.active && !Net.isHost)) ? Profile.god.rates : null;
 const devMul = (p, id) => { const r = devRates(p); return r && r.cards[id] != null ? r.cards[id] : 1; };
 const legendChance = p => { const r = devRates(p); return r && r.legend != null ? r.legend / 100 : LEGEND_SCREEN_CHANCE; };
+// 신 모드 테스트 도구: 시작 카드·체력 배수 (로컬/AI 대전의 1번 탱크에만)
+const devTools = p => (p && p.id === 0 && Profile.dev && !Net.active) ? Profile.god : null;
+const devHpMul = p => { const g = devTools(p); return g ? g.hpMul : 1; };
+function applyDevStart() {
+  const p = players[0], g = devTools(p);
+  if (!g || !g.startCards.length) return;
+  p.cards = g.startCards.slice();
+  p.stats = buildStats(p);
+}
 function rollCard(exclude, boost = false, allowLegend = false, owned = {}, player = null) {
   const favs = player ? favsOf(player) : [];
   const entries = Object.keys(RARITY)
@@ -98,6 +108,13 @@ function drawChoices(p, boost = false) {
     const pool = legends();
     choices[(RNG.next() * count) | 0] = pickFav(pool, p);
     G.pity = true;
+  }
+  // 처음 얻은 전설은 다시 나올 확률이 +10%p 높아 2성 찍기 쉬움
+  if (!hasLegend()) {
+    const have = countCards(p), again = RARITY_LIST.legend.filter(id => have[id] === 1 && !choices.includes(id));
+    if (again.length && RNG.next() < LEGEND_AGAIN_BONUS) {
+      choices[(RNG.next() * count) | 0] = again[(RNG.next() * again.length) | 0];
+    }
   }
   p.legendDry = hasLegend() ? 0 : p.legendDry + 1;
   return { choices, deal };
