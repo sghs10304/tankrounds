@@ -987,6 +987,9 @@ canvas.addEventListener('mousemove', e => {
     canvas.style.cursor = i !== -1 || y > 740 ? 'pointer' : 'default';
     return;
   }
+  if (!G.menuPage && presenceHit(x, y)) {
+    hoverTitleBtn = -1; canvas.style.cursor = 'pointer'; return;
+  }
   const hov = G.menuPage ? -1 : menuButtonAt(x, y);
   if (hov !== -1 && hov !== G.menuSel) { G.menuSel = hov; Sfx.cardMove(); }
   hoverTitleBtn = hov;
@@ -1016,7 +1019,10 @@ canvas.addEventListener('click', e => {
     if (i !== -1) castVote(i);
     return;
   }
-  if (G.state === 'title') { menuClick(x, y); return; }
+  if (G.state === 'title') {
+    if (!G.menuPage && presenceClick(x, y)) return;
+    menuClick(x, y); return;
+  }
   if (G.state === 'matchOver') { matchOverClick(x, y); return; }
   if (zoomButtonAt(x, y)) { toggleZoom(); return; }
   const emote = emoteButtonAt(x, y);
