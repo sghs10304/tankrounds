@@ -979,6 +979,14 @@ canvas.addEventListener('mousemove', e => {
     return;
   }
   const { x, y } = getCanvasCoords(e.clientX, e.clientY);
+  if (G.menuPage === 'battle' || G.menuPage === 'local') {
+    const i = battleCardAt(x, y, G.menuPage === 'local');
+    const key = G.menuPage === 'local' ? 'localSel' : 'battleSel';
+    if (i !== -1 && G[key] !== i) { G[key] = i; Sfx.cardMove(); }
+    hoverTitleBtn = -1;
+    canvas.style.cursor = i !== -1 || y > 740 ? 'pointer' : 'default';
+    return;
+  }
   const hov = G.menuPage ? -1 : menuButtonAt(x, y);
   if (hov !== -1 && hov !== G.menuSel) { G.menuSel = hov; Sfx.cardMove(); }
   hoverTitleBtn = hov;
