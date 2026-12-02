@@ -51,20 +51,20 @@
   body{display:flex;align-items:center;justify-content:center}
   canvas{display:block;aspect-ratio:16/9;width:min(100vw,calc(100vh*16/9));background:#000;outline:none;border-radius:8px;box-shadow:0 0 40px rgba(0,0,0,0.8)}
   #p2p-modal{position:fixed;inset:0;background:rgba(4,5,16,0.88);display:none;align-items:center;justify-content:center;z-index:100}
-  .modal-box{background:#151833;border:2px solid #4fc3f7;border-radius:20px;padding:28px;width:min(1040px,94vw);max-width:94vw;text-align:center;color:#fff;box-shadow:0 15px 50px rgba(0,0,0,0.7)}
-  .p2p-layout{display:grid;grid-template-columns:minmax(0,0.92fr) minmax(0,1.08fr);gap:22px;text-align:left}
-  .p2p-side{min-width:0;background:#0d1028;border:1px solid #303968;border-radius:16px;padding:18px}
-  .p2p-side h3{margin:0 0 12px;color:#80deea;font-size:18px}
-  .p2p-side .mode-row{margin-bottom:12px}
-  .p2p-side .mode-btn{min-height:48px}
-  #btn-create-room{width:100%;margin:2px 0 14px;padding:14px;font-size:17px}
-  #p2p-status{text-align:center}
-  #pub-list{max-height:420px;min-height:240px;overflow-y:auto;touch-action:pan-y}
-  .pub-room{padding:11px 12px;margin-bottom:8px}
-  .pub-room b{font-size:15px}
-  .pub-room small{font-size:12px}
-  #p2p-modal .modal-box{max-height:calc(100vh - 24px);overflow-y:auto;touch-action:pan-y;box-sizing:border-box}
-  @media(max-width:760px){.p2p-layout{grid-template-columns:1fr;gap:12px}.p2p-side{padding:13px}#pub-list{min-height:120px;max-height:200px}}
+  .modal-box{background:linear-gradient(145deg,#171a3b,#10132b);border:1.5px solid #4b548d;border-radius:18px;padding:22px;width:min(900px,92vw);max-width:92vw;text-align:center;color:#fff;box-shadow:0 15px 50px rgba(0,0,0,0.65)}
+  .p2p-layout{display:grid;grid-template-columns:minmax(0,0.92fr) minmax(0,1.08fr);gap:14px;text-align:left}
+  .p2p-side{min-width:0;background:rgba(7,9,29,0.68);border:1px solid #303968;border-radius:13px;padding:14px}
+  .p2p-side h3{margin:0 0 10px;color:#80deea;font-size:16px}
+  .p2p-side .mode-row{margin-bottom:10px}
+  .p2p-side .mode-btn{min-height:42px;padding:8px 9px;font-size:14px}
+  #btn-create-room{width:100%;margin:2px 0 10px;padding:11px;font-size:15px}
+  #p2p-status{text-align:center;font-size:13px;margin:8px 0 0}
+  #pub-list{max-height:340px;min-height:210px;overflow-y:auto;touch-action:pan-y}
+  .pub-room{padding:9px 10px;margin-bottom:7px}
+  .pub-room b{font-size:14px}
+  .pub-room small{font-size:11px}
+  #p2p-modal .modal-box{max-height:calc(100vh - 36px);overflow-y:auto;touch-action:pan-y;box-sizing:border-box}
+  @media(max-width:760px){.modal-box{padding:16px;width:94vw}.p2p-layout{grid-template-columns:1fr;gap:10px}.p2p-side{padding:12px}#pub-list{min-height:110px;max-height:180px}}
   .modal-box h2{margin:0 0 12px;color:#ffd54f;font-size:26px}
   .modal-box p{color:#b8bcd8;font-size:15px;margin:0 0 20px;line-height:1.5}
   .code-display{background:#0b0d1e;border:1px dashed #4fc3f7;border-radius:12px;padding:14px;font-size:28px;font-weight:900;letter-spacing:4px;color:#69f0ae;margin-bottom:18px;user-select:all;cursor:pointer}
