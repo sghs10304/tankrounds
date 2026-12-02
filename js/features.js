@@ -876,9 +876,9 @@ function drawTitle() {
   });
 
   drawShowcase(TITLE_BTNS[G.menuSel]);
-  drawPresenceWidget();
   drawTitleProfile();
   drawHubMenu();
+  drawPresenceWidget();
   drawGodButton();
   if (xmas) {
     drawSnow(26, 0.5, 52, 500);
