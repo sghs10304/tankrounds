@@ -70,6 +70,8 @@ const Net = {
   ensureBroker(onReady) {
     const status = document.getElementById('p2p-status');
     if (typeof mqtt === 'undefined') {
+      const createBtn = document.getElementById('btn-create-room');
+      if (createBtn) createBtn.disabled = false;
       status.style.color = '#ff5252';
       status.textContent = 'MQTT 라이브러리 로드 실패. 인터넷 연결을 확인 후 새로고침하세요.';
       return;
@@ -104,6 +106,8 @@ const Net = {
     this.client.on('error', () => {
       this.brokerIdx++;
       this.cleanup();
+      const createBtn = document.getElementById('btn-create-room');
+      if (createBtn) createBtn.disabled = false;
       status.style.color = '#ff5252';
       status.textContent = '중계 서버 연결 지연! 버튼을 다시 눌러 백업 서버로 접속하세요.';
     });
