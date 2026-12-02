@@ -33,8 +33,8 @@ const Presence = {
     try {
       await rpc('presence_ping', {
         p_session: this.id,
-        p_nick: Profile.nick || '이름 없는 포수',
-        p_level: myLevel(),
+        p_player: Profile.pid,
+        p_secret: Profile.psecret,
         p_status: this.status()
       }, null);
       this.lastPing = Date.now();
