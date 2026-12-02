@@ -25,6 +25,19 @@ function renderGod() {
   el('god-level').value = myLevel();
   el('god-xp').value = Profile.xp;
   for (const key of GOD_FIELDS) el('god-' + key).value = Profile.god[key];
+  const rt = Profile.god.rates;
+  for (const k of ['common', 'rare', 'epic']) el('god-r-' + k).value = rt.tier[k] ?? '';
+  el('god-r-legend').value = rt.legend ?? '';
+  el('god-rate-cards').replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(b))).map(id => {
+    const row = document.createElement('div'), label = document.createElement('label'), input = document.createElement('input');
+    row.className = 'god-row';
+    label.textContent = `${CARD_DEFS[id].icon} ${CARD_DEFS[id].name} (${RARITY[rarityOf(id)].name})`; label.htmlFor = 'god-rc-' + id;
+    input.id = label.htmlFor; input.type = 'number'; input.min = '0'; input.max = '100'; input.step = '0.5'; input.placeholder = '1';
+    input.value = rt.cards[id] ?? '';
+    input.onchange = () => { if (input.value === '') delete Profile.god.rates.cards[id]; else Profile.god.rates.cards[id] = Number(input.value); godCommit(`✅ ${CARD_DEFS[id].name} 배수`); };
+    row.append(label, input);
+    return row;
+  }));
   const rows = [
     ...STAT_KEYS.map(k => ['stats', k, GOD_STAT_LABELS[k] || k]),
     ...Object.entries(REC_LABELS).map(([k, label]) => ['rec', k, label])
@@ -161,6 +174,14 @@ godModal.querySelectorAll('[data-xp]').forEach(b => {
 for (const key of GOD_FIELDS) {
   el('god-' + key).onchange = () => { Profile.god[key] = el('god-' + key).value; godCommit(); };
 }
+for (const k of ['common', 'rare', 'epic', 'legend']) {
+  el('god-r-' + k).onchange = () => {
+    const v = el('god-r-' + k).value, r = Profile.god.rates;
+    if (k === 'legend') r.legend = v === '' ? null : Number(v); else if (v === '') delete r.tier[k]; else r.tier[k] = Number(v);
+    godCommit('✅ 등장 확률 적용');
+  };
+}
+el('god-rate-reset').onclick = () => { Profile.god.rates = { tier: {}, legend: null, cards: {} }; godCommit('확률을 기본값으로 되돌렸어요.'); };
 el('god-codex-all').onclick = () => { Profile.codex = CARD_POOL.slice(); godCommit('✅ 도감을 전부 해금했어요.'); };
 el('god-codex-reset').onclick = () => { Profile.codex = []; Profile.favs = []; godCommit('도감을 초기화했어요.'); };
 el('god-reset').onclick = () => {

@@ -38,11 +38,16 @@ const COMEBACK_WEIGHTS = { common: 16, rare: 36, epic: 28, legend: 20 };
 // 이미 가진 카드는 같은 등급 안에서 더 잘 나옴 (3성 노리기)
 const OWNED_WEIGHT = { common: 4, rare: 3.2, epic: 1.8, legend: 1 };
 
+// 신 모드: 내 카드(1번 탱크)에만 적용되는 등장 확률 조정
+const devRates = p => (p && p.id === 0 && Profile.dev && !(Net.active && !Net.isHost)) ? Profile.god.rates : null;
+const devMul = (p, id) => { const r = devRates(p); return r && r.cards[id] != null ? r.cards[id] : 1; };
+const legendChance = p => { const r = devRates(p); return r && r.legend != null ? r.legend / 100 : LEGEND_SCREEN_CHANCE; };
 function rollCard(exclude, boost = false, allowLegend = false, owned = {}, player = null) {
   const favs = player ? favsOf(player) : [];
   const entries = Object.keys(RARITY)
     .filter(k => k !== 'legend' || allowLegend)
-    .map(k => [k, boost ? COMEBACK_WEIGHTS[k] : RARITY[k].weight]);
+    .map(k => { const t = devRates(player); return [k, t && t.tier[k] != null ? t.tier[k] : boost ? COMEBACK_WEIGHTS[k] : RARITY[k].weight]; });
+  if (!entries.some(e => e[1] > 0)) entries.forEach(e => { e[1] = 1; });
   let roll = RNG.next() * entries.reduce((sum, e) => sum + e[1], 0), tier = 'common';
   for (const [k, weight] of entries) {
     if (roll < weight) { tier = k; break; }
@@ -52,8 +57,9 @@ function rollCard(exclude, boost = false, allowLegend = false, owned = {}, playe
   if (!list.length) list = CARD_POOL.filter(id => !exclude.includes(id) && rarityOf(id) !== 'legend');
   const weights = list.map(id => {
     const base = owned[id] ? OWNED_WEIGHT[rarityOf(id)] : 1;
-    return favs.includes(id) ? Math.max(base * 1.15, player.favW || FAV_WEIGHT) : base;
+    return (favs.includes(id) ? Math.max(base * 1.15, player.favW || FAV_WEIGHT) : base) * devMul(player, id);
   });
+  if (!weights.some(w => w > 0)) weights.fill(1);
   let pick = RNG.next() * weights.reduce((sum, w) => sum + w, 0);
   for (let i = 0; i < list.length; i++) {
     pick -= weights[i];
@@ -76,7 +82,7 @@ function drawChoices(p, boost = false) {
     });
   }
   const legends = () => RARITY_LIST.legend.filter(id => !choices.includes(id) && !maxed.includes(id));
-  if (RNG.next() < LEGEND_SCREEN_CHANCE && legends().length) {
+  if (RNG.next() < legendChance(p) && legends().length) {
     const pool = legends();
     choices[(RNG.next() * count) | 0] = pickFav(pool, p);
   }

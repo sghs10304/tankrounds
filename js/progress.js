@@ -165,13 +165,26 @@ function cleanH2h(raw) {
   return out;
 }
 
+// 신 모드 카드 등장확률 (비어 있으면 기본값)
+function cleanRates(r) {
+  const src = r && typeof r === 'object' ? r : {};
+  const out = { tier: {}, legend: null, cards: {} };
+  for (const k of ['common', 'rare', 'epic']) if (src.tier && Number.isFinite(Number(src.tier[k])) && src.tier[k] !== null && src.tier[k] !== '') out.tier[k] = num(src.tier[k], 0, 1000, 0);
+  if (src.legend !== null && src.legend !== undefined && src.legend !== '' && Number.isFinite(Number(src.legend))) out.legend = num(src.legend, 0, 100, 0);
+  if (src.cards && typeof src.cards === 'object') for (const id of Object.keys(src.cards)) {
+    if (Object.hasOwn(CARD_DEFS, id) && Number.isFinite(Number(src.cards[id])) && Number(src.cards[id]) !== 1) out.cards[id] = num(src.cards[id], 0, 100, 1);
+  }
+  return out;
+}
+
 function cleanProgress(src, dev) {
   const rec_ = {};
   for (const k of Object.keys(REC_LABELS)) rec_[k] = Math.floor(num(src.rec && src.rec[k], 0, 9999999, 0));
   const g = (src.god && typeof src.god === 'object') ? src.god : {};
   const god = {
     xpMul: num(g.xpMul, 0, 100, 1), favSlots: Math.floor(num(g.favSlots, 0, 5, FAV_SLOTS)),
-    favWeight: num(g.favWeight, 1, 10, FAV_WEIGHT), customTitle: cleanTitle(g.customTitle)
+    favWeight: num(g.favWeight, 1, 10, FAV_WEIGHT), customTitle: cleanTitle(g.customTitle),
+    rates: cleanRates(g.rates)
   };
   const xp = Math.floor(num(src.xp, 0, 99999999, 0));
   return {
@@ -224,8 +237,9 @@ const favsOf = p => (favsApply() && p.favs) || [];
 // 같은 등급 안에서의 가중치만 바꿔서 전설 등장률은 그대로
 function pickFav(pool, p) {
   const favs = favsOf(p);
-  if (!favs.some(id => pool.includes(id))) return pool[(RNG.next() * pool.length) | 0];
-  const weights = pool.map(id => favs.includes(id) ? p.favW || FAV_WEIGHT : 1);
+  if (!favs.some(id => pool.includes(id)) && !devRates(p)) return pool[(RNG.next() * pool.length) | 0];
+  const weights = pool.map(id => (favs.includes(id) ? p.favW || FAV_WEIGHT : 1) * devMul(p, id));
+  if (!weights.some(w => w > 0)) weights.fill(1);
   let roll = RNG.next() * weights.reduce((a, b) => a + b, 0);
   for (let i = 0; i < pool.length; i++) { roll -= weights[i]; if (roll < 0) return pool[i]; }
   return pool[pool.length - 1];

@@ -358,6 +358,15 @@
     <div class="god-row"><label for="god-favSlots">선호 카드 칸 (0~5)</label><input id="god-favSlots" type="number" min="0" max="5"></div>
     <div class="god-row"><label for="god-favWeight">선호 카드 가중치 (1~10)</label><input id="god-favWeight" type="number" min="1" max="10" step="0.1"></div>
     <div class="god-row"><label for="god-customTitle">나만의 칭호 (비우면 선택한 칭호)</label><input id="god-customTitle" type="text" maxlength="12"></div>
+    <h3>🎲 카드 등장 확률 (나에게만 적용)</h3>
+    <small>비우면 기본값. 1번 탱크(내 쪽) 카드 선택창에만 적용돼요.</small>
+    <div class="god-row"><label for="god-r-common">일반 가중치 (기본 32)</label><input id="god-r-common" type="number" min="0" max="1000" placeholder="32"></div>
+    <div class="god-row"><label for="god-r-rare">희귀 가중치 (기본 28)</label><input id="god-r-rare" type="number" min="0" max="1000" placeholder="28"></div>
+    <div class="god-row"><label for="god-r-epic">영웅 가중치 (기본 20)</label><input id="god-r-epic" type="number" min="0" max="1000" placeholder="20"></div>
+    <div class="god-row"><label for="god-r-legend">전설 등장 % (기본 12)</label><input id="god-r-legend" type="number" min="0" max="100" placeholder="12"></div>
+    <div class="god-row"><label>카드별 배수 (1=기본, 0=안 나옴, 최대 100)</label></div>
+    <div id="god-rate-cards" style="max-height:260px;overflow-y:auto"></div>
+    <div class="pf-backup"><button type="button" class="btn btn-orange" id="god-rate-reset">확률 기본값으로</button></div>
     <h3>📖 도감</h3>
     <div class="pf-backup"><button type="button" class="btn" id="god-codex-all">전부 해금</button><button type="button" class="btn btn-orange" id="god-codex-reset">초기화</button></div>
     <h3>📊 전적 · 기록 수정</h3><div id="god-records"></div>
@@ -419,32 +428,32 @@
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=26"></script>
-<script src="js/cards.js?v=26"></script>
-<script src="js/extras.js?v=26"></script>
-<script src="js/mobile.js?v=26"></script>
-<script src="js/ai.js?v=26"></script>
-<script src="js/features.js?v=26"></script>
-<script src="js/camera.js?v=26"></script>
-<script src="js/legends.js?v=26"></script>
-<script src="js/newcards.js?v=26"></script>
-<script src="js/anime.js?v=26"></script>
-<script src="js/action.js?v=26"></script>
-<script src="js/stars.js?v=26"></script>
-<script src="js/easter.js?v=26"></script>
-<script src="js/match.js?v=26"></script>
-<script src="js/progress.js?v=26"></script>
-<script src="js/profile.js?v=26"></script>
-<script src="js/god.js?v=26"></script>
-<script src="js/patchnotes.js?v=26"></script>
-<script src="js/online.js?v=26"></script>
-<script src="js/cloud.js?v=26"></script>
-<script src="js/missions.js?v=26"></script>
-<script src="js/hub.js?v=26"></script>
-<script src="js/network.js?v=26"></script>
-<script src="js/lobby.js?v=26"></script>
+<script src="js/core.js?v=27"></script>
+<script src="js/cards.js?v=27"></script>
+<script src="js/extras.js?v=27"></script>
+<script src="js/mobile.js?v=27"></script>
+<script src="js/ai.js?v=27"></script>
+<script src="js/features.js?v=27"></script>
+<script src="js/camera.js?v=27"></script>
+<script src="js/legends.js?v=27"></script>
+<script src="js/newcards.js?v=27"></script>
+<script src="js/anime.js?v=27"></script>
+<script src="js/action.js?v=27"></script>
+<script src="js/stars.js?v=27"></script>
+<script src="js/easter.js?v=27"></script>
+<script src="js/match.js?v=27"></script>
+<script src="js/progress.js?v=27"></script>
+<script src="js/profile.js?v=27"></script>
+<script src="js/god.js?v=27"></script>
+<script src="js/patchnotes.js?v=27"></script>
+<script src="js/online.js?v=27"></script>
+<script src="js/cloud.js?v=27"></script>
+<script src="js/missions.js?v=27"></script>
+<script src="js/hub.js?v=27"></script>
+<script src="js/network.js?v=27"></script>
+<script src="js/lobby.js?v=27"></script>
 <script src="js/presence.js?v=2"></script>
-<script src="js/xmas.js?v=26"></script>
-<script src="js/game.js?v=26"></script>
+<script src="js/xmas.js?v=27"></script>
+<script src="js/game.js?v=27"></script>
 </body>
 </html>
