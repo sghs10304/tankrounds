@@ -41,7 +41,7 @@ const G = {
   camClose: false, cutin: null, pity: false,
   ai: null, bot: null, touchArmed: -1,
   shells: [], pending: [], particles: [], rings: [], floaters: [], flashes: [], fields: [], streaks: [],
-  poisons: [], crates: [], portals: [], mines: [], lightnings: [],
+  poisons: [], crates: [], portals: [], mines: [], lightnings: [], smokes: [],
   events: [],
   shake: 0, screenFlash: 0, banner: null, settleT: 0, resolveT: 0,
   choices: [], sel: 1, picked: -1, cardLoser: 0, cardQueue: [], winner: -1,
@@ -52,6 +52,7 @@ function setState(s) {
   const changed = G.state !== s;
   G.state = s; G.stateT = 0;
   if (changed) trackState(s);
+  if (changed && (s === 'roundEnd' || s === 'matchOver' || s === 'title')) for (const p of players) returnLoans(p);
   if (changed && s === 'title') syncCards();
 }
 
@@ -126,6 +127,7 @@ function getRoundMaxHp(p) {
 
 function resetPlayersForRound() {
   for (const p of players) {
+    returnLoans(p);
     const g = Terrain.sampleTank(p.x, p.stats.tankScale);
     p.y = g.y; p.tilt = g.tilt; p.vx = 0; p.vy = 0; p.air = false; p.lastX = p.x;
     p.roundMaxHp = getRoundMaxHp(p);
@@ -140,7 +142,7 @@ function resetPlayersForRound() {
   }
   G.badge = null; G.combo = null; G.fx = [];
   G.barrels = []; G.satDown = -1; G.satT = 0; G.orbital = null;
-  G.shells.length = G.pending.length = G.particles.length = G.rings.length = G.floaters.length = G.flashes.length = G.fields.length = G.poisons.length  = G.lightnings.length = G.events.length = 0;
+  G.shells.length = G.pending.length = G.particles.length = G.rings.length = G.floaters.length = G.flashes.length = G.fields.length = G.smokes.length = G.poisons.length  = G.lightnings.length = G.events.length = 0;
   G.screenFlash = 0; G.shake = 0;
   G.cutin = null; cam.follow = null;
   G.slowmo = 0; G.nukeFx = null; G.ghost = false;
@@ -863,6 +865,7 @@ function spawnBlackhole(x, y, owner, dur, power) {
   Sfx.hum(dur);
 }
 function updateFields(dt) {
+  updateSmokes(dt);
   for (let i = G.fields.length - 1; i >= 0; i--) {
     const f = G.fields[i];
     f.t += dt;
@@ -1807,6 +1810,7 @@ function drawWorld() {
   drawSatellite();
   for (const p of players) { drawTank(p); drawDecor(p); drawAngelAura(p); drawArmorPlate(p); drawStickers(p); }
   for (const f of G.fields) drawField(f);
+  drawSmokes();
   drawFx();
   for (const ev of G.events) if (ev.draw) ev.draw(ctx);
   if (G.state === 'aiming') {
