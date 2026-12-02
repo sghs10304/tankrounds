@@ -876,6 +876,7 @@ function drawTitle() {
   });
 
   drawShowcase(TITLE_BTNS[G.menuSel]);
+  drawPresenceWidget();
   drawTitleProfile();
   drawHubMenu();
   drawGodButton();
