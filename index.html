@@ -51,7 +51,20 @@
   body{display:flex;align-items:center;justify-content:center}
   canvas{display:block;aspect-ratio:16/9;width:min(100vw,calc(100vh*16/9));background:#000;outline:none;border-radius:8px;box-shadow:0 0 40px rgba(0,0,0,0.8)}
   #p2p-modal{position:fixed;inset:0;background:rgba(4,5,16,0.88);display:none;align-items:center;justify-content:center;z-index:100}
-  .modal-box{background:#151833;border:2px solid #4fc3f7;border-radius:20px;padding:32px;width:440px;max-width:90vw;text-align:center;color:#fff;box-shadow:0 15px 50px rgba(0,0,0,0.7)}
+  .modal-box{background:#151833;border:2px solid #4fc3f7;border-radius:20px;padding:28px;width:min(1040px,94vw);max-width:94vw;text-align:center;color:#fff;box-shadow:0 15px 50px rgba(0,0,0,0.7)}
+  .p2p-layout{display:grid;grid-template-columns:minmax(0,0.92fr) minmax(0,1.08fr);gap:22px;text-align:left}
+  .p2p-side{min-width:0;background:#0d1028;border:1px solid #303968;border-radius:16px;padding:18px}
+  .p2p-side h3{margin:0 0 12px;color:#80deea;font-size:18px}
+  .p2p-side .mode-row{margin-bottom:12px}
+  .p2p-side .mode-btn{min-height:48px}
+  #btn-create-room{width:100%;margin:2px 0 14px;padding:14px;font-size:17px}
+  #p2p-status{text-align:center}
+  #pub-list{max-height:420px;min-height:240px;overflow-y:auto;touch-action:pan-y}
+  .pub-room{padding:11px 12px;margin-bottom:8px}
+  .pub-room b{font-size:15px}
+  .pub-room small{font-size:12px}
+  #p2p-modal .modal-box{max-height:calc(100vh - 24px);overflow-y:auto;touch-action:pan-y;box-sizing:border-box}
+  @media(max-width:760px){.p2p-layout{grid-template-columns:1fr;gap:12px}.p2p-side{padding:13px}#pub-list{min-height:120px;max-height:200px}}
   .modal-box h2{margin:0 0 12px;color:#ffd54f;font-size:26px}
   .modal-box p{color:#b8bcd8;font-size:15px;margin:0 0 20px;line-height:1.5}
   .code-display{background:#0b0d1e;border:1px dashed #4fc3f7;border-radius:12px;padding:14px;font-size:28px;font-weight:900;letter-spacing:4px;color:#69f0ae;margin-bottom:18px;user-select:all;cursor:pointer}
@@ -249,25 +262,33 @@
 <div id="p2p-modal">
   <div class="modal-box">
     <h2>🌐 온라인 멀티 대전</h2>
-    <div class="mode-row">
-      <button class="mode-btn" data-mode="1v1">⚔️ 1:1</button>
-      <button class="mode-btn" data-mode="2v2">🛡️ 2:2 팀전</button>
-      <button class="mode-btn" data-mode="ffa4">👑 4인 난투</button>
+    <div class="p2p-layout">
+      <section class="p2p-side">
+        <h3>➕ 방 만들기</h3>
+        <div class="mode-row">
+          <button class="mode-btn" data-mode="1v1">⚔️ 1:1</button>
+          <button class="mode-btn" data-mode="2v2">🛡️ 2:2 팀전</button>
+          <button class="mode-btn" data-mode="ffa4">👑 4인 난투</button>
+        </div>
+        <button type="button" class="btn" id="btn-create-room">방 만들기</button>
+        <div id="host-section" hidden>
+          <div style="font-size:13px;color:#80deea;margin:8px 0 6px">내 방 코드 (클릭해서 복사)</div>
+          <div class="code-display" id="my-room-code">생성 전</div>
+          <label class="pub-check"><input type="checkbox" id="pub-toggle"> 🌍 공개 방 목록에 올리기</label>
+          <div id="pub-note" role="status"></div>
+        </div>
+        <div class="pub-head"><b>친구 방 코드로 입장</b></div>
+        <div class="input-row">
+          <input type="text" id="join-code-input" maxlength="4" placeholder="코드4자리">
+          <button class="btn btn-orange" id="btn-join-room">입장</button>
+        </div>
+        <div id="p2p-status">방을 만들거나 오른쪽 공개 방 목록에서 입장하세요.</div>
+      </section>
+      <section class="p2p-side">
+        <div class="pub-head" style="margin-top:0"><h3>🌍 공개 서버 목록</h3><button type="button" class="hub-chip" id="pub-refresh">🔄 새로고침</button></div>
+        <div id="pub-list"></div>
+      </section>
     </div>
-    <p>친구에게 방 코드를 알려주거나,<br>친구가 만든 4자리 방 코드를 입력하세요.</p>
-    <div id="host-section">
-      <div style="font-size:13px;color:#80deea;margin-bottom:6px">내 방 코드 (클릭해서 복사)</div>
-      <div class="code-display" id="my-room-code">생성 중...</div>
-      <label class="pub-check"><input type="checkbox" id="pub-toggle"> 🌍 공개 방 목록에 올리기</label>
-      <div id="pub-note" role="status"></div>
-    </div>
-    <div class="input-row">
-      <input type="text" id="join-code-input" maxlength="4" placeholder="코드4자리">
-      <button class="btn btn-orange" id="btn-join-room">입장하기</button>
-    </div>
-    <div id="p2p-status">클라우드 중계 서버 연결 대기 중...</div>
-    <div class="pub-head"><b>🌍 공개 방 목록</b><button type="button" class="hub-chip" id="pub-refresh">🔄 새로고침</button></div>
-    <div id="pub-list"></div>
     <button class="btn btn-gray" id="btn-close-p2p">취소하고 돌아가기</button>
   </div>
 </div>
