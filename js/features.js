@@ -738,12 +738,12 @@ function drawLogo(cx, y) {
 }
 
 const BATTLE_BTNS = [
-  { x: 300, y: 280, w: 430, h: 390, icon: '🖥️', title: '로컬 대전', color: '#4fc3f7', desc: '한 기기에서 친구와 함께 플레이' },
-  { x: 870, y: 280, w: 430, h: 390, icon: '🌐', title: '온라인 멀티', color: '#69f0ae', desc: '방을 만들거나 공개 방에 입장' }
+  { x: 420, y: 330, w: 350, h: 245, icon: '🖥️', title: '로컬 대전', color: '#4fc3f7', desc: '한 기기에서 친구와 함께' },
+  { x: 830, y: 330, w: 350, h: 245, icon: '🌐', title: '온라인 멀티', color: '#69f0ae', desc: '방을 만들거나 공개 방 참가' }
 ];
 const LOCAL_BTNS = [
-  { x: 300, y: 300, w: 430, h: 350, icon: '⚔️', title: '1 : 1 결투', color: '#4fc3f7', desc: 'P1 vs P2 · 한 기기에서 대결' },
-  { x: 870, y: 300, w: 430, h: 350, icon: '🛡️', title: '2 : 2 팀전', color: '#ff8a65', desc: '블루팀 vs 레드팀 · 최대 4인' }
+  { x: 420, y: 330, w: 350, h: 245, icon: '⚔️', title: '1 : 1 결투', color: '#4fc3f7', desc: 'P1 vs P2 · 한 기기에서 대결' },
+  { x: 830, y: 330, w: 350, h: 245, icon: '🛡️', title: '2 : 2 팀전', color: '#ff8a65', desc: '블루팀 vs 레드팀 · 최대 4인' }
 ];
 
 function drawBattleChoice(local = false) {
@@ -752,16 +752,23 @@ function drawBattleChoice(local = false) {
   ctx.textAlign = 'center';
   buttons.forEach((b, i) => {
     const on = (local ? G.localSel : G.battleSel) === i;
-    ctx.fillStyle = on ? 'rgba(42,48,108,0.98)' : 'rgba(255,255,255,0.06)';
-    rr(b.x, b.y, b.w, b.h, 22); ctx.fill();
-    ctx.strokeStyle = b.color; ctx.lineWidth = on ? 5 : 2; ctx.stroke();
-    ctx.font = '100px ' + FONT; ctx.fillStyle = '#fff'; ctx.fillText(b.icon, b.x + b.w / 2, b.y + 160);
-    ctx.font = '900 38px ' + FONT; ctx.fillStyle = b.color; ctx.fillText(b.title, b.x + b.w / 2, b.y + 235);
-    ctx.font = '19px ' + FONT; ctx.fillStyle = '#dfe2ff'; ctx.fillText(b.desc, b.x + b.w / 2, b.y + 285, b.w - 30);
-    ctx.font = 'bold 18px ' + FONT; ctx.fillStyle = '#fff'; ctx.fillText(on ? '▶ 선택 후 Enter' : String(i + 1), b.x + b.w / 2, b.y + b.h - 35);
+    // 메인 메뉴와 같은 짙은 남보라 패널 + 얇은 모드별 포인트 컬러
+    ctx.fillStyle = on ? 'rgba(30,34,84,0.96)' : 'rgba(10,11,36,0.82)';
+    rr(b.x, b.y, b.w, b.h, 15); ctx.fill();
+    ctx.strokeStyle = on ? b.color : 'rgba(255,255,255,0.2)';
+    ctx.lineWidth = on ? 3 : 1.5; ctx.stroke();
+    ctx.fillStyle = b.color; rr(b.x + 16, b.y + 17, 5, b.h - 34, 3); ctx.fill();
+    ctx.font = '54px ' + FONT; ctx.fillStyle = '#fff';
+    ctx.fillText(b.icon, b.x + b.w / 2, b.y + 91);
+    ctx.font = '900 29px ' + FONT; ctx.fillStyle = on ? '#fff' : b.color;
+    ctx.fillText(b.title, b.x + b.w / 2, b.y + 145);
+    ctx.font = '16px ' + FONT; ctx.fillStyle = '#c9cdee';
+    ctx.fillText(b.desc, b.x + b.w / 2, b.y + 180, b.w - 28);
+    ctx.font = 'bold 14px ' + FONT; ctx.fillStyle = on ? b.color : '#858bad';
+    ctx.fillText(on ? 'ENTER  시작' : '0' + (i + 1), b.x + b.w / 2, b.y + 218);
   });
-  ctx.font = 'bold 22px ' + FONT; ctx.fillStyle = '#c8ccec';
-  ctx.fillText('← → 선택  ·  Enter 확인  ·  여기를 누르면 뒤로 (Esc)', W / 2, 790);
+  ctx.font = 'bold 17px ' + FONT; ctx.fillStyle = '#aeb4d8';
+  ctx.fillText('← → 선택  ·  Enter 확인  ·  Esc 뒤로', W / 2, 690);
 }
 
 function drawAiSelect() {
