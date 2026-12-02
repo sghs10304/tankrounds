@@ -66,7 +66,7 @@ const Presence = {
 };
 
 function drawPresenceWidget() {
-  const x = W - 306, y = 22, w = 278, h = 54;
+  const x = 1248, y = 120, w = 330, h = 54;
   ctx.save();
   ctx.textAlign = 'left';
   ctx.fillStyle = 'rgba(7,10,30,0.92)';
@@ -125,7 +125,7 @@ function drawPresenceWidget() {
 }
 
 function presenceHit(x, y) {
-  const px = W - 306, py = 22;
+  const px = 1248, py = 120;
   return x >= px && x <= px + 278 && y >= py && y <= py + (Presence.expanded ? 393 : 54);
 }
 
