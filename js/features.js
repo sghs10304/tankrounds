@@ -435,17 +435,14 @@ function drawChatBubbles() {
 /* ---------------------------- 7. 게임형 메인 메뉴 ---------------------------- */
 const TITLE_BTNS = [
   { mode: 'ai', icon: '🤖', title: 'AI 1 : 1 대전', color: '#ff5fa2', lines: ['혼자서도 즐기는 컴퓨터와의 결투', '난이도 3단계 (쉬움 · 보통 · 어려움)', 'AI도 카드를 고르며 강해집니다'] },
-  { mode: '1v1', icon: '⚔️', title: '로컬 1 : 1 결투', color: '#4fc3f7', lines: ['한 기기에서 즐기는 클래식 듀얼', 'P1  WASD + Space', 'P2  방향키 + Enter'] },
-  { mode: '2v2', icon: '🛡️', title: '로컬 2 : 2 팀전', color: '#ff8a65', lines: ['블루(P1·P3)  vs  레드(P2·P4)', '블루팀  WASD + Space  ·  레드팀  방향키 + Enter', '아군 폭발 피해 없음'] },
-  { mode: 'online', icon: '🌐', title: '온라인 멀티', color: '#69f0ae', lines: ['1:1 · 2:2 팀전 · 4인 난투', '4자리 방 코드로 친구 초대', 'PC와 휴대폰이 함께 대전'] },
+  { mode: 'battle', icon: '⚔️', title: '대전', color: '#4fc3f7', lines: ['로컬 대전과 온라인 멀티를 한곳에서', '한 기기에서 친구와 함께 또는 인터넷으로', '대전 방식을 선택해 시작하세요'] },
   { mode: 'profile', icon: '👤', title: '내 프로필', color: '#80deea', lines: ['레벨 · 전적 · 칭호', '전술 코어 장착', '닉네임 설정 · 탱크 꾸미기'] },
   { mode: 'codex', icon: '📖', title: '카드 도감', color: '#e040fb', lines: ['직접 뽑은 카드가 도감에 등록', '선호 카드 2장 지정 가능'] },
   { mode: 'help', icon: '❔', title: '게임 방법', color: '#ffd54f', lines: ['규칙과 새 기능 안내'] }
 ].map((b, i) => Object.assign(b, { x: 96, y: 300 + i * 72, w: 500, h: 63 }));
 if (IS_TOUCH) {
   // 터치 기기는 키보드 안내 대신 터치 설명
-  TITLE_BTNS[1].lines = ['휴대폰 하나를 번갈아 잡고 대결', '자기 차례에 화면 버튼으로 조작'];
-  TITLE_BTNS[2].lines = ['블루(P1·P3)  vs  레드(P2·P4)', '차례마다 휴대폰을 넘겨 가며 플레이', '아군 폭발 피해 없음'];
+  TITLE_BTNS[1].lines = ['로컬 대전과 온라인 멀티를 한곳에서', '휴대폰 하나를 번갈아 잡거나 온라인으로 대전'];
 }
 const AI_BTNS = Object.keys(AI_LEVELS).map((id, i) => ({ id, x: 250 + i * 380, y: 280, w: 340, h: 360 }));
 
@@ -474,7 +471,7 @@ function activateMenu(mode) {
   canvas.style.cursor = 'default';
   Sfx.cardPick();
   if (mode !== 'ai') G.ai = null;
-  if (mode === 'online') Net.openModal();
+  if (mode === 'battle') { G.menuPage = 'battle'; G.battleSel = 0; }
   else if (mode === 'profile') openProfile();
   else if (mode === 'codex' || mode === 'help' || mode === 'ai') { G.menuPage = mode; G.codexPage = 0; G.codexSel = null; }
   else { Net.active = false; startMatch(mode); }
@@ -487,7 +484,33 @@ function startAiMatch(level) {
   startMatch('1v1');
 }
 
+function enterBattleChoice() {
+  if (G.menuPage === 'battle') {
+    if (G.battleSel === 0) { G.menuPage = 'local'; G.localSel = 0; }
+    else { G.menuPage = null; Net.openModal(); }
+  } else if (G.menuPage === 'local') {
+    G.menuPage = null;
+    Net.active = false;
+    startMatch(G.localSel === 0 ? '1v1' : '2v2');
+  }
+}
+
 function menuKey(code) {
+  if (G.menuPage === 'battle' || G.menuPage === 'local') {
+    const isLocal = G.menuPage === 'local';
+    const max = isLocal ? 2 : 2;
+    if (code === 'Escape' || code === 'Backspace') G.menuPage = isLocal ? 'battle' : null;
+    else if (code === 'ArrowLeft' || code === 'KeyA' || code === 'ArrowRight' || code === 'KeyD') {
+      const key = isLocal ? 'localSel' : 'battleSel';
+      G[key] = (G[key] + 1) % max;
+      Sfx.cardMove();
+    } else if (code === 'Digit1' || code === 'Digit2') {
+      const key = isLocal ? 'localSel' : 'battleSel';
+      G[key] = Number(code.slice(-1)) - 1;
+      enterBattleChoice();
+    } else if (code === 'Space' || code === 'Enter') enterBattleChoice();
+    return;
+  }
   if (G.menuPage === 'ai') {
     const levels = Object.keys(AI_LEVELS), num = { Digit1: 0, Digit2: 1, Digit3: 2 }[code];
     if (code === 'Escape' || code === 'Backspace') G.menuPage = null;
@@ -514,7 +537,7 @@ function menuKey(code) {
     return;
   }
   const n = TITLE_BTNS.length;
-  const num = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Digit7: 6 }[code];
+  const num = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 }[code];
   if (num !== undefined) activateMenu(TITLE_BTNS[num].mode);
   else if (code === 'ArrowUp' || code === 'KeyW') { G.menuSel = (G.menuSel + n - 1) % n; Sfx.cardMove(); }
   else if (code === 'ArrowDown' || code === 'KeyS') { G.menuSel = (G.menuSel + 1) % n; Sfx.cardMove(); }
@@ -528,6 +551,16 @@ function menuButtonAt(x, y) {
 }
 
 function menuClick(x, y) {
+  if (G.menuPage === 'battle' || G.menuPage === 'local') {
+    const isLocal = G.menuPage === 'local';
+    const buttons = isLocal ? LOCAL_BTNS : BATTLE_BTNS;
+    const i = buttons.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    if (i !== -1) {
+      if (isLocal) { G.localSel = i; enterBattleChoice(); }
+      else { G.battleSel = i; enterBattleChoice(); }
+    } else if (y > 760) G.menuPage = isLocal ? 'battle' : null;
+    return;
+  }
   if (G.menuPage === 'ai') {
     const i = aiButtonAt(x, y);
     if (i !== -1) startAiMatch(AI_BTNS[i].id);
@@ -704,6 +737,33 @@ function drawLogo(cx, y) {
   ctx.drawImage(cv, cx - 500, y);
 }
 
+const BATTLE_BTNS = [
+  { x: 300, y: 280, w: 430, h: 390, icon: '🖥️', title: '로컬 대전', color: '#4fc3f7', desc: '한 기기에서 친구와 함께 플레이' },
+  { x: 870, y: 280, w: 430, h: 390, icon: '🌐', title: '온라인 멀티', color: '#69f0ae', desc: '방을 만들거나 공개 방에 입장' }
+];
+const LOCAL_BTNS = [
+  { x: 300, y: 300, w: 430, h: 350, icon: '⚔️', title: '1 : 1 결투', color: '#4fc3f7', desc: 'P1 vs P2 · 한 기기에서 대결' },
+  { x: 870, y: 300, w: 430, h: 350, icon: '🛡️', title: '2 : 2 팀전', color: '#ff8a65', desc: '블루팀 vs 레드팀 · 최대 4인' }
+];
+
+function drawBattleChoice(local = false) {
+  const buttons = local ? LOCAL_BTNS : BATTLE_BTNS;
+  drawMenuPanel(local ? '🖥️ 로컬 대전' : '⚔️ 대전 방식 선택');
+  ctx.textAlign = 'center';
+  buttons.forEach((b, i) => {
+    const on = (local ? G.localSel : G.battleSel) === i;
+    ctx.fillStyle = on ? 'rgba(42,48,108,0.98)' : 'rgba(255,255,255,0.06)';
+    rr(b.x, b.y, b.w, b.h, 22); ctx.fill();
+    ctx.strokeStyle = b.color; ctx.lineWidth = on ? 5 : 2; ctx.stroke();
+    ctx.font = '100px ' + FONT; ctx.fillStyle = '#fff'; ctx.fillText(b.icon, b.x + b.w / 2, b.y + 160);
+    ctx.font = '900 38px ' + FONT; ctx.fillStyle = b.color; ctx.fillText(b.title, b.x + b.w / 2, b.y + 235);
+    ctx.font = '19px ' + FONT; ctx.fillStyle = '#dfe2ff'; ctx.fillText(b.desc, b.x + b.w / 2, b.y + 285, b.w - 30);
+    ctx.font = 'bold 18px ' + FONT; ctx.fillStyle = '#fff'; ctx.fillText(on ? '▶ 선택 후 Enter' : String(i + 1), b.x + b.w / 2, b.y + b.h - 35);
+  });
+  ctx.font = 'bold 22px ' + FONT; ctx.fillStyle = '#c8ccec';
+  ctx.fillText('← → 선택  ·  Enter 확인  ·  여기를 누르면 뒤로 (Esc)', W / 2, 790);
+}
+
 function drawAiSelect() {
   drawMenuPanel('🤖 AI 난이도 선택');
   ctx.textAlign = 'center';
@@ -731,6 +791,8 @@ function drawTitle() {
   if (G.menuPage === 'codex') { drawCodex(); return; }
   if (G.menuPage === 'help') { drawHelp(); return; }
   if (G.menuPage === 'ai') { drawAiSelect(); return; }
+  if (G.menuPage === 'battle') { drawBattleChoice(false); return; }
+  if (G.menuPage === 'local') { drawBattleChoice(true); return; }
 
   const xmas = xmasOn(), logoY = 44 + Math.sin(G.time * 1.8) * 5;
   drawRays(W / 2, 160, 1000, 0.22);
