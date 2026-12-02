@@ -111,11 +111,30 @@ const Net = {
 
   openModal() {
     document.getElementById('p2p-modal').style.display = 'flex';
+    this.cleanup();
+    this.roomCode = '';
+    this.topic = '';
+    this.mode = '1v1';
+    this.isHost = true;
+    this.myId = 0;
+    document.getElementById('join-code-input').value = '';
+    document.getElementById('host-section').hidden = true;
+    document.getElementById('btn-create-room').disabled = false;
+    document.getElementById('my-room-code').textContent = '생성 전';
+    highlightModeButtons();
+    PublicRoom.reset();
+    const status = document.getElementById('p2p-status');
+    status.style.color = '#b8bcd8';
+    status.textContent = '방을 만들거나 오른쪽 공개 방 목록에서 입장하세요.';
+  },
+
+  createRoom() {
+    if (this.client || this.joining || this.welcomed || this.active) return;
     const status = document.getElementById('p2p-status');
     const codeBox = document.getElementById('my-room-code');
-    document.getElementById('join-code-input').value = '';
-    this.cleanup();
-
+    const createBtn = document.getElementById('btn-create-room');
+    document.getElementById('host-section').hidden = false;
+    createBtn.disabled = true;
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let code = '';
     for (let i = 0; i < 4; i++) code += chars[(Math.random() * chars.length) | 0];
@@ -123,17 +142,14 @@ const Net = {
     this.topic = TOPIC_PREFIX + code;
     this.isHost = true;
     this.myId = 0;
-    highlightModeButtons();
-    PublicRoom.reset();
-
     codeBox.textContent = '연결 중...';
     status.style.color = '#ffd54f';
-    status.textContent = '보안 웹소켓 중계 서버에 방 생성 중...';
-
+    status.textContent = '보안 웹소켓 중계 서버에 방을 만드는 중...';
     this.ensureBroker(() => {
-      if (this.joining) return;
+      if (this.joining || !this.client) return;
       this.client.subscribe(this.topic, { qos: 1 }, err => {
         if (err) {
+          createBtn.disabled = false;
           status.style.color = '#ff5252';
           status.textContent = '방 구독 실패. 다시 시도해주세요.';
           return;
@@ -581,6 +597,7 @@ window.addEventListener('beforeunload', () => {
   if (Net.active || Net.welcomed || Object.keys(Net.peers).length) Net.send({ type: '_leave' }, 0);
 });
 
+document.getElementById('btn-create-room').addEventListener('click', () => Net.createRoom());
 document.getElementById('btn-join-room').addEventListener('click', () => {
   Net.joinRoom(document.getElementById('join-code-input').value);
 });
