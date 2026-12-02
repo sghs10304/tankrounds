@@ -6,19 +6,9 @@
  */
 const PRESENCE_BEAT = 20000;
 const PRESENCE_POLL = 12000;
-const PRESENCE_SESSION_KEY = 'tankrounds.presence.session.v1';
-
 function presenceSessionId() {
-  try {
-    let id = sessionStorage.getItem(PRESENCE_SESSION_KEY);
-    if (!id) {
-      id = crypto.randomUUID();
-      sessionStorage.setItem(PRESENCE_SESSION_KEY, id);
-    }
-    return id;
-  } catch (e) {
-    return crypto.randomUUID();
-  }
+  // 페이지마다 새 ID를 써서 새로고침 직전 종료 신호가 새 세션을 지우지 않게 한다.
+  return crypto.randomUUID();
 }
 
 const Presence = {
@@ -32,7 +22,7 @@ const Presence = {
   error: false,
 
   status() {
-    if (el('p2p-modal')?.style.display === 'flex' || Net.joining || Net.welcomed && !Net.active) return '대기실';
+    if (Net.joining || (Net.welcomed && !Net.active) || (Net.isHost && Net.client && Net.roomCode)) return '대기실';
     if (G.state !== 'title' || Net.active) return '게임 중';
     return '메뉴';
   },
@@ -150,8 +140,7 @@ function presenceClick(x, y) {
   return true;
 }
 
-Presence.ping();
-Presence.refresh(true);
+Presence.ping().then(() => Presence.refresh(true));
 setInterval(() => Presence.tick(), 5000);
 window.addEventListener('pagehide', () => {
   try {
