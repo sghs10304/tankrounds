@@ -782,7 +782,7 @@ function drawCutin() {
   const c = G.cutin;
   if (!c) return;
   const d = CARD_DEFS[c.id], star = c.star || 1;
-  const title = star >= 3 ? AWAKEN_NAMES[c.id] : d.name;
+  const title = c.title || (star >= 3 ? AWAKEN_NAMES[c.id] : d.name);
   const inK = 1 - (1 - clamp(c.t / 0.22, 0, 1)) ** 3, outK = clamp((c.t - (c.dur - 0.25)) / 0.25, 0, 1);
   const slide = (1 - inK) * -W + outK * W;
   ctx.save();

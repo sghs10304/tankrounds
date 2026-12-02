@@ -30,7 +30,7 @@ const STAR3 = {
   // 일반
   bouncer: { text: '총 10번 튕기며 튕길수록 강해짐', again: 2 },
   giant: { text: '체력 ×1.8 · 폭발 범위 ×1.35', again: 0, bonus(s) { s.maxHp *= 1.8; s.blastRadius *= 1.35; } },
-  heavy: { text: '피해 약 3배의 초대형 철갑탄', again: 1, bonus(s) { s.blastRadius *= 1.2; } },
+  heavy: { text: '피해 약 3배의 초대형 철갑탄 · 착탄 시 철갑상어 소환', again: 1, bonus(s) { s.blastRadius *= 1.2; s.synSturgeon = true; addHook(s, 'onExplode', hookSturgeon); } },
   bee: { text: '꿀벌 8마리 대군 · 독침 강화', again: 2 },
   firework: { text: '폭죽 14발 대폭죽쇼', again: 2 },
   banana: { text: '바나나 7개 연쇄 폭발', again: 2 },
@@ -65,6 +65,7 @@ function applyAwaken(s, cards) {
     s.maxHp *= common ? 1.2 : 1.05;
     if (star.bonus) star.bonus(s);
   }
+  if (typeof applyEaster === 'function') applyEaster(s);
   s.awakenColor = s.awakened.length ? CARD_DEFS[s.awakened[s.awakened.length - 1]].color : null;
   s.maxHp = Math.round(s.maxHp);
 }

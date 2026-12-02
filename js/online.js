@@ -80,8 +80,13 @@ function xpEvent() {
 const daysLeft = iso => Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 86400000));
 
 /* ---------------------------- 매치 결과 올리기 ---------------------------- */
-// 랭킹 참여를 끈 경우에만 랭킹·통계에서 제외
-const uploadBlocked = () => !Profile.share ? '랭킹 참여가 꺼져 있어요' : '';
+// 관리자로 로그인했을 때만 개발자/수정 기록도 랭킹에 올라감
+const uploadBlocked = () => {
+  if (adminOn()) return '';
+  if (Profile.dev) return '개발자 모드라서 랭킹·통계에 올리지 않아요';
+  if (Profile.modified) return '신 모드로 기록을 수정한 적이 있어 랭킹·통계에 올리지 않아요';
+  return !Profile.share ? '랭킹 참여가 꺼져 있어요' : '';
+};
 
 const matchMode = () => Net.active ? 'online' : aiOn() ? G.ai : 'local';
 
