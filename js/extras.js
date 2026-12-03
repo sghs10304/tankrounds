@@ -15,7 +15,7 @@ const RARITY_LIST = {
   common: ['bouncer', 'giant', 'heavy', 'bee', 'firework', 'banana', 'chicken', 'snowball', 'linebomb', 'popcorn'],
   rare: ['cluster', 'poison', 'armor', 'knockback', 'meteor', 'sawblade', 'chainbomb', 'echo', 'carpet', 'tesla', 'pinball', 'sticker', 'hallabong', 'smoke'],
   epic: ['airstrike', 'homing', 'burst', 'blackhole', 'glass', 'leech', 'phoenix', 'volcano', 'lightning', 'buckshot', 'jackpot', 'mirror', 'hammer', 'train', 'reaper', 'pineapple', 'supernova', 'crescendo', 'laserwire', 'prism', 'timestop', 'spiral', 'thief', 'bounty', 'gamble'],
-  legend: ['nuke', 'satellite', 'dragon', 'angel', 'starfall', 'whale', 'excalibur', 'titan', 'jets', 'thor', 'eruption', 'missiles', 'finale', 'tiger', 'shark', 'circle8', 'kibeam', 'kraken', 'ufo', 'eclipse', 'trex']
+  legend: ['nuke', 'satellite', 'dragon', 'angel', 'starfall', 'whale', 'excalibur', 'titan', 'jets', 'thor', 'eruption', 'missiles', 'finale', 'tiger', 'shark', 'circle8', 'kibeam', 'kraken', 'trident', 'eclipse', 'trex']
 };
 // 원격 설정으로 카드를 꺼도 원래 등급을 알 수 있게 전체 목록을 따로 보관
 const FULL_RARITY = Object.fromEntries(Object.entries(RARITY_LIST).map(([k, list]) => [k, list.slice()]));

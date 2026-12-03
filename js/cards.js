@@ -29,7 +29,7 @@ function newStats() {
     satellite: 0, dragon: 0, angel: 0, starfall: 0,
     excalibur: 0, titan: 0, train: 0, reaper: 0,
     penguin: 0, chicken: 0, snowball: 0, hallabong: 0, snowman: 0, pinata: 0, hammer: 0, specter: 0, whale: 0,
-    thief: 0, bounty: 0, gamble: 0, smoke: 0, kraken: 0, ufo: 0, eclipse: 0, trex: 0,
+    thief: 0, bounty: 0, gamble: 0, smoke: 0, kraken: 0, trident: 0, eclipse: 0, trex: 0,
     bee: 0, turtle: 0, bowling: 0, balloon: 0, frog: 0, firework: 0, mole: 0, burger: 0, octopus: 0, gift: 0,
     hooks: { onFire: [], onUpdate: [], onApex: [], onImpact: [], onDetonate: [], onExplode: [], onTurnStart: [] },
   };

@@ -325,65 +325,86 @@ function drawTrex(f) {
   ctx.restore();
 }
 
-/* ---------------------------- 🛸 UFO 납치 ---------------------------- */
-const UF_IN = 0.9, UF_LIFT = 1.9, UF_CARRY = 3.0, UF_DROP_END = 4.6, UF_END = 5.3;
-const hookUfo = legendCard('ufo', (c, o) => { const e = eFoe(o, c.x, c.y, 360); return { dir: enemyDir(c, o), grab: e }; });
-function ufoPos(f) {
-  const g = f.grab, tx = g ? (f.gx !== undefined ? f.gx : g.x) : f.x;
-  if (f.t < UF_IN) { const k = 1 - (1 - f.t / UF_IN) ** 2; return { x: lerp(tx - f.dir * 700, tx, k), y: lerp(-120, 150, k) }; }
-  if (f.t < UF_LIFT) return { x: tx, y: 150 };
-  if (f.t < UF_CARRY) { const k = (f.t - UF_LIFT) / (UF_CARRY - UF_LIFT); return { x: tx + f.dir * f.carry * k * k * (3 - 2 * k), y: 150 }; }
-  const k = clamp((f.t - UF_DROP_END) / (UF_END - UF_DROP_END), 0, 1);
-  return { x: tx + f.dir * f.carry, y: 150 - 420 * k * k };
+/* ---------------------------- 🔱 포세이돈의 삼지창 ----------------------------
+   좁은 범위를 정확히 내리꽂음 · 맞은 탱크는 다음 턴 이동 불가 */
+const TD_WARN = 1.2, TD_GEY = 1.55, TD_END = 3.0, TD_OFF = [-150, 150];
+const hookTrident = legendCard('trident', () => ({}));
+function tridentHit(f, e) {
+  if (e === f.owner) return;
+  e.empDebuff = 2; // 다음 턴 이동 불가 (움직임만 제한, 조준·발사는 가능)
+  toast(e.x, e.y - 80, '🔱 발이 묶였다!', '#4dd0e1');
 }
-function updateUfo(f) {
-  const g = f.grab;
-  if (f.carry === undefined) { f.carry = 260 + hash01(f.x * 0.37) * 260; f.gx = g ? g.x : f.x; f.gy = g ? g.y : groundAt(f.x); }
-  const p = ufoPos(f);
-  if (once(f, 'hum')) Sfx.siren();
-  if (g && g.alive) {
-    if (f.t >= UF_IN && f.t < UF_CARRY) {
-      const q = clamp((f.t - UF_IN) / (UF_LIFT - UF_IN), 0, 1);
-      pinFoe(g, p.x, lerp(f.gy, p.y + 80, q));
-      if (once(f, 'seize')) toast(g.x, g.y - 90, '🛸 납치당했다!', '#69f0ae');
-    } else if (f.t >= UF_CARRY && !f.dropped) {
-      f.dropped = true; g.air = true; g.vx = 0; g.vy = 0; Sfx.pop();
-    }
-    if (f.dropped && !f.landed && (!g.air || f.t > UF_CARRY + 1.6) && f.t > UF_CARRY + 0.3 && once(f, 'land')) {
-      f.landed = true;
-      legendHit(f.owner, g, 0.4, f.lv, '#69f0ae');
-      crater(g.x, groundAt(g.x), 80); ringAt(g.x, groundAt(g.x), 230, '105,240,174', 0.6);
-      burst(g.x, g.y - 10, 36, { colors: ['#b9f6ca', '#69f0ae', '#ffffff'], speed: 520, life: 0.9, size: 5, kind: 'spark' });
-      G.screenFlash = 0.4; G.shake = Math.max(G.shake, 34); Sfx.nuke();
-    }
-  } else if (f.t >= UF_IN + 0.4 && once(f, 'zap')) { // 대상이 없으면 광선으로 지면만 쏨
-    for (const e of within(f.owner, f.x, groundAt(f.x), 130)) legendHit(f.owner, e, 0.3, f.lv, '#69f0ae');
-    crater(f.x, groundAt(f.x), 90); G.screenFlash = 0.4; G.shake = Math.max(G.shake, 24); Sfx.nuke();
+function updateTrident(f) {
+  if (once(f, 'sea')) Sfx.siren();
+  if (f.t >= TD_WARN && once(f, 'strike')) {
+    const y = groundAt(f.x);
+    for (const e of within(f.owner, f.x, y - 20, 70 + f.lv * 6)) { legendHit(f.owner, e, 0.3, f.lv, '#4dd0e1'); launch(e, 0, -420); tridentHit(f, e); }
+    crater(f.x, y, 60 + f.lv * 6); ringAt(f.x, y, 170, '77,208,225', 0.6);
+    burst(f.x, y - 20, 36, { colors: ['#e0f7fa', '#4dd0e1', '#ffd54f'], speed: 560, life: 0.9, size: 5, kind: 'spark' });
+    G.screenFlash = 0.5; G.shake = Math.max(G.shake, 32); Sfx.nuke();
   }
-  return f.t < UF_END;
+  if (f.t >= TD_GEY && once(f, 'geyser')) {
+    for (const off of TD_OFF) {
+      const x = clamp(f.x + off, 20, WW - 20), y = groundAt(x);
+      for (const e of within(f.owner, x, y - 20, 55)) { legendHit(f.owner, e, 0.12, f.lv, '#4dd0e1'); launch(e, 0, -640); tridentHit(f, e); }
+      crater(x, y, 36, true); ringAt(x, y, 110, '77,208,225', 0.5);
+    }
+    Sfx.explosion && Sfx.explosion(60); G.shake = Math.max(G.shake, 18);
+  }
+  return f.t < TD_END;
 }
-function drawUfo(f) {
-  if (f.carry === undefined) return;
-  const p = ufoPos(f), beam = f.t >= UF_IN && f.t < UF_CARRY + 0.2;
+function drawTrident(f) {
   ctx.save();
-  if (beam) {
-    const bottom = f.grab && f.grab.alive ? Math.max(p.y + 40, f.grab.y + 24) : groundAt(clamp(p.x, 0, WW));
-    const g = ctx.createLinearGradient(0, p.y, 0, bottom);
-    g.addColorStop(0, 'rgba(185,246,202,0.75)'); g.addColorStop(1, 'rgba(105,240,174,0.18)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(p.x - 34, p.y + 24); ctx.lineTo(p.x + 34, p.y + 24); ctx.lineTo(p.x + 110, bottom); ctx.lineTo(p.x - 110, bottom); ctx.closePath(); ctx.fill();
+  const gy = groundAt(f.x);
+  if (f.t < TD_WARN) {
+    const k = f.t / TD_WARN;
+    ctx.strokeStyle = `rgba(77,208,225,${0.45 + 0.35 * Math.sin(f.t * 16)})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(f.x, gy, 70, 12, 0, 0, TAU); ctx.stroke();
+    ctx.setLineDash([12, 10]); ctx.beginPath(); ctx.moveTo(f.x, 0); ctx.lineTo(f.x, gy); ctx.stroke(); ctx.setLineDash([]);
+    // 삼지창이 하늘에서 떨어짐
+    const y = lerp(-320, gy - 20, k * k * k);
+    ctx.translate(f.x, y);
+    ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -200); ctx.lineTo(0, 30); ctx.stroke();
+    ctx.fillStyle = '#ffd54f';
+    for (const sx of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(sx * 30 - 7, 20 - (sx ? 18 : 0)); ctx.lineTo(sx * 30, 90 + (sx ? 0 : 22)); ctx.lineTo(sx * 30 + 7, 20 - (sx ? 18 : 0)); ctx.fill(); }
+    ctx.beginPath(); ctx.moveTo(-30, 20); ctx.quadraticCurveTo(0, 50, 30, 20); ctx.lineTo(30, 14); ctx.quadraticCurveTo(0, 42, -30, 14); ctx.fill();
+    const g = ctx.createRadialGradient(0, 40, 6, 0, 40, 120);
+    g.addColorStop(0, 'rgba(128,222,234,0.55)'); g.addColorStop(1, 'rgba(128,222,234,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 40, 120, 0, TAU); ctx.fill();
+    ctx.restore();
+    // 물기둥 예고
+    ctx.save();
+    for (const off of TD_OFF) { const x = clamp(f.x + off, 20, WW - 20), y2 = groundAt(x); ctx.strokeStyle = `rgba(77,208,225,${0.3 * k})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y2, 55 * k, 9 * k, 0, 0, TAU); ctx.stroke(); }
+    ctx.restore(); return;
   }
-  ctx.translate(p.x, p.y);
-  ctx.fillStyle = '#90a4ae'; ctx.beginPath(); ctx.ellipse(0, 6, 110, 26, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = '#37474f'; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = 'rgba(128,222,234,0.85)'; ctx.beginPath(); ctx.ellipse(0, -10, 50, 38, 0, Math.PI, TAU); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#69f0ae'; ctx.beginPath(); ctx.ellipse(0, -18, 14, 18, 0, 0, TAU); ctx.fill();
-  for (let i = -4; i <= 4; i++) { ctx.fillStyle = (Math.floor(f.t * 8) + i) % 2 ? '#ffee58' : '#ff7043'; ctx.beginPath(); ctx.arc(i * 22, 10 + Math.abs(i) * -1.5, 5, 0, TAU); ctx.fill(); }
+  // 꽂힌 삼지창
+  const fade = clamp((TD_END - f.t) / 0.6, 0, 1);
+  ctx.globalAlpha = fade;
+  ctx.translate(f.x, gy - 20);
+  ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 10; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, -200); ctx.lineTo(0, 30); ctx.stroke();
+  ctx.fillStyle = '#ffd54f';
+  for (const sx of [-1, 0, 1]) { ctx.beginPath(); ctx.moveTo(sx * 30 - 7, 20 - (sx ? 18 : 0)); ctx.lineTo(sx * 30, 90 + (sx ? 0 : 22)); ctx.lineTo(sx * 30 + 7, 20 - (sx ? 18 : 0)); ctx.fill(); }
+  ctx.restore();
+  // 물기둥
+  ctx.save(); ctx.globalAlpha = fade;
+  const pillars = [[f.x, 1, TD_WARN], ...TD_OFF.map(o => [clamp(f.x + o, 20, WW - 20), 0.85, TD_GEY])];
+  for (const [x, sc, T] of pillars) {
+    const q = clamp((f.t - T) / 0.35, 0, 1);
+    if (q <= 0) continue;
+    const h = 380 * sc * Math.sin(q * Math.PI / 2), y0 = groundAt(x) + 10;
+    const g = ctx.createLinearGradient(0, y0 - h, 0, y0);
+    g.addColorStop(0, 'rgba(224,247,250,0.9)'); g.addColorStop(1, 'rgba(38,198,218,0.75)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 38 * sc, y0); ctx.quadraticCurveTo(x - 30 * sc, y0 - h * 0.6, x - 18 * sc, y0 - h); ctx.lineTo(x + 18 * sc, y0 - h); ctx.quadraticCurveTo(x + 30 * sc, y0 - h * 0.6, x + 38 * sc, y0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y0 - h, 26 * sc, 0, TAU); ctx.fill();
+  }
   ctx.restore();
 }
 
 Object.assign(LEGEND_FIELDS, {
   kraken: { update: updateKraken, draw: drawKraken },
-  ufo: { update: updateUfo, draw: drawUfo },
+  trident: { update: updateTrident, draw: drawTrident },
   eclipse: { update: updateEclipse, draw: drawEclipse },
   trex: { update: updateTrex, draw: drawTrex }
 });
@@ -395,7 +416,7 @@ const NEW_CARDS2 = {
   gamble: newCard('🧨', '도박 폭탄', '도박', '탄환 변형', '#ff5252', ['체력 20%를 걸고 발사 · 맞히면 피해 3배에 체력 반환', '빗나가면 건 체력은 사라짐 · ★중첩: 배율↑ 베팅↑'], 'gamble', { onFire: hookGambleFire, onExplode: hookGambleHit, onTurnStart: hookGambleTurn }),
   smoke: newCard('💨', '연막탄', '연막', '지원 포격', '#b0bec5', ['착탄 지점에 연막을 깔아 지나가는 적 포탄의 피해 감소', '★중첩: 범위·지속·감소량 증가'], 'smoke', { onExplode: hookSmoke }),
   kraken: newCard('🐙', '크라켄', '크라켄', '전설 병기', '#ab47bc', ['땅에서 촉수 5개가 솟구쳐 적을 붙잡아 내리꽂음', '직격 시 적 체력 약 45~50%'], 'kraken', { onExplode: hookKraken }),
-  ufo: newCard('🛸', 'UFO 납치', 'UFO', '전설 병기', '#69f0ae', ['UFO가 날아와 적을 광선으로 납치해 멀리 옮긴 뒤 떨어뜨림', '낙하 충격으로 적 체력 약 40%'], 'ufo', { onExplode: hookUfo }),
+  trident: newCard('🔱', '포세이돈의 삼지창', '삼지창', '전설 병기', '#26c6da', ['착탄 지점에 삼지창이 내리꽂히고 양옆에서 물기둥이 솟음 (범위 좁음)', '맞은 적은 체력 약 30% 피해 + 다음 턴 이동 불가'], 'trident', { onExplode: hookTrident }),
   eclipse: newCard('🌑', '일식', '일식', '전설 병기', '#ffb300', ['하늘이 어두워지고 착탄 지점에서 적 쪽으로 빛기둥 4개가 줄지어 내리꽂힘', '기둥마다 체력 약 20% · 착탄 지점이 어긋나면 빗나감'], 'eclipse', { onExplode: hookEclipse }),
   trex: newCard('🦖', '티라노', '티라노', '전설 병기', '#7cb342', ['티라노가 달려와 적을 물어 근처로 던짐', '적 체력 약 46% · 지나간 자리는 쿵쿵 흔들림'], 'trex', { onExplode: hookTrex })
 };
