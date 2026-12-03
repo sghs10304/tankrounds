@@ -21,7 +21,7 @@ const AWAKEN_NAMES = {
   timestop: '정지 세계의 지배자', spiral: '대나선환류', finale: '앙코르 피날레', tiger: '백호신', shark: '심해의 폭군',
   circle8: '9서클의 문턱', kibeam: '초필살 기공포',
   thief: '괴도의 만찬', bounty: '황금 해적단', gamble: '올인 폭탄', smoke: '대안개 작전',
-  kraken: '심연의 군주', tsunami: '대해일', eclipse: '개기일식의 심판', trex: '폭군 티라노'
+  kraken: '심연의 군주', ufo: '외계 대침공', eclipse: '개기일식의 심판', trex: '폭군 티라노'
 };
 // 3중첩에서 능력을 한 번 더 적용하면 지나치게 강해지는 카드는 공격력 보너스만 받음
 const NO_EXTRA_APPLY = ['homing', 'glass', 'buckshot', 'burst', 'nuke', 'giant', 'angel'];

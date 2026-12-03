@@ -7,7 +7,6 @@
 
 const BULLET_CARDS = ['burst', 'buckshot', 'cluster', 'mirror', 'popcorn'];
 function applyEaster(s) {
-  if (s.tsunami > 0 && s.kraken > 0) s.synAbyss = true; // 쓰나미 + 크라켄: 해일 속에서 크라켄이 솟구침
   const n = BULLET_CARDS.filter(id => s.awakened.includes(id)).length;
   if (n >= 3) { s.synMinigun = true; s.minigunLv = n; addHook(s, 'onFire', hookMinigun); }
 }
