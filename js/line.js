@@ -2,7 +2,7 @@
 
 /* ============================================================
    신화 카드 「선」 (MYTHIC)
-   - 포탄이 상대 탱크 본체에 '직접' 명중했을 때만 발동 (폭발 범위·지형 선충돌은 발동 안 함)
+   - 라운드의 2·4·8·16…번째 턴(2의 거듭제곱)에, 포탄이 상대 탱크 본체에 '직접' 명중했을 때만 발동 (폭발 범위·지형 선충돌은 발동 안 함)
    - 화면이 완전히 어두워짐 → 붉은 死 → 왼쪽에서 오른쪽으로 천천히 선을 그음 → 펑!
    - 선이 지나간 자리의 모든 것(지형·그 높이의 탱크·드럼통)이 파괴되고 탱크는 위아래로 갈라짐
    피해·지형 판정은 f.t 기준이라 온라인에서도 같은 결과가 나옴
@@ -10,10 +10,17 @@
 // 타임라인(초): 완전 암전 → 붉은 死 → 왼쪽에서 오른쪽으로 천천히 선 긋기 → 펑
 const LN_DARK = 1.0, LN_KANJI = 0.7, LN_START = 2.3, LN_DRAW = 1.5, LN_CUT = LN_START + LN_DRAW, LN_END = LN_CUT + 1.7, LN_WIDTH = 11;
 
+// 발동 가능한 턴: 라운드 안에서 2·4·8·16·32… (2의 거듭제곱 번째 턴)에만
+const lineTurnOk = n => n >= 2 && (n & (n - 1)) === 0;
+const lineNextTurn = n => { let k = 2; while (k <= n) k *= 2; return k; };
 const hookLine = (c, owner) => {
   const hit = c.hit;
   // 직접 명중만: 탱크 본체에 맞은 경우 (지형·벽에 먼저 닿으면 hit.type 이 달라짐)
   if (!hit || hit.type !== 'tank' || !hit.tank || !hit.tank.alive || !isHostile(owner, hit.tank)) return;
+  if (!lineTurnOk(G.turnCount)) { // 발동 턴이 아니면 평범한 직격
+    if (legendOnce(c, 'line-wait')) G.floaters.push({ x: hit.tank.x, y: hit.tank.y - 90, text: `「선」은 ${lineNextTurn(G.turnCount)}번째 턴에 발동`, color: '#ffffff', t: 0, life: 1.6 });
+    return;
+  }
   if (!legendOnce(c, 'line')) return;
   c.damage = 0; c.noCarve = true; // 평범한 폭발 피해 대신 선이 처리
   const v = hit.tank;
@@ -106,7 +113,7 @@ function drawLine(f) {
 LEGEND_FIELDS.line = { update: updateLine, draw: drawLine };
 
 const LINE_CARD = {
-  line: newCard('／', '선', '선', '신화 병기', '#ffffff', ['상대 탱크를 직접 명중하면 발동', '화면이 어두워지고 死 → 선이 좌에서 우로 그어진 뒤 펑! 지나간 자리를 모두 파괴'], 'line', { onDetonate: hookLine })
+  line: newCard('／', '선', '선', '신화 병기', '#ffffff', ['2·4·8·16…번째 턴에 상대 탱크를 직격하면 발동', '死 → 선이 좌에서 우로 그어진 뒤 펑! 지나간 곳 전부 파괴'], 'line', { onDetonate: hookLine })
 };
 Object.assign(CARD_DEFS, LINE_CARD);
 CARD_POOL.push('line');
