@@ -6,7 +6,7 @@
    ============================================================ */
 
 /* ---------------------------- 1. 레벨 & 계급장 ---------------------------- */
-const MAX_LEVEL = 100;
+const MAX_LEVEL = 200;
 // 신 모드 기능은 '개발자 코드' + '관리자 로그인' 둘 다 있어야 켜짐 (로그인은 서버가 확인)
 function godOn() { try { return !!Profile.dev && adminOn(); } catch (e) { return false; } }
 // 레벨업에 필요한 XP: 처음엔 금방 오르고, Lv.19부터는 500으로 고정 (Lv.15 = 약 20판)
@@ -54,7 +54,7 @@ function drawRankBadge(x, y, level, size) {
   ctx.lineTo(x + s * 0.82, y + s * 0.45); ctx.lineTo(x, y + s); ctx.lineTo(x - s * 0.82, y + s * 0.45); ctx.closePath();
   ctx.fillStyle = r.dark; ctx.fill();
   ctx.strokeStyle = rankColor(r); ctx.lineWidth = Math.max(2, size / 11); ctx.stroke();
-  ctx.font = `900 ${Math.round(size * (level >= 100 ? 0.4 : 0.52))}px ${FONT}`; ctx.textAlign = 'center';
+  ctx.font = `900 ${Math.round(size * (level >= 100 ? 0.36 : 0.52))}px ${FONT}`; ctx.textAlign = 'center';
   ctx.fillStyle = '#fff'; ctx.fillText(String(level), x, y + size * 0.19);
   ctx.restore();
 }
@@ -123,7 +123,7 @@ const TITLES = {
   legendary: { name: '전설 수집가', desc: '전설 카드 15번 획득', goal: 15, val: () => Profile.stats.legends },
   scholar: { name: '도감 박사', desc: '모든 카드를 도감에 등록', goal: () => CARD_POOL.length, val: () => codexFound() },
   veteran: { name: '백전노장', desc: '최종 우승 20번', goal: 20, val: () => Profile.stats.wins },
-  myth: { name: '살아있는 신화', desc: 'Lv.100 달성', goal: MAX_LEVEL, val: () => myLevel() },
+  myth: { name: '살아있는 신화', desc: 'Lv.100 달성', goal: 100, val: () => myLevel() },
   god: { name: '전장의 신', desc: '신 모드 전용', goal: 1, val: () => 0, devOnly: true },
   // 랭킹 1위에게 서버가 주는 칭호 (id 가 곧 서버의 칭호 키)
   top_season: { name: '❄️ 윈터 시즌 챔피언', desc: '시즌 랭킹 1위에게 주어지는 칭호', goal: 1, val: () => 0, award: true },
