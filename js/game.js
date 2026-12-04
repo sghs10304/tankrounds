@@ -41,7 +41,7 @@ const G = {
   camClose: false, cutin: null, pity: false,
   ai: null, bot: null, touchArmed: -1,
   shells: [], pending: [], particles: [], rings: [], floaters: [], flashes: [], fields: [], streaks: [],
-  poisons: [], crates: [], portals: [], mines: [], lightnings: [], smokes: [],
+  poisons: [], crates: [], portals: [], mines: [], lightnings: [], smokes: [], clocks: [],
   events: [],
   shake: 0, screenFlash: 0, banner: null, settleT: 0, resolveT: 0,
   choices: [], sel: 1, picked: -1, cardLoser: 0, cardQueue: [], winner: -1,
@@ -142,7 +142,7 @@ function resetPlayersForRound() {
   }
   G.badge = null; G.combo = null; G.fx = [];
   G.barrels = []; G.satDown = -1; G.satT = 0; G.orbital = null;
-  G.shells.length = G.pending.length = G.particles.length = G.rings.length = G.floaters.length = G.flashes.length = G.fields.length = G.smokes.length = G.poisons.length  = G.lightnings.length = G.events.length = 0;
+  G.shells.length = G.pending.length = G.particles.length = G.rings.length = G.floaters.length = G.flashes.length = G.fields.length = G.smokes.length = G.clocks.length = G.poisons.length  = G.lightnings.length = G.events.length = 0;
   G.screenFlash = 0; G.shake = 0;
   G.cutin = null; cam.follow = null;
   G.slowmo = 0; G.nukeFx = null; G.ghost = false;
@@ -280,7 +280,7 @@ function beginTurn(i, forcedWind = null, forcedSeed = null) {
   const p = players[i];
   G.ghost = !p.alive;
   G.orbital = null;
-  if (!G.ghost) { G.turnCount++; p.ownTurns = (p.ownTurns || 0) + 1; } // ownTurns: 이 라운드에서 내가 맞은 내 턴 수
+  if (!G.ghost) { G.turnCount++; p.ownTurns = (p.ownTurns || 0) + 1; tickClocks(); } // ownTurns: 이 라운드에서 내가 맞은 내 턴 수
   G.wind = forcedWind !== null ? forcedWind : Math.round(rand(-MAX_WIND, MAX_WIND) * 10) / 10;
   for (const pl of players) pl.turnDmgTaken = 0;
 
@@ -796,6 +796,7 @@ function explode(c, attacker) {
 }
 function damageTank(p, amt, col = '#ff5252', attacker = null, uncapped = false) {
   if (!p.alive) return;
+  if (attacker && G.clocks.length) clockCheckHit(p, attacker); // 종말의 시계: 시계를 단 쪽이 시전자를 맞히면 정지
   // 한 턴에 최대 체력의 65%까지만: 어떤 조합도 한 방에는 못 끝냄
   const cap = uncapped ? Infinity : Math.round(p.roundMaxHp * TURN_DAMAGE_CAP);
   amt *= G.procScale;
@@ -1295,6 +1296,7 @@ function pickCard(i, fromRemote = false) {
   const p = players[G.cardLoser];
   const prevSynCount = p.stats.synergies.length;
   p.cards.push(G.choices[i]);
+  if (G.choices[i] === 'void' && p.voidRound === undefined) p.voidRound = G.round + 1; // 공백: 먹은 다음 라운드부터 2라운드마다 사용 가능
   if (G.deal && G.deal.index === i) p.deals.push(G.deal.cost);
   p.stats = buildStats(p);
   G.picked = i; G.sel = i;
@@ -1813,6 +1815,7 @@ function drawWorld() {
   for (const p of players) { drawTank(p); drawDecor(p); drawAngelAura(p); drawArmorPlate(p); drawStickers(p); }
   for (const f of G.fields) drawField(f);
   drawSmokes();
+  drawClocks();
   drawFx();
   for (const ev of G.events) if (ev.draw) ev.draw(ctx);
   if (G.state === 'aiming') {
@@ -2163,9 +2166,9 @@ function getCardFace(id, have) {
     x.shadowBlur = 0; x.globalAlpha = 0.25; x.fillRect(mid - 14, 0, 28, 240); x.restore();
   } else { x.font = `108px ${FONT}`; x.fillStyle = '#fff'; x.fillText(d.icon, mid, 170); }
   // 이름 리본
-  x.fillStyle = id === 'line' ? '#101018' : d.color;
+  x.fillStyle = grade === 'mythic' ? '#101018' : d.color;
   x.beginPath(); x.moveTo(8, 238); x.lineTo(CARD_W - 8, 238); x.lineTo(CARD_W - 28, 266); x.lineTo(CARD_W - 8, 294); x.lineTo(8, 294); x.lineTo(28, 266); x.closePath(); x.fill();
-  if (id === 'line') { x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); }
+  if (grade === 'mythic') { x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); }
   x.font = `900 30px ${FONT}`; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,0.65)'; x.lineJoin = 'round';
   x.strokeText(d.name, mid, 277); x.fillStyle = '#fff'; x.fillText(d.name, mid, 277);
   // 설명 (폭이 넘치면 자동 축소)
@@ -2226,7 +2229,7 @@ function drawCards() {
   ctx.font = `18px ${FONT}`; ctx.fillStyle = '#c8ccec';
   ctx.fillText(G.pity ? '🌟 오랜 기다림 끝에... 전설 카드 보장!' : G.deal ? '😈 악마의 거래 등장! 대가를 치르면 전설 카드를 얻습니다 (대가는 계속 유지)' : '특정 카드 2종을 조합하면 강력한 [시너지]가 각성합니다! · 중첩할수록 효과 진화', W / 2, 138);
 
-  if (G.choices.includes('line') && !picking) { ctx.fillStyle = `rgba(0,0,0,${0.6 * clamp(G.stateT / 0.35, 0, 1)})`; ctx.fillRect(-200, -200, W + 400, H + 400); }
+  if (G.choices.some(c => rarityOf(c) === 'mythic') && !picking) { ctx.fillStyle = `rgba(0,0,0,${0.6 * clamp(G.stateT / 0.35, 0, 1)})`; ctx.fillRect(-200, -200, W + 400, H + 400); }
   const counts = countCards(loser);
   for (let i = 0; i < G.choices.length; i++) {
     const id = G.choices[i], d = CARD_DEFS[id];
@@ -2330,6 +2333,7 @@ function draw() {
   if (G.round > 0) drawHUD();
   if (G.state !== 'title') drawEmotes();
   drawCutin();
+  drawVoidFx();
   drawBadge();
   drawFinisher();
   if (G.state === 'roundEnd') drawRoundResult();

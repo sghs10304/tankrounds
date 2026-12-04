@@ -13,7 +13,7 @@ const RARITY = {
   mythic: { name: '신화', color: '#ffffff', stars: 5, weight: 0 } // 선택창 슬롯마다 1% (drawChoices) · 일반 뽑기에는 안 섞임
 };
 const RARITY_LIST = {
-  mythic: ['line'],
+  mythic: ['line', 'clock', 'void'],
   common: ['bouncer', 'giant', 'heavy', 'bee', 'firework', 'banana', 'chicken', 'snowball', 'linebomb', 'popcorn'],
   rare: ['cluster', 'poison', 'armor', 'knockback', 'meteor', 'sawblade', 'chainbomb', 'echo', 'carpet', 'tesla', 'pinball', 'sticker', 'hallabong', 'smoke'],
   epic: ['airstrike', 'homing', 'burst', 'blackhole', 'glass', 'leech', 'phoenix', 'volcano', 'lightning', 'buckshot', 'jackpot', 'mirror', 'hammer', 'train', 'reaper', 'pineapple', 'supernova', 'crescendo', 'laserwire', 'prism', 'timestop', 'spiral', 'thief', 'bounty', 'gamble'],
@@ -33,7 +33,7 @@ const DEAL_CHANCE = 0.05;
 // 선택창에 전설이 1장 섞일 확률 (악마의 거래·보장까지 합치면 약 20%)
 const LEGEND_SCREEN_CHANCE = 0.12;
 const LEGEND_AGAIN_BONUS = 0.1; // 가진 전설(1장)이 다시 나올 추가 확률
-const MYTHIC_CHANCE = 0.001; // 카드 1장당 신화 등장 확률 (0.1%)
+const MYTHIC_CHANCE = { line: 0.001, clock: 0.01, void: 0.01 }; // 카드 1장당 신화 등장 확률 (선 0.1% · 시계 1% · 공백 1%)
 const LEGEND_PITY = 8; // 전설이 없는 선택창이 이만큼 이어지면 다음에 1장 보장
 
 // 패배자 컴백 보너스 확률 (합계 100)
@@ -119,10 +119,15 @@ function drawChoices(p, boost = false) {
       choices[(RNG.next() * count) | 0] = again[(RNG.next() * again.length) | 0];
     }
   }
-  // 신화 「선」: 슬롯마다 0.1% (4장 중 1장 이상 약 0.4%) · 이미 가졌으면 안 나옴
-  const haveLine = countCards(p).line > 0;
+  // 신화: 슬롯마다 한 번 굴려서 선 0.1% · 시계 1% · 공백 1% · 이미 가졌거나 선택창에 있으면 안 나옴
+  const ownedM = countCards(p);
   for (let i = 0; i < count; i++) {
-    if (RNG.next() < MYTHIC_CHANCE && !haveLine && !choices.includes('line') && RARITY_LIST.mythic.includes('line')) choices[i] = 'line';
+    let roll = RNG.next();
+    for (const id of RARITY_LIST.mythic) {
+      const pr = MYTHIC_CHANCE[id] || 0;
+      if (roll < pr) { if (!ownedM[id] && !choices.includes(id)) choices[i] = id; break; }
+      roll -= pr;
+    }
   }
   p.legendDry = hasLegend() ? 0 : p.legendDry + 1;
   return { choices, deal };
