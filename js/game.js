@@ -132,7 +132,7 @@ function resetPlayersForRound() {
     p.y = g.y; p.tilt = g.tilt; p.vx = 0; p.vy = 0; p.air = false; p.lastX = p.x;
     p.roundMaxHp = getRoundMaxHp(p);
     p.hp = p.roundMaxHp; p.hpLag = p.hp;
-    p.alive = true; p.charging = false; p.charge = 0; p.chargeT = 0;
+    p.alive = true; p.seonBroken = false; p.charging = false; p.charge = 0; p.chargeT = 0;
     p.hitFlash = 0; p.recoil = 0; p.angle = p.startAngle; p.side = p.startAngle < 90 ? 1 : -1;
     p.lastShotAngle = null; p.lastShotPower = null; p.dmgBoost = 1; p.radiusBoost = 1; p.bonusShots = 0;
     p.turnDmgTaken = 0;
@@ -1498,7 +1498,90 @@ function drawArmorPlate(p) {
   ctx.restore();
 }
 
+function drawTankPart(p, cutHalf = 0, split = 0) {
+  const s = p.stats.tankScale, tl = tankTilt(p), alive = p.alive || !!cutHalf, flash = p.hitFlash > 0;
+  const base = alive ? p.color : '#3c3c3c';
+  const hi = flash ? '#ffffff' : shade(base, 0.4), mid = flash ? '#f2f2f2' : base;
+  const lo = flash ? '#cfcfcf' : shade(base, -0.4), dk = flash ? '#bdbdbd' : shade(base, -0.65);
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(tl);
+  ctx.scale(s, s);
+  if (cutHalf) {
+    ctx.beginPath();
+    if (cutHalf < 0) ctx.rect(-1000, -1000, 2000, 985);
+    else ctx.rect(-1000, -15, 2000, 1015);
+    ctx.clip();
+    ctx.translate(0, cutHalf * split);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(0, 3, 27, 4, 0, 0, TAU); ctx.fill();
+
+  ctx.save();
+  ctx.translate(0, -PIVOT_Y);
+  const aw = aimRad(p);
+  ctx.rotate(-aw - tl);
+  if (Math.cos(aw) < 0) ctx.scale(1, -1);
+  const rc = -p.recoil * 8, BL = BARREL_LEN;
+  ctx.fillStyle = '#43464e'; ctx.fillRect(2 + rc, -3.6, BL - 2, 7.2);
+  ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(4 + rc, -2.9, BL - 16, 1.2);
+  ctx.fillStyle = '#2b2d34'; rr(BL - 11 + rc, -5.8, 13, 11.6, 2); ctx.fill();
+  ctx.fillStyle = '#0c0d11'; ctx.fillRect(BL - 8 + rc, -5.8, 1.7, 11.6); ctx.fillRect(BL - 4.5 + rc, -5.8, 1.7, 11.6);
+  ctx.fillStyle = '#585c66'; ctx.fillRect(0, -4.8, 6, 9.6);
+  ctx.restore();
+
+  ctx.fillStyle = '#25272e'; rr(-24, -12.5, 48, 14, 6.5); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.5;
+  for (let i = 0; i < 9; i++) {
+    const tx = ((((i * 5.4 + p.tread) % 48.6) + 48.6) % 48.6) - 24.3;
+    ctx.beginPath(); ctx.moveTo(tx, -12.2); ctx.lineTo(tx, -10.2); ctx.moveTo(tx, 0); ctx.lineTo(tx, 1.6); ctx.stroke();
+  }
+  for (const wx of [-19.5, -10, 0, 10, 19.5]) {
+    const wr = Math.abs(wx) > 15 ? 4.9 : 4;
+    ctx.save(); ctx.translate(wx, -5.5); ctx.rotate(p.wheel);
+    ctx.fillStyle = '#2a2c33'; ctx.beginPath(); ctx.arc(0, 0, wr, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#7a7e8a'; ctx.lineWidth = 1.1; ctx.stroke();
+    ctx.fillStyle = '#c3c6d0'; ctx.beginPath(); ctx.arc(0, 0, 1.1, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.save(); ctx.scale(p.side, 1);
+  ctx.fillStyle = mid; ctx.beginPath();
+  ctx.moveTo(-21, -9); ctx.lineTo(-17, -19); ctx.lineTo(13, -19); ctx.lineTo(23, -11.5); ctx.lineTo(22, -8.5); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = dk; ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(13, -19); ctx.lineTo(22, -9); ctx.moveTo(-17, -19); ctx.lineTo(-17.5, -9); ctx.stroke();
+  ctx.fillStyle = lo; rr(-21, -13, 41, 3.4, 1.5); ctx.fill();
+  ctx.fillStyle = hi; ctx.fillRect(-17, -18.5, 29, 2);
+  ctx.fillStyle = mid; ctx.beginPath();
+  ctx.moveTo(-12, -18.5); ctx.quadraticCurveTo(-12, -31, -3, -31); ctx.lineTo(5, -31); ctx.quadraticCurveTo(13, -31, 14, -18.5); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = dk; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.ellipse(-3.5, -27.2, 6, 2.1, -0.25, 0, TAU); ctx.fill();
+  ctx.fillStyle = lo; rr(-8, -33.4, 9, 3.4, 1.6); ctx.fill();
+  if (alive) { ctx.strokeStyle = '#c8ccd6'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-10, -29); ctx.lineTo(-14, -46); ctx.stroke(); }
+  if (alive && p.cos) drawHat(p.cos.hat);
+  ctx.restore();
+  ctx.restore();
+
+  // 탱크 머리 위 이름표 (4인전에서 식별 용이)
+  if (!cutHalf && players.length > 2 && alive && !p.preview) {
+    ctx.save();
+    ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center';
+    const teamTag = G.mode === '2v2' ? (p.team === 0 ? '[블루] ' : '[레드] ') : '';
+    ctx.fillStyle = 'rgba(0,0,0,0.65)';
+    ctx.fillText(teamTag + p.name, p.x + 1, p.y - 44 * s + 1);
+    ctx.fillStyle = p.color;
+    ctx.fillText(teamTag + p.name, p.x, p.y - 44 * s);
+    ctx.restore();
+  }
+}
+
 function drawTank(p) {
+  if (p.seonBroken) return;
+  const cut = G.fields.find(f => f.type === 'seon' && f.target === p && f.t >= 0.52);
+  if (cut) return; // 절단 연출이 탱크 조각을 직접 그림
+  drawTankPart(p);
+}
+
+function drawProtractorHUD(p) {
   const s = p.stats.tankScale, tl = tankTilt(p), alive = p.alive, flash = p.hitFlash > 0;
   const base = alive ? p.color : '#3c3c3c';
   const hi = flash ? '#ffffff' : shade(base, 0.4), mid = flash ? '#f2f2f2' : base;
@@ -1809,7 +1892,11 @@ function drawWorld() {
   drawPoisons();
   drawBarrels();
   drawSatellite();
-  for (const p of players) { drawTank(p); drawDecor(p); drawAngelAura(p); drawArmorPlate(p); drawStickers(p); }
+  for (const p of players) {
+    drawTank(p);
+    const cutting = G.fields.some(f => f.type === 'seon' && f.target === p);
+    if (!cutting && !p.seonBroken) { drawDecor(p); drawAngelAura(p); drawArmorPlate(p); drawStickers(p); }
+  }
   for (const f of G.fields) drawField(f);
   drawSmokes();
   drawFx();
@@ -2292,12 +2379,63 @@ function drawCards() {
   }
 }
 
+function drawSeonOverlay() {
+  const active = G.fields.filter(f => f.type === 'seon' && f.t >= 0);
+  if (!active.length) return;
+
+  // 화면 전체 암전과 가로로 지나가는 흰 선은 카메라와 무관한 화면 좌표로 그림
+  ctx.save();
+  for (const f of active) {
+    const t = f.t;
+    const dark = 0.96 * clamp(t / 0.34, 0, 1);
+    ctx.fillStyle = `rgba(0,0,0,${dark})`;
+    ctx.fillRect(0, 0, W, H);
+
+    if (t >= 0.28) {
+      const k = clamp((t - 0.28) / 0.28, 0, 1);
+      const y = H * 0.5;
+      const left = W * k;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = 'rgba(235,245,255,0.20)';
+      ctx.fillRect(left - 24, y - 18, 48, 36);
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.fillRect(left - 2, y - 2, 4, 4);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fillRect(0, y - 1, left, 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(0, y - 7, W, 14);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    if (t > 1.18) {
+      ctx.globalAlpha = clamp((1.62 - t) / 0.35, 0, 1);
+      ctx.textAlign = 'center';
+      ctx.font = `900 30px ${FONT}`;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('MYTHIC STRIKE', W / 2, H * 0.5 + 74);
+      ctx.globalAlpha = 1;
+    }
+  }
+  ctx.restore();
+
+  // 암전 위에 절단된 탱크 조각을 다시 그려 분리되는 모습이 확실히 보이게 함
+  ctx.save();
+  applyCamera();
+  for (const f of active) {
+    if (f.t < 0.52 || !f.target) continue;
+    const spread = 26 * clamp((f.t - 0.52) / 0.42, 0, 1);
+    drawTankPart(f.target, -1, spread);
+    drawTankPart(f.target, 1, spread);
+  }
+  ctx.restore();
+}
+
 function draw() {
   ctx.clearRect(0, 0, W, H);
   ctx.save();
   if (G.shake > 0) ctx.translate(fxRand(-1, 1) * G.shake, fxRand(-1, 1) * G.shake);
   drawWorld();
   ctx.restore();
+  drawSeonOverlay();
   drawNukeWarning();
   drawNukeFx();
   if (G.screenFlash > 0.01) { ctx.fillStyle = `rgba(255,250,235,${G.screenFlash})`; ctx.fillRect(0, 0, W, H); }
