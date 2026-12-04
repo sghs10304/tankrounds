@@ -120,7 +120,8 @@ function drawChoices(p, boost = false) {
   }
   // 신화 '선': 카드 한 장당 1% 독립 확률. 4장 선택창 기준 최소 한 장 등장 확률은 약 3.94%.
   const mythicSlots = choices.map((id, i) => id !== 'seon' && rarityOf(id) !== 'legend' ? i : -1).filter(i => i >= 0);
-  if (boost && !maxed.includes('seon') && mythicSlots.length && RNG.next() < 1 - Math.pow(0.99, mythicSlots.length)) {
+  const seonRate = Math.min(1, 0.01 * devMul(p, 'seon'));
+  if (boost && !maxed.includes('seon') && mythicSlots.length && RNG.next() < 1 - Math.pow(1 - seonRate, mythicSlots.length)) {
     choices[mythicSlots[(RNG.next() * mythicSlots.length) | 0]] = 'seon';
   }
   p.legendDry = hasLegend() ? 0 : p.legendDry + 1;
