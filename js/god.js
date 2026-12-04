@@ -214,6 +214,19 @@ el('adm-award').onclick = async () => {
   try { const n = await rpc('admin_award_top'); el('adm-msg').textContent = `✅ 새로 ${n}개 칭호를 부여했어요. 해당 유저가 접속하면 팝업이 떠요.`; Sfx.synergy(); }
   catch (e) { el('adm-msg').textContent = '⚠️ 부여하지 못했어요. (관리자 로그인 필요)'; }
 };
+el('adm-devtools').onclick = async () => {
+  const box = el('adm-dev'); box.textContent = '불러오는 중...';
+  try {
+    const rows = await rpc('admin_get_devtools');
+    if (!rows || !rows.length) { box.textContent = '감지 기록이 없어요.'; return; }
+    box.replaceChildren(...rows.map(r => {
+      const d = document.createElement('div');
+      const t = new Date(r.last_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' });
+      d.textContent = `${r.verified ? '✅' : '❔'} ${r.nick || '(이름 없음)'} · Lv${r.level ?? '?'} · ID ${r.pid} · ${r.times}회 · 마지막 ${t}`;
+      return d;
+    }));
+  } catch (e) { box.textContent = '⚠️ 불러오지 못했어요. (관리자 로그인 필요)'; }
+};
 el('god-codex-all').onclick = () => { Profile.codex = CARD_POOL.slice(); godCommit('✅ 도감을 전부 해금했어요.'); };
 el('god-codex-reset').onclick = () => { Profile.codex = []; Profile.favs = []; godCommit('도감을 초기화했어요.'); };
 el('god-reset').onclick = () => {

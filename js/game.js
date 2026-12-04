@@ -1322,6 +1322,7 @@ function pickCard(i, fromRemote = false) {
 }
 
 function update(raw) {
+  if (typeof DevGuard !== 'undefined' && DevGuard.locked) return; // 개발자 도구 감지 중에는 게임 정지
   if (G.challenge) challengeTick();
   G.slowmo = Math.max(0, G.slowmo - raw);
   if (G.nukeFx) { G.nukeFx.t += raw; if (G.nukeFx.t >= G.nukeFx.dur) G.nukeFx = null; }
