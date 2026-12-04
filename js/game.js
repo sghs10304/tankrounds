@@ -132,7 +132,7 @@ function resetPlayersForRound() {
     p.y = g.y; p.tilt = g.tilt; p.vx = 0; p.vy = 0; p.air = false; p.lastX = p.x;
     p.roundMaxHp = getRoundMaxHp(p);
     p.hp = p.roundMaxHp; p.hpLag = p.hp;
-    p.alive = true; p.charging = false; p.charge = 0; p.chargeT = 0;
+    p.alive = true; p.lineHide = false; p.charging = false; p.charge = 0; p.chargeT = 0;
     p.hitFlash = 0; p.recoil = 0; p.angle = p.startAngle; p.side = p.startAngle < 90 ? 1 : -1;
     p.lastShotAngle = null; p.lastShotPower = null; p.dmgBoost = 1; p.radiusBoost = 1; p.bonusShots = 0;
     p.turnDmgTaken = 0;
@@ -1499,6 +1499,7 @@ function drawArmorPlate(p) {
 }
 
 function drawTank(p) {
+  if (p.lineHide && !p.alive && !p._half) return; // 「선」에 잘린 탱크는 잔해 대신 두 동강 연출만
   const s = p.stats.tankScale, tl = tankTilt(p), alive = p.alive, flash = p.hitFlash > 0;
   const base = alive ? p.color : '#3c3c3c';
   const hi = flash ? '#ffffff' : shade(base, 0.4), mid = flash ? '#f2f2f2' : base;
@@ -2138,7 +2139,12 @@ function getCardFace(id, have) {
     frame = x.createLinearGradient(0, 0, CARD_W, CARD_H);
     ['#fff8c4', '#ffb300', '#fff3a0', '#c77800', '#ffe566'].forEach((c, i) => frame.addColorStop(i / 4, c));
   }
-  x.strokeStyle = frame; x.lineWidth = grade === 'legend' ? 10 : grade === 'epic' ? 7 : 4; roundPath(x, 2, 2, CARD_W - 4, CARD_H - 4, 22); x.stroke();
+  if (grade === 'mythic') { // 신화: 검은 바탕에 흰 이중 테두리
+    x.fillStyle = 'rgba(0,0,0,0.55)'; roundPath(x, 0, 0, CARD_W, CARD_H, 24); x.fill();
+    frame = '#ffffff'; x.shadowColor = '#ffffff'; x.shadowBlur = 14;
+  }
+  x.strokeStyle = frame; x.lineWidth = grade === 'mythic' ? 9 : grade === 'legend' ? 10 : grade === 'epic' ? 7 : 4; roundPath(x, 2, 2, CARD_W - 4, CARD_H - 4, 22); x.stroke();
+  x.shadowBlur = 0;
   x.strokeStyle = 'rgba(255,255,255,0.18)'; x.lineWidth = 1.5; roundPath(x, 10, 10, CARD_W - 20, CARD_H - 20, 17); x.stroke();
   // 분류 배지
   const tag = d.cat + (d.curse ? '  ⚠ 하이리스크' : '');
@@ -2151,10 +2157,15 @@ function getCardFace(id, have) {
   roundPath(x, mid - 82, 196, 164, 28, 14); x.fill();
   x.fillStyle = rar.color; x.fillText(`${'★'.repeat(rar.stars)} ${rar.name}`, mid, 216);
   // 아이콘
-  x.font = `108px ${FONT}`; x.fillStyle = '#fff'; x.fillText(d.icon, mid, 170);
+  if (id === 'line') { // 선: 아이콘 대신 아트 영역을 가르는 흰 선
+    x.save(); roundPath(x, 14, 14, CARD_W - 28, 214, 16); x.clip();
+    x.shadowColor = '#fff'; x.shadowBlur = 22; x.fillStyle = '#fff'; x.fillRect(mid - 2.5, 0, 5, 240);
+    x.shadowBlur = 0; x.globalAlpha = 0.25; x.fillRect(mid - 14, 0, 28, 240); x.restore();
+  } else { x.font = `108px ${FONT}`; x.fillStyle = '#fff'; x.fillText(d.icon, mid, 170); }
   // 이름 리본
-  x.fillStyle = d.color;
+  x.fillStyle = id === 'line' ? '#101018' : d.color;
   x.beginPath(); x.moveTo(8, 238); x.lineTo(CARD_W - 8, 238); x.lineTo(CARD_W - 28, 266); x.lineTo(CARD_W - 8, 294); x.lineTo(8, 294); x.lineTo(28, 266); x.closePath(); x.fill();
+  if (id === 'line') { x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke(); }
   x.font = `900 30px ${FONT}`; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,0.65)'; x.lineJoin = 'round';
   x.strokeText(d.name, mid, 277); x.fillStyle = '#fff'; x.fillText(d.name, mid, 277);
   // 설명 (폭이 넘치면 자동 축소)
@@ -2215,6 +2226,7 @@ function drawCards() {
   ctx.font = `18px ${FONT}`; ctx.fillStyle = '#c8ccec';
   ctx.fillText(G.pity ? '🌟 오랜 기다림 끝에... 전설 카드 보장!' : G.deal ? '😈 악마의 거래 등장! 대가를 치르면 전설 카드를 얻습니다 (대가는 계속 유지)' : '특정 카드 2종을 조합하면 강력한 [시너지]가 각성합니다! · 중첩할수록 효과 진화', W / 2, 138);
 
+  if (G.choices.includes('line') && !picking) { ctx.fillStyle = `rgba(0,0,0,${0.6 * clamp(G.stateT / 0.35, 0, 1)})`; ctx.fillRect(-200, -200, W + 400, H + 400); }
   const counts = countCards(loser);
   for (let i = 0; i < G.choices.length; i++) {
     const id = G.choices[i], d = CARD_DEFS[id];
@@ -2222,7 +2234,15 @@ function drawCards() {
     // 등장 애니메이션: 순서대로 아래에서 올라오며 뒤집힘
     const k = picking ? 1 : clamp((G.stateT - i * 0.09) / 0.38, 0, 1);
     const ease = 1 - (1 - k) ** 3;
-    let sc = sel ? 1.06 : 0.97, alpha = ease, lift = sel ? -10 + Math.sin(G.time * 3) * 4 : 0;
+    // 신화: 위에서 묵직하게 떨어져 두 번 튕김 + 착지 순간 번쩍
+    const myth = rarityOf(id) === 'mythic';
+    const mk = myth && !picking ? clamp((G.stateT - 0.45 - i * 0.09) / 0.85, 0, 1) : 1;
+    const mb = mk < 0.364 ? 7.5625 * mk * mk : mk < 0.727 ? 7.5625 * (mk - 0.545) ** 2 + 0.75 : mk < 0.909 ? 7.5625 * (mk - 0.818) ** 2 + 0.9375 : 7.5625 * (mk - 0.955) ** 2 + 0.984;
+    if (myth && !picking) {
+      if (G.stateT < 0.05) G._mythFx = false;
+      if (mk >= 0.36 && !G._mythFx) { G._mythFx = true; G.screenFlash = Math.max(G.screenFlash, 0.9); G.shake = Math.max(G.shake, 26); Sfx.nuke(); }
+    }
+    let sc = sel ? 1.06 : 0.97, alpha = myth ? (mk > 0 || picking ? 1 : 0) : ease, lift = sel ? -10 + Math.sin(G.time * 3) * 4 : 0;
     if (picking) {
       if (i === G.picked) sc = 1.06 + 0.16 * Math.min(1, G.stateT / 0.35);
       else { alpha = Math.max(0, 1 - G.stateT * 3); lift = G.stateT * 160; }
@@ -2233,8 +2253,13 @@ function drawCards() {
     const flip = G.rerollFx && G.rerollFx.i === i ? clamp((G.time - G.rerollFx.at) / 0.35, 0.04, 1) : 1;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(cardCenterX(i), CARD_Y + CARD_H / 2 + lift + (1 - ease) * 220);
-    ctx.scale(sc * Math.max(0.05, ease) * flip, sc);
+    if (myth && mk > 0 && mk < 1) { // 떨어지는 동안 위로 길게 남는 흰 선
+      ctx.save(); const ty = CARD_Y - (1 - mb) * 1100;
+      const lg = ctx.createLinearGradient(0, ty - 700, 0, ty); lg.addColorStop(0, 'rgba(255,255,255,0)'); lg.addColorStop(1, 'rgba(255,255,255,0.9)');
+      ctx.fillStyle = lg; ctx.fillRect(cardCenterX(i) - 3, ty - 700, 6, 700); ctx.restore();
+    }
+    ctx.translate(cardCenterX(i), CARD_Y + CARD_H / 2 + lift + (myth ? -(1 - mb) * 1100 : (1 - ease) * 220));
+    ctx.scale(sc * (myth ? 1 : Math.max(0.05, ease)) * flip, sc);
     const L = -CARD_W / 2, T = -CARD_H / 2;
     if (sel) {
       ctx.globalAlpha = alpha * (0.65 + 0.25 * Math.sin(G.time * 5));

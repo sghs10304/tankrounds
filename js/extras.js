@@ -9,9 +9,11 @@ const RARITY = {
   common: { name: '일반', color: '#b0bec5', stars: 1, weight: 32 },
   rare: { name: '희귀', color: '#40c4ff', stars: 2, weight: 28 },
   epic: { name: '영웅', color: '#e040fb', stars: 3, weight: 20 },
-  legend: { name: '전설', color: '#ffca28', stars: 4, weight: 20 }
+  legend: { name: '전설', color: '#ffca28', stars: 4, weight: 20 },
+  mythic: { name: '신화', color: '#ffffff', stars: 5, weight: 0 } // 선택창 슬롯마다 1% (drawChoices) · 일반 뽑기에는 안 섞임
 };
 const RARITY_LIST = {
+  mythic: ['line'],
   common: ['bouncer', 'giant', 'heavy', 'bee', 'firework', 'banana', 'chicken', 'snowball', 'linebomb', 'popcorn'],
   rare: ['cluster', 'poison', 'armor', 'knockback', 'meteor', 'sawblade', 'chainbomb', 'echo', 'carpet', 'tesla', 'pinball', 'sticker', 'hallabong', 'smoke'],
   epic: ['airstrike', 'homing', 'burst', 'blackhole', 'glass', 'leech', 'phoenix', 'volcano', 'lightning', 'buckshot', 'jackpot', 'mirror', 'hammer', 'train', 'reaper', 'pineapple', 'supernova', 'crescendo', 'laserwire', 'prism', 'timestop', 'spiral', 'thief', 'bounty', 'gamble'],
@@ -31,6 +33,7 @@ const DEAL_CHANCE = 0.05;
 // 선택창에 전설이 1장 섞일 확률 (악마의 거래·보장까지 합치면 약 20%)
 const LEGEND_SCREEN_CHANCE = 0.12;
 const LEGEND_AGAIN_BONUS = 0.1; // 가진 전설(1장)이 다시 나올 추가 확률
+const MYTHIC_CHANCE = 0.01; // 카드 1장당 신화 등장 확률
 const LEGEND_PITY = 8; // 전설이 없는 선택창이 이만큼 이어지면 다음에 1장 보장
 
 // 패배자 컴백 보너스 확률 (합계 100)
@@ -55,7 +58,7 @@ function applyDevStart() {
 function rollCard(exclude, boost = false, allowLegend = false, owned = {}, player = null) {
   const favs = player ? favsOf(player) : [];
   const entries = Object.keys(RARITY)
-    .filter(k => k !== 'legend' || allowLegend)
+    .filter(k => k !== 'mythic' && (k !== 'legend' || allowLegend))
     .map(k => { const t = devRates(player); return [k, t && t.tier[k] != null ? t.tier[k] : boost ? COMEBACK_WEIGHTS[k] : RARITY[k].weight]; });
   if (!entries.some(e => e[1] > 0)) entries.forEach(e => { e[1] = 1; });
   let roll = RNG.next() * entries.reduce((sum, e) => sum + e[1], 0), tier = 'common';
@@ -64,7 +67,7 @@ function rollCard(exclude, boost = false, allowLegend = false, owned = {}, playe
     roll -= weight;
   }
   let list = RARITY_LIST[tier].filter(id => !exclude.includes(id));
-  if (!list.length) list = CARD_POOL.filter(id => !exclude.includes(id) && rarityOf(id) !== 'legend');
+  if (!list.length) list = CARD_POOL.filter(id => !exclude.includes(id) && rarityOf(id) !== 'legend' && rarityOf(id) !== 'mythic');
   const weights = list.map(id => {
     const base = owned[id] ? OWNED_WEIGHT[rarityOf(id)] : 1;
     return (favs.includes(id) ? Math.max(base * 1.15, player.favW || FAV_WEIGHT) : base) * devMul(player, id);
@@ -115,6 +118,11 @@ function drawChoices(p, boost = false) {
     if (again.length && RNG.next() < LEGEND_AGAIN_BONUS) {
       choices[(RNG.next() * count) | 0] = again[(RNG.next() * again.length) | 0];
     }
+  }
+  // 신화 「선」: 슬롯마다 1% (4장 중 1장 이상 약 3.94%) · 이미 가졌으면 안 나옴
+  const haveLine = countCards(p).line > 0;
+  for (let i = 0; i < count; i++) {
+    if (RNG.next() < MYTHIC_CHANCE && !haveLine && !choices.includes('line') && RARITY_LIST.mythic.includes('line')) choices[i] = 'line';
   }
   p.legendDry = hasLegend() ? 0 : p.legendDry + 1;
   return { choices, deal };

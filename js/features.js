@@ -467,7 +467,7 @@ const HELP_LINES = [
 ];
 const CODEX_COLS = 6, CODEX_ROWS = 3;
 
-const codexList = () => ['legend', 'epic', 'rare', 'common'].flatMap(k => RARITY_LIST[k]);
+const codexList = () => ['mythic', 'legend', 'epic', 'rare', 'common'].flatMap(k => RARITY_LIST[k]);
 const codexPages = () => Math.ceil(codexList().length / (CODEX_COLS * CODEX_ROWS));
 
 function activateMenu(mode) {
