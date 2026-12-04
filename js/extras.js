@@ -33,7 +33,7 @@ const DEAL_CHANCE = 0.05;
 // 선택창에 전설이 1장 섞일 확률 (악마의 거래·보장까지 합치면 약 20%)
 const LEGEND_SCREEN_CHANCE = 0.12;
 const LEGEND_AGAIN_BONUS = 0.1; // 가진 전설(1장)이 다시 나올 추가 확률
-const MYTHIC_CHANCE = 0.01; // 카드 1장당 신화 등장 확률
+const MYTHIC_CHANCE = 0.001; // 카드 1장당 신화 등장 확률 (0.1%)
 const LEGEND_PITY = 8; // 전설이 없는 선택창이 이만큼 이어지면 다음에 1장 보장
 
 // 패배자 컴백 보너스 확률 (합계 100)
@@ -119,7 +119,7 @@ function drawChoices(p, boost = false) {
       choices[(RNG.next() * count) | 0] = again[(RNG.next() * again.length) | 0];
     }
   }
-  // 신화 「선」: 슬롯마다 1% (4장 중 1장 이상 약 3.94%) · 이미 가졌으면 안 나옴
+  // 신화 「선」: 슬롯마다 0.1% (4장 중 1장 이상 약 0.4%) · 이미 가졌으면 안 나옴
   const haveLine = countCards(p).line > 0;
   for (let i = 0; i < count; i++) {
     if (RNG.next() < MYTHIC_CHANCE && !haveLine && !choices.includes('line') && RARITY_LIST.mythic.includes('line')) choices[i] = 'line';

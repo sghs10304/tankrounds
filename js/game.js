@@ -132,7 +132,7 @@ function resetPlayersForRound() {
     p.y = g.y; p.tilt = g.tilt; p.vx = 0; p.vy = 0; p.air = false; p.lastX = p.x;
     p.roundMaxHp = getRoundMaxHp(p);
     p.hp = p.roundMaxHp; p.hpLag = p.hp;
-    p.alive = true; p.lineHide = false; p.charging = false; p.charge = 0; p.chargeT = 0;
+    p.alive = true; p.lineHide = false; p.ownTurns = 0; p.charging = false; p.charge = 0; p.chargeT = 0;
     p.hitFlash = 0; p.recoil = 0; p.angle = p.startAngle; p.side = p.startAngle < 90 ? 1 : -1;
     p.lastShotAngle = null; p.lastShotPower = null; p.dmgBoost = 1; p.radiusBoost = 1; p.bonusShots = 0;
     p.turnDmgTaken = 0;
@@ -280,7 +280,7 @@ function beginTurn(i, forcedWind = null, forcedSeed = null) {
   const p = players[i];
   G.ghost = !p.alive;
   G.orbital = null;
-  if (!G.ghost) G.turnCount++;
+  if (!G.ghost) { G.turnCount++; p.ownTurns = (p.ownTurns || 0) + 1; } // ownTurns: 이 라운드에서 내가 맞은 내 턴 수
   G.wind = forcedWind !== null ? forcedWind : Math.round(rand(-MAX_WIND, MAX_WIND) * 10) / 10;
   for (const pl of players) pl.turnDmgTaken = 0;
 
