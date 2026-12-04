@@ -22,7 +22,50 @@ function returnLoans(p) {
   p.loans = [];
   p.stats = buildStats(p);
 }
-// 직접 맞힌 적 (없으면 폭발 중심에 아주 가까운 적)
+/* ---------------------------- 신화: 선 ---------------------------- */
+function hookSeon(shell, hit, owner) {
+  if (!shell || !hit || hit.type !== 'tank' || shell.child || shell.seonTriggered) return false;
+  const target = hit.tank;
+  if (!target || target === owner || !target.alive || !isHostile(owner, target) || !(owner.stats.seon > 0)) return false;
+  if (!legendOnce({ shell }, 'seon')) return false;
+
+  shell.seonTriggered = true;
+  shell.dead = true;
+  G.fields.push({
+    type: 'seon', x: target.x, y: target.y, owner, target,
+    t: 0, focus: true, done: {}
+  });
+  G.shake = Math.max(G.shake, 16);
+  Sfx.nuke();
+  return true;
+}
+
+function updateSeon(f) {
+  if (!f.target) return false;
+
+  // 연출 중 대상이 움직이거나 밀려나지 않도록 위치를 고정
+  if (f.t < 1.02 && f.target.alive) {
+    f.target.x = f.x;
+    f.target.y = f.y;
+    f.target.vx = 0;
+    f.target.vy = 0;
+    f.target.air = false;
+  }
+
+  if (f.t >= 1.02 && !f.done.kill) {
+    f.done.kill = true;
+    f.target.phoenixCharges = 0;
+    damageTank(f.target, Math.max(1000, f.target.hp * 4 + 100), '#ffffff', f.owner, true);
+    f.target.seonBroken = true;
+  }
+  return f.t < 1.62;
+}
+
+function drawSeon() {
+  // 실제 화면 연출은 game.js의 drawSeonOverlay에서 화면 좌표로 처리
+}
+
+ // 직접 맞힌 적 (없으면 폭발 중심에 아주 가까운 적)
 function directFoe(c, owner) {
   const h = c.hit;
   if (h && h.type === 'tank' && h.tank && h.tank !== owner && h.tank.alive && isHostile(owner, h.tank)) return h.tank;
@@ -406,7 +449,8 @@ Object.assign(LEGEND_FIELDS, {
   kraken: { update: updateKraken, draw: drawKraken },
   trident: { update: updateTrident, draw: drawTrident },
   eclipse: { update: updateEclipse, draw: drawEclipse },
-  trex: { update: updateTrex, draw: drawTrex }
+  trex: { update: updateTrex, draw: drawTrex },
+  seon: { update: updateSeon, draw: drawSeon }
 });
 
 /* ---------------------------- 카드 정의 ---------------------------- */
@@ -418,7 +462,8 @@ const NEW_CARDS2 = {
   kraken: newCard('🐙', '크라켄', '크라켄', '전설 병기', '#ab47bc', ['땅에서 촉수 5개가 솟구쳐 적을 붙잡아 내리꽂음', '직격 시 적 체력 약 45~50%'], 'kraken', { onExplode: hookKraken }),
   trident: newCard('🔱', '포세이돈의 삼지창', '삼지창', '전설 병기', '#26c6da', ['착탄 지점에 삼지창이 내리꽂히고 양옆에서 물기둥이 솟음 (범위 좁음)', '맞은 적은 체력 약 30% 피해 + 다음 턴 이동 불가'], 'trident', { onExplode: hookTrident }),
   eclipse: newCard('🌑', '일식', '일식', '전설 병기', '#ffb300', ['하늘이 어두워지고 착탄 지점에서 적 쪽으로 빛기둥 4개가 줄지어 내리꽂힘', '기둥마다 체력 약 20% · 착탄 지점이 어긋나면 빗나감'], 'eclipse', { onExplode: hookEclipse }),
-  trex: newCard('🦖', '티라노', '티라노', '전설 병기', '#7cb342', ['티라노가 달려와 적을 물어 근처로 던짐', '적 체력 약 46% · 지나간 자리는 쿵쿵 흔들림'], 'trex', { onExplode: hookTrex })
+  trex: newCard('🦖', '티라노', '티라노', '전설 병기', '#7cb342', ['티라노가 달려와 적을 물어 근처로 던짐', '적 체력 약 46% · 지나간 자리는 쿵쿵 흔들림'], 'trex', { onExplode: hookTrex }),
+  seon: newCard('╱', '선', '선', '신화 필살기', '#d9e0e8', ['적 탱크 직접 명중 시 암전과 함께 두 동강 파괴', '지면·폭발 범위 피해에는 발동하지 않음'], 'seon', { onImpact: hookSeon })
 };
 Object.assign(CARD_DEFS, NEW_CARDS2);
 CARD_POOL.push(...Object.keys(NEW_CARDS2));
