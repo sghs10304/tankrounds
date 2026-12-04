@@ -59,14 +59,14 @@ function drawSeon(f) {
   if (t >= 0.28) {
     const k = clamp((t - 0.28) / 0.28, 0, 1);
     const y = H * 0.5;
-    const left = -W + (W * 2) * k;
+    const left = W * k;
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = 'rgba(235,245,255,0.20)';
     ctx.fillRect(left - 24, y - 18, 48, 36);
     ctx.fillStyle = 'rgba(255,255,255,0.95)';
     ctx.fillRect(left - 2, y - 2, 4, 4);
     ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.fillRect(0, y - 1, W, 2);
+    ctx.fillRect(0, y - 1, left, 2);
     ctx.fillStyle = 'rgba(255,255,255,0.18)';
     ctx.fillRect(0, y - 7, W, 14);
   }
