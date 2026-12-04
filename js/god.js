@@ -28,7 +28,7 @@ function renderGod() {
   el('god-xp').value = Profile.xp;
   for (const key of GOD_FIELDS) el('god-' + key).value = Profile.god[key];
   const pick = el('god-start-pick');
-  if (!pick.options.length) pick.replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(b))).map(id => {
+  if (!pick.options.length) pick.replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend', 'mythic'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend', 'mythic'].indexOf(rarityOf(b))).map(id => {
     const o = document.createElement('option'); o.value = id; o.textContent = `${CARD_DEFS[id].icon} ${CARD_DEFS[id].name} (${RARITY[rarityOf(id)].name})`; return o;
   }));
   el('god-start-list').replaceChildren(...Profile.god.startCards.map((id, i) => {
@@ -39,7 +39,7 @@ function renderGod() {
   const rt = Profile.god.rates;
   for (const k of ['common', 'rare', 'epic']) el('god-r-' + k).value = rt.tier[k] ?? '';
   el('god-r-legend').value = rt.legend ?? '';
-  el('god-rate-cards').replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(b))).map(id => {
+  el('god-rate-cards').replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend', 'mythic'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend', 'mythic'].indexOf(rarityOf(b))).map(id => {
     const row = document.createElement('div'), label = document.createElement('label'), input = document.createElement('input');
     row.className = 'god-row';
     label.textContent = `${CARD_DEFS[id].icon} ${CARD_DEFS[id].name} (${RARITY[rarityOf(id)].name})`; label.htmlFor = 'god-rc-' + id;
@@ -138,7 +138,7 @@ async function loadAdminCards() {
 function drawAdminCards() {
   const off = new Set(Live.disabled || DEFAULT_DISABLED);
   el('adm-card-count').textContent = `꺼진 카드 ${off.size}장 (한 등급은 최소 ${MIN_PER_RARITY}장이 켜져 있어야 적용돼요)`;
-  el('adm-cards').replaceChildren(...['legend', 'epic', 'rare', 'common'].map(grade => make('div', 'adm-grade', null,
+  el('adm-cards').replaceChildren(...['mythic', 'legend', 'epic', 'rare', 'common'].map(grade => make('div', 'adm-grade', null,
     make('b', '', RARITY[grade].name),
     make('div', 'hub-row', null, ...FULL_RARITY[grade].map(id => {
       const d = CARD_DEFS[id], isOff = off.has(id);
@@ -197,7 +197,7 @@ godModal.querySelectorAll('[data-xp]').forEach(b => {
 for (const key of GOD_FIELDS) {
   el('god-' + key).onchange = () => { Profile.god[key] = el('god-' + key).value; godCommit(); };
 }
-for (const k of ['common', 'rare', 'epic', 'legend']) {
+for (const k of ['common', 'rare', 'epic', 'legend', 'mythic']) {
   el('god-r-' + k).onchange = () => {
     const v = el('god-r-' + k).value, r = Profile.god.rates;
     if (k === 'legend') r.legend = v === '' ? null : Number(v); else if (v === '') delete r.tier[k]; else r.tier[k] = Number(v);
