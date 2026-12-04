@@ -39,7 +39,7 @@ function renderGod() {
   const rt = Profile.god.rates;
   for (const k of ['common', 'rare', 'epic']) el('god-r-' + k).value = rt.tier[k] ?? '';
   el('god-r-legend').value = rt.legend ?? '';
-  el('god-rate-cards').replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(b))).map(id => {
+  el('god-rate-cards').replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend', 'mythic'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend', 'mythic'].indexOf(rarityOf(b))).map(id => {
     const row = document.createElement('div'), label = document.createElement('label'), input = document.createElement('input');
     row.className = 'god-row';
     label.textContent = `${CARD_DEFS[id].icon} ${CARD_DEFS[id].name} (${RARITY[rarityOf(id)].name})`; label.htmlFor = 'god-rc-' + id;
