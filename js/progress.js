@@ -31,22 +31,97 @@ const RANKS = [
   { min: 30, name: '에메랄드', color: '#00e676', dark: '#00512a', flame: ['#00c853', '#b9f6ca'] },
   { min: 50, name: '다이아', color: '#18ffff', dark: '#005b66', flame: ['#00b0ff', '#e0ffff'] },
   { min: 75, name: '마왕 자수정', color: '#e040fb', dark: '#4a0063', flame: ['#6200ea', '#ff80ab'] },
-  { min: 100, name: '신화', color: '#ffffff', dark: '#2a0b3d', flame: ['#ff1744', '#ffea00'], rainbow: true }
+  { min: 100, name: '신화', color: '#ffffff', dark: '#2a0b3d', flame: ['#ff1744', '#ffea00'], rainbow: true },
+  // Lv.100 이후: 후광 · 별 궤도 · 번개 · 날개와 왕관까지 점점 화려해짐
+  { min: 125, name: '천상', color: '#fff3b0', dark: '#4a3800', flame: ['#ffd54f', '#ffffff'], hue: [48, 8, 2.2], fx: 'halo' },
+  { min: 150, name: '나락의 군주', color: '#ff1744', dark: '#12000a', flame: ['#d50000', '#7c4dff'], hue: [345, 22, 3], fx: 'abyss' },
+  { min: 175, name: '성운', color: '#80d8ff', dark: '#050a2e', flame: ['#536dfe', '#ea80fc'], hue: [245, 55, 1.4], fx: 'cosmos' },
+  { min: 200, name: '태초의 신', color: '#ffffff', dark: '#1a0030', flame: ['#ff1744', '#ffea00'], rainbow: true, fx: 'omega' }
 ];
 const rankOf = level => RANKS.filter(r => level >= r.min).pop();
-const rankColor = r => r.rainbow ? `hsl(${(G.time * 140) % 360},100%,70%)` : r.color;
+const hueCol = (r, l = 62, off = 0) => `hsl(${(r.hue[0] + Math.sin(G.time * r.hue[2] + off) * r.hue[1] + 360) % 360},100%,${l}%)`;
+const rankColor = r => r.rainbow ? `hsl(${(G.time * 140) % 360},100%,70%)` : r.hue ? hueCol(r, 68) : r.color;
+const fxCol = (r, l, off = 0) => r.rainbow ? `hsl(${(G.time * 140 + off * 40) % 360},100%,${l}%)` : hueCol(r, l, off);
+// 배지 뒤에 깔리는 효과: 빛무리 · 광선 · 날개 · 후광
+function drawRankFxBack(r, x, y, s) {
+  if (!r.fx) return;
+  const t = G.time;
+  ctx.save(); ctx.translate(x, y);
+  ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(0, 0, s * 0.3, 0, 0, s * (r.fx === 'omega' ? 2.6 : 2.0));
+  g.addColorStop(0, fxCol(r, 60)); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.globalAlpha = 0.38 + 0.12 * Math.sin(t * 3); ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, s * 2.6, 0, 7); ctx.fill();
+  ctx.globalAlpha = 1;
+  if (r.fx === 'omega') {
+    ctx.globalAlpha = 0.28;
+    for (let i = 0; i < 14; i++) {
+      const a = t * 0.5 + i * Math.PI * 2 / 14;
+      ctx.fillStyle = fxCol(r, 65, i * 0.5);
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a - 0.07) * s * 3.1, Math.sin(a - 0.07) * s * 3.1);
+      ctx.lineTo(Math.cos(a + 0.07) * s * 3.1, Math.sin(a + 0.07) * s * 3.1); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  if (r.fx === 'omega') { // 날개
+    for (const sd of [-1, 1]) for (let k = 0; k < 4; k++) {
+      const fl = Math.sin(t * 3 + k * 0.6) * s * 0.07;
+      ctx.beginPath(); ctx.moveTo(sd * s * 0.7, -s * 0.15 + k * s * 0.17);
+      ctx.quadraticCurveTo(sd * s * (1.5 + k * 0.3), -s * (1.2 - k * 0.38) + fl, sd * s * (2.1 + k * 0.1), -s * (0.55 - k * 0.38) + fl);
+      ctx.quadraticCurveTo(sd * s * 1.35, s * (0.05 + k * 0.12), sd * s * 0.7, s * (0.2 + k * 0.17));
+      ctx.fillStyle = `hsla(${(t * 90 + k * 25) % 360},100%,${88 - k * 6}%,0.85)`; ctx.fill();
+      ctx.strokeStyle = '#fff8e1'; ctx.lineWidth = Math.max(1, s * 0.05); ctx.stroke();
+    }
+  }
+  if (r.fx === 'halo' || r.fx === 'omega') { // 후광
+    ctx.strokeStyle = fxCol(r, 78); ctx.lineWidth = Math.max(1.5, s * 0.13);
+    ctx.beginPath(); ctx.ellipse(0, -s * 1.25, s * 0.82, s * 0.2, 0, 0, 7); ctx.stroke();
+  }
+  ctx.restore();
+}
+// 배지 앞에 그려지는 효과: 궤도 별 · 번개 · 왕관
+function drawRankFxFront(r, x, y, s) {
+  if (!r.fx) return;
+  const t = G.time, n = r.fx === 'omega' ? 5 : r.fx === 'cosmos' ? 4 : 3;
+  ctx.save();
+  for (let i = 0; i < n; i++) {
+    const a = t * (r.fx === 'abyss' ? -1.8 : 1.3) + i * Math.PI * 2 / n;
+    ctx.fillStyle = fxCol(r, 82, i);
+    starShape(x + Math.cos(a) * s * 1.55, y + Math.sin(a) * s * 0.62, Math.max(2, s * 0.17), t * 2 + i);
+  }
+  if (r.fx === 'abyss' && Math.sin(t * 13) > 0.25) { // 번개
+    ctx.strokeStyle = '#f3d1ff'; ctx.lineWidth = Math.max(1, s * 0.07); ctx.beginPath();
+    for (const sd of [-1, 1]) {
+      let px = x + sd * s * 0.9, py = y - s * 0.5; ctx.moveTo(px, py);
+      for (let k = 1; k <= 4; k++) { px += sd * s * 0.28; py += s * 0.28 * (k % 2 ? 1.2 : -0.3) + Math.sin(t * 40 + k * sd) * s * 0.1; ctx.lineTo(px, py); }
+    }
+    ctx.stroke();
+  }
+  if (r.fx === 'omega') { // 왕관
+    const cy = y - s * 1.0;
+    ctx.beginPath(); ctx.moveTo(x - s * 0.6, cy);
+    for (let k = 0; k < 5; k++) { ctx.lineTo(x - s * 0.6 + k * s * 0.3, cy - s * (k % 2 ? 0.28 : 0.52)); ctx.lineTo(x - s * 0.6 + (k + 0.5) * s * 0.3, cy - s * 0.1); }
+    ctx.lineTo(x + s * 0.6, cy); ctx.closePath();
+    ctx.fillStyle = '#ffd740'; ctx.fill(); ctx.strokeStyle = '#fff8e1'; ctx.lineWidth = Math.max(1, s * 0.05); ctx.stroke();
+    ctx.fillStyle = fxCol(r, 60, 2); ctx.beginPath(); ctx.arc(x, cy - s * 0.22, s * 0.09, 0, 7); ctx.fill();
+  }
+  ctx.restore();
+}
 
 function drawFlames(x, y, w, r, size) {
   const n = Math.max(2, Math.round(w / 22));
   for (let i = 0; i < n; i++) {
     const fx = x + (i + 0.5) * w / n, h = size * (0.55 + 0.45 * Math.abs(Math.sin(G.time * 9 + i * 1.9)));
-    ctx.fillStyle = r.rainbow ? `hsl(${(G.time * 140 + i * 36) % 360},100%,60%)` : r.flame[i % 2];
+    ctx.fillStyle = r.rainbow ? `hsl(${(G.time * 140 + i * 36) % 360},100%,60%)` : r.hue ? hueCol(r, 55, i) : r.flame[i % 2];
     ctx.beginPath(); ctx.moveTo(fx - 5, y); ctx.quadraticCurveTo(fx - 4, y - h * 0.5, fx + Math.sin(G.time * 11 + i) * 3, y - h); ctx.quadraticCurveTo(fx + 5, y - h * 0.4, fx + 5, y); ctx.fill();
   }
 }
 // 방패 모양 계급장 (가운데에 레벨)
 function drawRankBadge(x, y, level, size) {
   const r = rankOf(level), s = size / 2;
+  drawRankFxBack(r, x, y, s);
   ctx.save();
   if (r.flame) drawFlames(x - s, y - s * 0.55, size, r, s * 1.2);
   ctx.beginPath();
@@ -57,6 +132,7 @@ function drawRankBadge(x, y, level, size) {
   ctx.font = `900 ${Math.round(size * (level >= 100 ? 0.36 : 0.52))}px ${FONT}`; ctx.textAlign = 'center';
   ctx.fillStyle = '#fff'; ctx.fillText(String(level), x, y + size * 0.19);
   ctx.restore();
+  drawRankFxFront(r, x, y, s);
 }
 // 체력바를 감싸는 계급 테두리
 function drawRankFrame(p, x, y, w, h) {
@@ -66,6 +142,7 @@ function drawRankFrame(p, x, y, w, h) {
   if (r.flame) drawFlames(x + 6, y - 1, 54, r, 12);
   ctx.strokeStyle = rankColor(r); ctx.lineWidth = r.min >= 15 ? 3.5 : 2.5;
   rr(x - 3, y - 3, w + 6, h + 6, (h + 6) / 2); ctx.stroke();
+  if (r.fx) for (let i = 0; i < 4; i++) { ctx.fillStyle = fxCol(r, 80, i); starShape(x + ((G.time * 0.25 + i / 4) % 1) * w, y - 3 + (i % 2) * (h + 6), 3.5, G.time * 3); }
   if (r.min >= 10) for (const ex of [x - 3, x + w + 3]) { ctx.fillStyle = rankColor(r); starShape(ex, y + h / 2, 7, r.flame ? G.time * 2 : 0); }
   ctx.restore();
 }
