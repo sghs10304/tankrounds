@@ -9,13 +9,15 @@ const RARITY = {
   common: { name: '일반', color: '#b0bec5', stars: 1, weight: 32 },
   rare: { name: '희귀', color: '#40c4ff', stars: 2, weight: 28 },
   epic: { name: '영웅', color: '#e040fb', stars: 3, weight: 20 },
-  legend: { name: '전설', color: '#ffca28', stars: 4, weight: 20 }
+  legend: { name: '전설', color: '#ffca28', stars: 4, weight: 20 },
+  mythic: { name: '신화', color: '#edf2f7', stars: 5, weight: 0 }
 };
 const RARITY_LIST = {
   common: ['bouncer', 'giant', 'heavy', 'bee', 'firework', 'banana', 'chicken', 'snowball', 'linebomb', 'popcorn'],
   rare: ['cluster', 'poison', 'armor', 'knockback', 'meteor', 'sawblade', 'chainbomb', 'echo', 'carpet', 'tesla', 'pinball', 'sticker', 'hallabong', 'smoke'],
   epic: ['airstrike', 'homing', 'burst', 'blackhole', 'glass', 'leech', 'phoenix', 'volcano', 'lightning', 'buckshot', 'jackpot', 'mirror', 'hammer', 'train', 'reaper', 'pineapple', 'supernova', 'crescendo', 'laserwire', 'prism', 'timestop', 'spiral', 'thief', 'bounty', 'gamble'],
-  legend: ['nuke', 'satellite', 'dragon', 'angel', 'starfall', 'whale', 'excalibur', 'titan', 'jets', 'thor', 'eruption', 'missiles', 'finale', 'tiger', 'shark', 'circle8', 'kibeam', 'kraken', 'trident', 'eclipse', 'trex']
+  legend: ['nuke', 'satellite', 'dragon', 'angel', 'starfall', 'whale', 'excalibur', 'titan', 'jets', 'thor', 'eruption', 'missiles', 'finale', 'tiger', 'shark', 'circle8', 'kibeam', 'kraken', 'trident', 'eclipse', 'trex'],
+  mythic: ['seon']
 };
 // 원격 설정으로 카드를 꺼도 원래 등급을 알 수 있게 전체 목록을 따로 보관
 const FULL_RARITY = Object.fromEntries(Object.entries(RARITY_LIST).map(([k, list]) => [k, list.slice()]));
@@ -55,7 +57,7 @@ function applyDevStart() {
 function rollCard(exclude, boost = false, allowLegend = false, owned = {}, player = null) {
   const favs = player ? favsOf(player) : [];
   const entries = Object.keys(RARITY)
-    .filter(k => k !== 'legend' || allowLegend)
+    .filter(k => k !== 'mythic' && (k !== 'legend' || allowLegend))
     .map(k => { const t = devRates(player); return [k, t && t.tier[k] != null ? t.tier[k] : boost ? COMEBACK_WEIGHTS[k] : RARITY[k].weight]; });
   if (!entries.some(e => e[1] > 0)) entries.forEach(e => { e[1] = 1; });
   let roll = RNG.next() * entries.reduce((sum, e) => sum + e[1], 0), tier = 'common';
@@ -115,6 +117,12 @@ function drawChoices(p, boost = false) {
     if (again.length && RNG.next() < LEGEND_AGAIN_BONUS) {
       choices[(RNG.next() * count) | 0] = again[(RNG.next() * again.length) | 0];
     }
+  }
+  // 신화 '선': 카드 한 장당 1% 독립 확률. 4장 선택창 기준 최소 한 장 등장 확률은 약 3.94%.
+  const mythicSlots = choices.map((id, i) => id !== 'seon' && rarityOf(id) !== 'legend' ? i : -1).filter(i => i >= 0);
+  const seonRate = Math.min(1, 0.01 * devMul(p, 'seon'));
+  if (boost && !maxed.includes('seon') && mythicSlots.length && RNG.next() < 1 - Math.pow(1 - seonRate, mythicSlots.length)) {
+    choices[mythicSlots[(RNG.next() * mythicSlots.length) | 0]] = 'seon';
   }
   p.legendDry = hasLegend() ? 0 : p.legendDry + 1;
   return { choices, deal };

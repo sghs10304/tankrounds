@@ -149,6 +149,7 @@ function resetPlayersForRound() {
 }
 
 function setupField() {
+  for (const p of players) p.seonBroken = false;
   setWorld(worldWidthFor(G.mode, Math.max(1, G.round)));
   const biomeKeys = Object.keys(BIOME_DEFS).filter(k => k !== G.biome);
   const pickedBiome = biomeKeys[(RNG.next() * biomeKeys.length) | 0];
@@ -1313,7 +1314,7 @@ function pickCard(i, fromRemote = false) {
     const newSyn = p.stats.synergies[p.stats.synergies.length - 1];
     Sfx.synergy();
     showBanner(`${newSyn.icon} 시너지 각성!`, `${p.name}: [${newSyn.name}] ${newSyn.desc}`, newSyn.color, 2.2);
-  } else if (rarityOf(G.choices[i]) === 'legend') {
+  } else if (rarityOf(G.choices[i]) === 'legend' || rarityOf(G.choices[i]) === 'mythic') {
     Sfx.victory();
   } else {
     Sfx.cardPick();
@@ -1498,8 +1499,8 @@ function drawArmorPlate(p) {
   ctx.restore();
 }
 
-function drawTank(p) {
-  const s = p.stats.tankScale, tl = tankTilt(p), alive = p.alive, flash = p.hitFlash > 0;
+function drawTankPart(p, cutHalf = 0, split = 0) {
+  const s = p.stats.tankScale, tl = tankTilt(p), alive = p.alive || !!cutHalf, flash = p.hitFlash > 0;
   const base = alive ? p.color : '#3c3c3c';
   const hi = flash ? '#ffffff' : shade(base, 0.4), mid = flash ? '#f2f2f2' : base;
   const lo = flash ? '#cfcfcf' : shade(base, -0.4), dk = flash ? '#bdbdbd' : shade(base, -0.65);
@@ -1507,6 +1508,13 @@ function drawTank(p) {
   ctx.translate(p.x, p.y);
   ctx.rotate(tl);
   ctx.scale(s, s);
+  if (cutHalf) {
+    ctx.beginPath();
+    if (cutHalf < 0) ctx.rect(-1000, -1000, 2000, 985);
+    else ctx.rect(-1000, -15, 2000, 1015);
+    ctx.clip();
+    ctx.translate(0, cutHalf * split);
+  }
   ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(0, 3, 27, 4, 0, 0, TAU); ctx.fill();
 
   ctx.save();
@@ -1555,7 +1563,7 @@ function drawTank(p) {
   ctx.restore();
 
   // 탱크 머리 위 이름표 (4인전에서 식별 용이)
-  if (players.length > 2 && alive && !p.preview) {
+  if (!cutHalf && players.length > 2 && alive && !p.preview) {
     ctx.save();
     ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center';
     const teamTag = G.mode === '2v2' ? (p.team === 0 ? '[블루] ' : '[레드] ') : '';
@@ -1565,6 +1573,13 @@ function drawTank(p) {
     ctx.fillText(teamTag + p.name, p.x, p.y - 44 * s);
     ctx.restore();
   }
+}
+
+function drawTank(p) {
+  if (p.seonBroken) return;
+  const cut = G.fields.find(f => f.type === 'seon' && f.target === p && f.t >= 0.52);
+  if (cut) return; // 절단 연출이 탱크 조각을 직접 그림
+  drawTankPart(p);
 }
 
 function drawProtractorHUD(p) {
@@ -1809,7 +1824,11 @@ function drawWorld() {
   drawPoisons();
   drawBarrels();
   drawSatellite();
-  for (const p of players) { drawTank(p); drawDecor(p); drawAngelAura(p); drawArmorPlate(p); drawStickers(p); }
+  for (const p of players) {
+    drawTank(p);
+    const cutting = G.fields.some(f => f.type === 'seon' && f.target === p);
+    if (!cutting && !p.seonBroken) { drawDecor(p); drawAngelAura(p); drawArmorPlate(p); drawStickers(p); }
+  }
   for (const f of G.fields) drawField(f);
   drawSmokes();
   drawFx();
@@ -2107,11 +2126,15 @@ function getCardFace(id, have) {
   const key = id + ':' + have;
   let c = faceCache.get(key);
   if (c) return c;
-  const d = CARD_DEFS[id];
+  const d = CARD_DEFS[id], grade = rarityOf(id);
   const [cv, x] = makeLayer(CARD_W, CARD_H);
   const mid = CARD_W / 2;
   const bg = x.createLinearGradient(0, 0, 0, CARD_H);
-  bg.addColorStop(0, '#282c5c'); bg.addColorStop(0.5, '#171937'); bg.addColorStop(1, '#0b0c1e');
+  if (grade === 'mythic') {
+    bg.addColorStop(0, '#171a20'); bg.addColorStop(0.48, '#090b10'); bg.addColorStop(1, '#020304');
+  } else {
+    bg.addColorStop(0, '#282c5c'); bg.addColorStop(0.5, '#171937'); bg.addColorStop(1, '#0b0c1e');
+  }
   x.fillStyle = bg; roundPath(x, 0, 0, CARD_W, CARD_H, 24); x.fill();
 
   // 아트 영역: 방사형 광원 + 햇살 무늬
@@ -2129,16 +2152,26 @@ function getCardFace(id, have) {
   halo.addColorStop(0, d.color); halo.addColorStop(1, 'rgba(0,0,0,0)');
   x.globalAlpha = 0.7; x.fillStyle = halo; x.fillRect(-180, -140, 360, 280);
   x.restore();
-
+  if (grade === 'mythic') {
+    x.save(); x.globalCompositeOperation = 'lighter';
+    const beam = x.createLinearGradient(40, 0, CARD_W - 40, 0);
+    beam.addColorStop(0, 'rgba(255,255,255,0)'); beam.addColorStop(0.5, 'rgba(255,255,255,0.95)'); beam.addColorStop(1, 'rgba(255,255,255,0)');
+    x.strokeStyle = beam; x.lineWidth = 3; x.beginPath(); x.moveTo(42, 132); x.lineTo(CARD_W - 42, 132); x.stroke();
+    x.strokeStyle = 'rgba(220,230,245,0.45)'; x.lineWidth = 1; x.beginPath(); x.moveTo(42, 138); x.lineTo(CARD_W - 42, 138); x.stroke();
+    x.restore();
+  }
   x.textAlign = 'center';
   // 테두리: 등급 색 (전설은 금박)
-  const grade = rarityOf(id), rar = RARITY[grade];
+  const rar = RARITY[grade];
   let frame = rar.color;
   if (grade === 'legend') {
     frame = x.createLinearGradient(0, 0, CARD_W, CARD_H);
     ['#fff8c4', '#ffb300', '#fff3a0', '#c77800', '#ffe566'].forEach((c, i) => frame.addColorStop(i / 4, c));
+  } else if (grade === 'mythic') {
+    frame = x.createLinearGradient(0, 0, CARD_W, CARD_H);
+    ['#ffffff', '#8995a5', '#f8fbff', '#b89b68', '#ffffff'].forEach((c, i) => frame.addColorStop(i / 4, c));
   }
-  x.strokeStyle = frame; x.lineWidth = grade === 'legend' ? 10 : grade === 'epic' ? 7 : 4; roundPath(x, 2, 2, CARD_W - 4, CARD_H - 4, 22); x.stroke();
+  x.strokeStyle = frame; x.lineWidth = grade === 'mythic' ? 11 : grade === 'legend' ? 10 : grade === 'epic' ? 7 : 4; roundPath(x, 2, 2, CARD_W - 4, CARD_H - 4, 22); x.stroke();
   x.strokeStyle = 'rgba(255,255,255,0.18)'; x.lineWidth = 1.5; roundPath(x, 10, 10, CARD_W - 20, CARD_H - 20, 17); x.stroke();
   // 분류 배지
   const tag = d.cat + (d.curse ? '  ⚠ 하이리스크' : '');
@@ -2194,6 +2227,7 @@ function drawCards() {
   const loser = players[G.cardLoser];
   const isMyPick = humanCanPick();
   const remainCnt = G.cardQueue.length;
+  const mythicReveal = G.choices.includes('seon') && G.state === 'cards' && G.stateT < 1.05;
 
   // 떠오르는 불티 (배열 생성 없이 시간으로 위치 계산)
   ctx.fillStyle = loser.color;
@@ -2219,10 +2253,12 @@ function drawCards() {
   for (let i = 0; i < G.choices.length; i++) {
     const id = G.choices[i], d = CARD_DEFS[id];
     const sel = i === G.sel;
-    // 등장 애니메이션: 순서대로 아래에서 올라오며 뒤집힘
-    const k = picking ? 1 : clamp((G.stateT - i * 0.09) / 0.38, 0, 1);
+    // 일반 카드는 기존 등장 방식 유지, 신화 '선'은 위에서 수직 낙하
+    const mythic = rarityOf(id) === 'mythic';
+    const k = picking ? 1 : clamp((G.stateT - i * 0.09) / (mythic ? 0.72 : 0.38), 0, 1);
     const ease = 1 - (1 - k) ** 3;
     let sc = sel ? 1.06 : 0.97, alpha = ease, lift = sel ? -10 + Math.sin(G.time * 3) * 4 : 0;
+    if (mythicReveal && !mythic) alpha *= 0.32;
     if (picking) {
       if (i === G.picked) sc = 1.06 + 0.16 * Math.min(1, G.stateT / 0.35);
       else { alpha = Math.max(0, 1 - G.stateT * 3); lift = G.stateT * 160; }
@@ -2233,9 +2269,18 @@ function drawCards() {
     const flip = G.rerollFx && G.rerollFx.i === i ? clamp((G.time - G.rerollFx.at) / 0.35, 0.04, 1) : 1;
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(cardCenterX(i), CARD_Y + CARD_H / 2 + lift + (1 - ease) * 220);
+    const cardY = mythic ? CARD_Y + CARD_H / 2 - (1 - ease) * (H + CARD_H) : CARD_Y + CARD_H / 2 + lift + (1 - ease) * 220;
+    ctx.translate(cardCenterX(i), cardY);
     ctx.scale(sc * Math.max(0.05, ease) * flip, sc);
     const L = -CARD_W / 2, T = -CARD_H / 2;
+    if (mythic && !picking) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const beam = ctx.createLinearGradient(0, -CARD_H, 0, CARD_H);
+      beam.addColorStop(0, 'rgba(255,255,255,0)'); beam.addColorStop(0.42, 'rgba(220,232,255,0.05)');
+      beam.addColorStop(0.5, 'rgba(255,255,255,0.78)'); beam.addColorStop(0.58, 'rgba(220,232,255,0.05)'); beam.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = beam; ctx.fillRect(-CARD_W * 0.55, -CARD_H, CARD_W * 1.1, CARD_H * 2);
+      ctx.restore();
+    }
     if (sel) {
       ctx.globalAlpha = alpha * (0.65 + 0.25 * Math.sin(G.time * 5));
       ctx.drawImage(getCardGlow(RARITY[rarityOf(id)].color), L - CARD_PAD, T - CARD_PAD);

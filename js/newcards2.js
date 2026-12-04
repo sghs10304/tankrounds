@@ -29,6 +29,65 @@ function directFoe(c, owner) {
   return within(owner, c.x, c.y, c.radius * 0.55).find(e => e !== owner) || null;
 }
 
+/* ---------------------------- 신화: 선 ---------------------------- */
+function hookSeon(shell, hit, owner) {
+  if (hit.type !== 'tank' || !hit.tank || hit.tank === owner || !hit.tank.alive || !isHostile(owner, hit.tank)) return false;
+  if (!legendOnce({ shell }, 'seon')) return false;
+  const target = hit.tank;
+  shell.dead = true;
+  G.fields.push({ type: 'seon', x: target.x, y: target.y, owner, target, t: 0, focus: true, done: {} });
+  G.shake = Math.max(G.shake, 16);
+  Sfx.nuke();
+  return true;
+}
+function updateSeon(f) {
+  if (f.t >= 1.02 && !f.done.kill) {
+    f.done.kill = true;
+    f.target.phoenixCharges = 0;
+    damageTank(f.target, f.target.hp * 3 + 1, '#ffffff', f.owner, true);
+    f.target.seonBroken = true;
+  }
+  return f.t < 1.62;
+}
+function drawSeon(f) {
+  const t = f.t;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const dark = 0.96 * clamp(t / 0.34, 0, 1);
+  ctx.fillStyle = `rgba(0,0,0,${dark})`;
+  ctx.fillRect(0, 0, W, H);
+  if (t >= 0.28) {
+    const k = clamp((t - 0.28) / 0.28, 0, 1);
+    const y = H * 0.5;
+    const left = W * k;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(235,245,255,0.20)';
+    ctx.fillRect(left - 24, y - 18, 48, 36);
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.fillRect(left - 2, y - 2, 4, 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillRect(0, y - 1, left, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(0, y - 7, W, 14);
+  }
+  if (t > 1.18) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = clamp((1.62 - t) / 0.35, 0, 1);
+    ctx.textAlign = 'center';
+    ctx.font = `900 30px ${FONT}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('MYTHIC STRIKE', W / 2, H * 0.5 + 74);
+  }
+  ctx.restore();
+
+  if (t >= 0.52 && f.target) {
+    const spread = 26 * clamp((t - 0.52) / 0.42, 0, 1);
+    drawTankPart(f.target, -1, spread);
+    drawTankPart(f.target, 1, spread);
+  }
+}
+Object.assign(LEGEND_FIELDS, { seon: { update: updateSeon, draw: drawSeon } });
+
 /* ---------------------------- 🃏 카드 도둑 ---------------------------- */
 function hookThief(ctx_, owner) {
   if (!legendOnce(ctx_, 'thief')) return;
@@ -36,7 +95,7 @@ function hookThief(ctx_, owner) {
   if (!e) return;
   const lv = owner.stats.thief, star = owner.stats.awakened.includes('thief');
   const have = countCards(owner);
-  const pool = [...new Set(e.cards)].filter(id => id !== 'thief' && (have[id] || 0) < MAX_STACK && (star || rarityOf(id) !== 'legend') && !(e.loans || []).includes(id));
+  const pool = [...new Set(e.cards)].filter(id => id !== 'thief' && (have[id] || 0) < MAX_STACK && (star || (rarityOf(id) !== 'legend' && rarityOf(id) !== 'mythic')) && !(e.loans || []).includes(id));
   const got = [];
   for (let i = 0; i < lv && pool.length; i++) {
     const id = pool.splice((rand(0, pool.length)) | 0, 1)[0];
@@ -418,7 +477,8 @@ const NEW_CARDS2 = {
   kraken: newCard('🐙', '크라켄', '크라켄', '전설 병기', '#ab47bc', ['땅에서 촉수 5개가 솟구쳐 적을 붙잡아 내리꽂음', '직격 시 적 체력 약 45~50%'], 'kraken', { onExplode: hookKraken }),
   trident: newCard('🔱', '포세이돈의 삼지창', '삼지창', '전설 병기', '#26c6da', ['착탄 지점에 삼지창이 내리꽂히고 양옆에서 물기둥이 솟음 (범위 좁음)', '맞은 적은 체력 약 30% 피해 + 다음 턴 이동 불가'], 'trident', { onExplode: hookTrident }),
   eclipse: newCard('🌑', '일식', '일식', '전설 병기', '#ffb300', ['하늘이 어두워지고 착탄 지점에서 적 쪽으로 빛기둥 4개가 줄지어 내리꽂힘', '기둥마다 체력 약 20% · 착탄 지점이 어긋나면 빗나감'], 'eclipse', { onExplode: hookEclipse }),
-  trex: newCard('🦖', '티라노', '티라노', '전설 병기', '#7cb342', ['티라노가 달려와 적을 물어 근처로 던짐', '적 체력 약 46% · 지나간 자리는 쿵쿵 흔들림'], 'trex', { onExplode: hookTrex })
+  trex: newCard('🦖', '티라노', '티라노', '전설 병기', '#7cb342', ['티라노가 달려와 적을 물어 근처로 던짐', '적 체력 약 46% · 지나간 자리는 쿵쿵 흔들림'], 'trex', { onExplode: hookTrex }),
+  seon: newCard('╱', '선', '선', '신화 필살기', '#d9e0e8', ['적 탱크 직접 명중 시 즉시 절단 파괴', '지면·폭발 범위 피해에는 발동하지 않음'], 'seon', { onImpact: hookSeon })
 };
 Object.assign(CARD_DEFS, NEW_CARDS2);
 CARD_POOL.push(...Object.keys(NEW_CARDS2));
