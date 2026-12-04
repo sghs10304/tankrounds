@@ -44,8 +44,7 @@ function updateSeon(f) {
   if (f.t >= 1.02 && !f.done.kill) {
     f.done.kill = true;
     f.target.phoenixCharges = 0;
-    f.target.hp = 0;
-    killTank(f.target);
+    damageTank(f.target, f.target.hp * 3 + 1, '#ffffff', f.owner, true);
     f.target.seonBroken = true;
   }
   return f.t < 1.62;
@@ -96,7 +95,7 @@ function hookThief(ctx_, owner) {
   if (!e) return;
   const lv = owner.stats.thief, star = owner.stats.awakened.includes('thief');
   const have = countCards(owner);
-  const pool = [...new Set(e.cards)].filter(id => id !== 'thief' && (have[id] || 0) < MAX_STACK && (star || rarityOf(id) !== 'legend') && !(e.loans || []).includes(id));
+  const pool = [...new Set(e.cards)].filter(id => id !== 'thief' && (have[id] || 0) < MAX_STACK && (star || (rarityOf(id) !== 'legend' && rarityOf(id) !== 'mythic')) && !(e.loans || []).includes(id));
   const got = [];
   for (let i = 0; i < lv && pool.length; i++) {
     const id = pool.splice((rand(0, pool.length)) | 0, 1)[0];
