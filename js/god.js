@@ -13,10 +13,12 @@ const godStatus = text => { el('god-status').textContent = text; };
 
 // 값을 바꾼 뒤: 범위를 다시 검사하고 저장
 function godCommit(message) {
+  if (!adminOn()) { godStatus('🔒 관리자 로그인 후에 사용할 수 있어요.'); return; }
   Profile.modified = true; // 직접 고친 기록은 랭킹에 올리지 않음
   Profile = cleanProfile(Profile);
   saveProfile();
   renderGod();
+  applyGodLock();
   godStatus(message || '✅ 적용했어요.');
   Sfx.cardPick();
 }
@@ -64,11 +66,21 @@ function renderGod() {
 
 /* ---------------------------- 관리자 (서버 로그인) ---------------------------- */
 const ADMIN_ERRORS = { wrong_login: '이메일 또는 비밀번호가 맞지 않아요.', not_admin: '로그인은 됐지만 관리자로 등록되지 않은 계정이에요.' };
+// 관리자로 로그인하기 전에는 신 모드 설정을 모두 잠금
+function applyGodLock() {
+  const lock = !adminOn();
+  el('god-lock-note').hidden = !lock;
+  for (const c of godModal.querySelectorAll('input, select, button, textarea')) {
+    if (c.id === 'god-close' || c.closest('#adm-login')) continue;
+    c.disabled = lock;
+  }
+}
 function renderAdmin() {
   const on = adminOn();
   el('adm-login').hidden = on;
   el('adm-panel').hidden = !on;
   if (on) { loadAdminEvents(); loadAdminCards(); }
+  applyGodLock();
 }
 async function submitAdminLogin() {
   const email = el('adm-email').value.trim(), password = el('adm-password').value, msg = el('adm-msg');
@@ -81,6 +93,8 @@ async function submitAdminLogin() {
   } catch (e) { msg.textContent = ADMIN_ERRORS[e.message] || '⚠️ 로그인하지 못했어요. 인터넷 연결을 확인해 주세요.'; }
   el('adm-password').value = '';
   renderAdmin();
+  renderGod();
+  applyGodLock();
 }
 // 기간 이벤트 켜고 끄기, XP 배율, 종료일
 async function loadAdminEvents() {

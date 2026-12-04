@@ -167,7 +167,7 @@ const publicProfile = () => ({
   nick: Profile.nick, color: Profile.color, hat: Profile.hat, trail: Profile.trail,
   pid: Profile.pid,
   sum: { played: Profile.stats.played, wins: Profile.stats.wins, kills: rec('kills'), longest: rec('longest'), combo: rec('bestCombo') },
-  lv: myLevel(), titleText: myTitleText(), core: Profile.core, favs: Profile.favs.slice(), favW: Profile.dev ? Profile.god.favWeight : FAV_WEIGHT
+  lv: myLevel(), titleText: myTitleText(), core: Profile.core, favs: Profile.favs.slice(), favW: godOn() ? Profile.god.favWeight : FAV_WEIGHT
 });
 
 // 상대가 보낸 값: 알고 있는 꾸미기만 허용 (해금 여부는 상대 기기의 기록이라 확인하지 않음)

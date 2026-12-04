@@ -40,11 +40,11 @@ const COMEBACK_WEIGHTS = { common: 16, rare: 36, epic: 28, legend: 20 };
 const OWNED_WEIGHT = { common: 4, rare: 3.2, epic: 1.8, legend: 1 };
 
 // 신 모드: 내 카드(1번 탱크)에만 적용되는 등장 확률 조정
-const devRates = p => (p && p.id === 0 && Profile.dev && !(Net.active && !Net.isHost)) ? Profile.god.rates : null;
+const devRates = p => (p && p.id === 0 && godOn() && !(Net.active && !Net.isHost)) ? Profile.god.rates : null;
 const devMul = (p, id) => { const r = devRates(p); return r && r.cards[id] != null ? r.cards[id] : 1; };
 const legendChance = p => { const r = devRates(p); return r && r.legend != null ? r.legend / 100 : LEGEND_SCREEN_CHANCE; };
 // 신 모드 테스트 도구: 시작 카드·체력 배수 (로컬/AI 대전의 1번 탱크에만)
-const devTools = p => (p && p.id === 0 && Profile.dev && !Net.active) ? Profile.god : null;
+const devTools = p => (p && p.id === 0 && godOn() && !Net.active) ? Profile.god : null;
 const devHpMul = p => { const g = devTools(p); return g ? g.hpMul : 1; };
 function applyDevStart() {
   const p = players[0], g = devTools(p);

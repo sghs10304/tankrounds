@@ -103,6 +103,7 @@ const daysLeft = iso => Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 8
 // 관리자로 로그인했을 때만 개발자/수정 기록도 랭킹에 올라감
 const uploadBlocked = () => {
   if (adminOn()) return '';
+  if (DevGuard.open) return '개발자 도구가 열려 있어 기록을 올리지 않아요';
   if (Profile.dev) return '개발자 모드라서 랭킹·통계에 올리지 않아요';
   if (Profile.modified) return '신 모드로 기록을 수정한 적이 있어 랭킹·통계에 올리지 않아요';
   return !Profile.share ? '랭킹 참여가 꺼져 있어요' : '';

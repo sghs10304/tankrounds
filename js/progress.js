@@ -7,6 +7,8 @@
 
 /* ---------------------------- 1. 레벨 & 계급장 ---------------------------- */
 const MAX_LEVEL = 100;
+// 신 모드 기능은 '개발자 코드' + '관리자 로그인' 둘 다 있어야 켜짐 (로그인은 서버가 확인)
+function godOn() { try { return !!Profile.dev && adminOn(); } catch (e) { return false; } }
 // 레벨업에 필요한 XP: 처음엔 금방 오르고, Lv.19부터는 500으로 고정 (Lv.15 = 약 20판)
 const xpNeed = level => Math.min(500, 150 + 20 * (level - 1));
 function xpForLevel(level) {
@@ -96,7 +98,7 @@ const CORES = {
   manual: { lv: 22, icon: '📘', name: '전술 교본', desc: '리롤 +1회 · 시작 선택창의 희귀 카드 증가 · 최대 체력 -4%', apply(s) { s.maxHp *= 0.96; } },
   gambler: { lv: 30, icon: '🎲', name: '승부사', desc: '퍼펙트 피해 +45% (기본 +25%) · 퍼펙트가 아니면 -7%', apply() {} }
 };
-const coreUnlocked = id => !!CORES[id] && (Profile.dev || myLevel() >= CORES[id].lv);
+const coreUnlocked = id => !!CORES[id] && (godOn() || myLevel() >= CORES[id].lv);
 const coresActive = p => G.coresOn && p.core && p.core !== 'none';
 function applyCore(s, p) { if (coresActive(p)) CORES[p.core].apply(s, p); }
 // 승부사 코어의 발사 배율
@@ -134,7 +136,7 @@ const AWARD_IDS = Object.keys(TITLES).filter(id => TITLES[id].award);
 const titleGoal = t => typeof t.goal === 'function' ? t.goal() : t.goal;
 const titleUnlocked = id => !!TITLES[id] && (TITLES[id].award ? (Profile.awards || []).includes(id) : Profile.dev || (!TITLES[id].devOnly && TITLES[id].val() >= titleGoal(TITLES[id])));
 function myTitleText() {
-  if (Profile.dev && Profile.god.customTitle) return Profile.god.customTitle;
+  if (godOn() && Profile.god.customTitle) return Profile.god.customTitle;
   return TITLES[Profile.title] ? TITLES[Profile.title].name : '';
 }
 
@@ -213,7 +215,7 @@ function cleanProgress(src, dev) {
     h2h: cleanH2h(src.h2h)
   };
 }
-const favSlots = () => Profile.dev ? Profile.god.favSlots : FAV_SLOTS;
+const favSlots = () => godOn() ? Profile.god.favSlots : FAV_SLOTS;
 
 function toggleFav(id) {
   const i = Profile.favs.indexOf(id);
@@ -308,7 +310,7 @@ function finishMatch(won) {
   const before = levelInfo(Profile.xp).level, hadTitles = unlockedTitles();
   const { rows, comeback } = xpBreakdown(won);
   const [mul, label] = XP_MODES[Net.active ? 'online' : aiOn() ? G.ai : 'local'];
-  const god = Profile.dev ? Profile.god.xpMul : 1;
+  const god = godOn() ? Profile.god.xpMul : 1;
   const ev = xpEvent();
   const gain = Math.round(rows.reduce((a, r) => a + r[1], 0) * mul * god * (ev ? ev.mul : 1));
   const mis = missionsAfterMatch(won, MStat); // 로컬 대전은 제외, 보상은 이벤트 배율과 무관
