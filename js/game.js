@@ -214,6 +214,7 @@ function startMatch(mode = '1v1') {
 
 function startRound() {
   G.round++; G.turnCount = 0; G.wind = 0; G.disaster = null;
+  for (const p of players) p.rerolls = startRerolls(p); // 다시 뽑기는 매 라운드 초기화
   if (Net.active && !Net.isHost) return;
   const seed = (Date.now() ^ ((Math.random() * 0xFFFFFFFF) >>> 0)) >>> 0;
   RNG.setSeed(seed);
@@ -295,6 +296,11 @@ function beginTurn(i, forcedWind = null, forcedSeed = null) {
   else if (p.empDebuff === 1) { p.fuel = Math.round(p.stats.maxFuel * mapSpeed() * 0.4); p.empDebuff = 0; }
   else { p.fuel = Math.round(p.stats.maxFuel * mapSpeed()); }
   p.charging = false; p.charge = 0; p.chargeT = 0;
+  if (p.stats.repair && p.alive && p.hp < p.roundMaxHp) { // 수리 키트
+    const heal = Math.max(1, Math.round(p.roundMaxHp * p.stats.repair));
+    p.hp = Math.min(p.roundMaxHp, p.hp + heal);
+    G.floaters.push({ x: p.x, y: p.y - 70, text: `🧰 +${heal}`, color: '#a5d6a7', t: 0, life: 1.0 });
+  }
 
   if (!Net.active && !G.ai && !IS_TOUCH && !G.localHintShown && G.round === 1 && i === 0) {
     G.localHintShown = true;
@@ -1176,7 +1182,7 @@ function updateActivePlayer(dt) {
   const dir = (ctrl.right ? 1 : 0) - (ctrl.left ? 1 : 0);
   if (dir && p.fuel > 0 && !p.air) {
     const biome = BIOME_DEFS[G.biome] || BIOME_DEFS.grass;
-    const want = Math.min(MOVE_SPEED * biome.speedMult * dt, p.fuel);
+    const want = Math.min(MOVE_SPEED * biome.speedMult * (p.stats.moveMul || 1) * dt, p.fuel);
     const moved = moveTankX(p, dir * want);
     p.fuel = Math.max(0, p.fuel - moved * biome.fuelMult);
     if (biome.slide && moved > 0) p.vx = dir * MOVE_SPEED * biome.speedMult;

@@ -169,6 +169,7 @@ function buildStats(p) {
   const s = computeStats(p.cards);
   applyAwaken(s, p.cards);
   applyCore(s, p);
+  applyUpgrades(s, p);
   for (const d of p.deals) DEAL_COSTS[d].apply(s);
   return s;
 }

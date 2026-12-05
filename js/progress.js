@@ -184,7 +184,7 @@ function perfectBonus(p, perfect) {
   if (perfect) return gambler ? 1.45 : PERFECT_BONUS;
   return gambler ? 0.93 : 1;
 }
-const startRerolls = p => coresActive(p) && p.core === 'manual' ? 2 : 1;
+const startRerolls = p => (coresActive(p) && p.core === 'manual' ? 2 : 1) + upgRerolls(p);
 
 /* ---------------------------- 3. 칭호 ---------------------------- */
 const rec = k => Profile.rec[k] || 0;

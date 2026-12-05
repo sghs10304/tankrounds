@@ -85,6 +85,28 @@ const ACHIEVEMENTS = [
 
 const STAT_KEYS = ['played', 'wins', 'rounds', 'hardWins', 'sats', 'stars', 'legends'];
 
+/* ---------------------------- 강화 (달러로 구매 · 최대 5단계 · AI·로컬 대전의 P1 전용) ---------------------------- */
+const UPG_COST = [100, 200, 400, 800, 1500], UPG_MAX = 5;
+const UPGRADES = {
+  engine: { icon: '🔧', name: '엔진', per: '이동 속도 +6%', now: l => `이동 속도 +${l * 6}%` },
+  fuel: { icon: '⛽', name: '연료탱크', per: '이동 연료 +8%', now: l => `이동 연료 +${l * 8}%` },
+  armor: { icon: '🛡️', name: '장갑판', per: '최대 체력 +3%', now: l => `최대 체력 +${l * 3}%` },
+  aim: { icon: '🔭', name: '조준 장치', per: '조준 가이드 +10%', now: l => `조준 가이드 +${l * 10}%` },
+  repair: { icon: '🧰', name: '수리 키트', per: '내 턴마다 체력 +1.5%', now: l => `내 턴마다 체력 +${l * 1.5}%` },
+  slot: { icon: '🎴', name: '재정비', per: '다시 뽑기 (Lv2 +1 · Lv5 +2)', now: l => `다시 뽑기 +${l >= 5 ? 2 : l >= 2 ? 1 : 0}` }
+};
+// 온라인(동기화)·일일 도전에서는 적용하지 않음
+const upgOf = p => (!Net.active && !G.challenge && p && p.id === 0 && !isAi(p)) ? Profile.upg : null;
+function applyUpgrades(s, p) {
+  const u = upgOf(p); if (!u) return;
+  if (u.engine) s.moveMul = 1 + 0.06 * u.engine;
+  if (u.fuel) s.maxFuel *= 1 + 0.08 * u.fuel;
+  if (u.armor) s.maxHp *= 1 + 0.03 * u.armor;
+  if (u.aim) s.guideTime *= 1 + 0.1 * u.aim;
+  if (u.repair) s.repair = 0.015 * u.repair;
+}
+const upgRerolls = p => { const u = upgOf(p); return u && u.slot ? (u.slot >= 5 ? 2 : u.slot >= 2 ? 1 : 0) : 0; };
+
 const cosmeticUnlocked = (type, key, stats, owned = Profile.owned) => {
   const item = COSMETICS[type][key];
   if (!item) return false;
@@ -107,10 +129,12 @@ function cleanProfile(raw) {
   const dev = src.dev === true;
   const owned = [...new Set(Array.isArray(src.owned) ? src.owned : [])].filter(id => typeof id === 'string' && /^[a-z]+:[a-z]+$/.test(id) && COSMETICS[id.split(':')[0]] && COSMETICS[id.split(':')[0]][id.split(':')[1]] && COSMETICS[id.split(':')[0]][id.split(':')[1]].price);
   const money = Math.floor(Number(src.money));
+  const upg = {};
+  for (const k of Object.keys(UPGRADES)) { const l = Math.floor(Number(src.upg && src.upg[k])); if (l > 0) upg[k] = Math.min(UPG_MAX, l); }
   const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && (dev || cosmeticUnlocked(type, key, stats, owned)) ? key : fallback;
   return {
     ...cleanProgress(src, dev),
-    nick: cleanNick(src.nick), stats, dev, owned, money: Number.isFinite(money) && money > 0 ? Math.min(money, 99999999) : 0,
+    nick: cleanNick(src.nick), stats, dev, owned, upg, money: Number.isFinite(money) && money > 0 ? Math.min(money, 99999999) : 0,
     color: pick('color', src.color, 'auto'), hat: pick('hat', src.hat, 'none'), trail: pick('trail', src.trail, 'smoke'),
     wings: pick('wings', src.wings, 'none'), aura: pick('aura', src.aura, 'none')
   };
@@ -533,6 +557,8 @@ function drawPreview() {
 function renderTank() {
   for (const t of document.querySelectorAll('.tk-tab')) t.classList.toggle('on', t.dataset.tab === tankTab);
   for (const type of Object.keys(COSMETICS)) el('pf-' + type).classList.toggle('on', type === tankTab);
+  el('pf-upg').classList.toggle('on', tankTab === 'upg');
+  renderUpgrades();
   const names = { color: '색상', hat: '머리 장식', trail: '포탄 궤적', wings: '날개', aura: '이펙트' };
   el('tk-money').textContent = `💵 $${Profile.money}`;
   el('tk-name').textContent = Profile.nick || 'P1';
@@ -598,6 +624,41 @@ function renderTank() {
       });
       box.appendChild(b);
     }
+  }
+}
+
+function renderUpgrades() {
+  const box = el('pf-upg'); box.textContent = '';
+  const note = document.createElement('div');
+  note.style.cssText = 'grid-column:1/-1;font-size:12px;color:#9aa0c8';
+  note.textContent = '강화는 AI·로컬 대전의 P1 탱크에만 적용돼요 (온라인·일일 도전 제외). 최대 5단계.';
+  box.appendChild(note);
+  for (const [key, u] of Object.entries(UPGRADES)) {
+    const lv = Profile.upg[key] || 0, id = 'upg:' + key, max = lv >= UPG_MAX;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tk-item shop' + (max ? ' on' : '') + (pendingBuy === id ? ' pend' : '');
+    const art = document.createElement('div'); art.className = 'art';
+    const ic = document.createElement('b'); ic.textContent = u.icon; art.appendChild(ic); b.appendChild(art);
+    const nm = document.createElement('span'); nm.textContent = `${u.name} Lv.${lv}/${UPG_MAX}`; b.appendChild(nm);
+    const bar = document.createElement('div'); bar.className = 'bar';
+    const f = document.createElement('i'); f.style.width = (lv / UPG_MAX * 100) + '%'; bar.appendChild(f); b.appendChild(bar);
+    const eff = document.createElement('small'); eff.textContent = lv ? u.now(lv) : u.per; b.appendChild(eff);
+    const pr = document.createElement('small'); pr.textContent = max ? '✔ 최대' : `Lv.${lv + 1} $${UPG_COST[lv]}`; b.appendChild(pr);
+    b.addEventListener('click', () => {
+      if (max) { setTankStatus(`${u.name}은 최대 단계예요`); return; }
+      const cost = UPG_COST[lv];
+      if (pendingBuy === id) {
+        if (Profile.money < cost) { setTankStatus(`💸 달러가 부족해요 (필요 $${cost} · 보유 $${Profile.money})`); return; }
+        Profile.money -= cost; Profile.upg[key] = lv + 1; pendingBuy = '';
+        for (const p of players) p.stats = buildStats(p);
+        saveProfile(); Sfx.synergy(); setTankStatus(`✅ ${u.name} Lv.${lv + 1} 강화! (${u.now(lv + 1)})`); renderTank();
+      } else {
+        pendingBuy = id; Sfx.cardMove();
+        setTankStatus(`🔧 ${u.name} Lv.${lv + 1}: ${u.per} · $${cost} — 한 번 더 누르면 강화 (보유 $${Profile.money})`); renderTank();
+      }
+    });
+    box.appendChild(b);
   }
 }
 
