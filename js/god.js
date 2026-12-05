@@ -26,6 +26,7 @@ function godCommit(message) {
 function renderGod() {
   el('god-level').value = myLevel();
   el('god-xp').value = Profile.xp;
+  el('god-money').value = Profile.money;
   for (const key of GOD_FIELDS) el('god-' + key).value = Profile.god[key];
   const pick = el('god-start-pick');
   if (!pick.options.length) pick.replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend', 'mythic'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend', 'mythic'].indexOf(rarityOf(b))).map(id => {
@@ -191,6 +192,14 @@ el('god-level-apply').onclick = () => {
   Profile.xp = xpForLevel(Math.floor(num(el('god-level').value, 1, MAX_LEVEL, myLevel())));
   godCommit(`✅ Lv.${myLevel()} 로 설정`);
 };
+// 달러는 랭킹과 무관하므로 「직접 고침」 표시(Profile.modified)를 남기지 않음
+function godMoney(v, msg) {
+  if (!adminOn()) { godStatus('🔒 관리자 로그인 후에 사용할 수 있어요.'); return; }
+  Profile.money = Math.max(0, Math.min(99999999, Math.floor(v)));
+  saveProfile(); renderGod(); godStatus(msg || `✅ 달러 $${Profile.money}`); Sfx.cardPick();
+}
+el('god-money-apply').onclick = () => godMoney(num(el('god-money').value, 0, 99999999, Profile.money));
+godModal.querySelectorAll('[data-money]').forEach(b => { b.onclick = () => godMoney(Profile.money + Number(b.dataset.money)); });
 el('god-xp-apply').onclick = () => { Profile.xp = Math.floor(num(el('god-xp').value, 0, 99999999, Profile.xp)); godCommit(); };
 godModal.querySelectorAll('[data-xp]').forEach(b => {
   b.onclick = () => { Profile.xp = Math.max(0, Profile.xp + Number(b.dataset.xp)); godCommit(`✅ ${b.textContent} → Lv.${levelInfo(Profile.xp).level}`); };
