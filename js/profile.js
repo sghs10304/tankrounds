@@ -129,12 +129,13 @@ function cleanProfile(raw) {
   const dev = src.dev === true;
   const owned = [...new Set(Array.isArray(src.owned) ? src.owned : [])].filter(id => typeof id === 'string' && /^[a-z]+:[a-z]+$/.test(id) && COSMETICS[id.split(':')[0]] && COSMETICS[id.split(':')[0]][id.split(':')[1]] && COSMETICS[id.split(':')[0]][id.split(':')[1]].price);
   const money = Math.floor(Number(src.money));
+  const ni = (v, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
   const upg = {};
   for (const k of Object.keys(UPGRADES)) { const l = Math.floor(Number(src.upg && src.upg[k])); if (l > 0) upg[k] = Math.min(UPG_MAX, l); }
   const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && (dev || cosmeticUnlocked(type, key, stats, owned)) ? key : fallback;
   return {
     ...cleanProgress(src, dev),
-    nick: cleanNick(src.nick), stats, dev, owned, upg, money: Number.isFinite(money) && money > 0 ? Math.min(money, 99999999) : 0,
+    nick: cleanNick(src.nick), stats, dev, owned, upg, expBest: ni(src.expBest, 10), expClears: ni(src.expClears, 99999), expRuns: ni(src.expRuns, 99999), money: Number.isFinite(money) && money > 0 ? Math.min(money, 99999999) : 0,
     color: pick('color', src.color, 'auto'), hat: pick('hat', src.hat, 'none'), trail: pick('trail', src.trail, 'smoke'),
     wings: pick('wings', src.wings, 'none'), aura: pick('aura', src.aura, 'none')
   };

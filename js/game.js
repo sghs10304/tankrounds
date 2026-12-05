@@ -53,7 +53,7 @@ function setState(s) {
   G.state = s; G.stateT = 0;
   if (changed) trackState(s);
   if (changed && (s === 'roundEnd' || s === 'matchOver' || s === 'title')) for (const p of players) returnLoans(p);
-  if (changed && s === 'title') syncCards();
+  if (changed && s === 'title') { syncCards(); G.exp = null; closeExp(); }
 }
 
 function setBiome(key) {
@@ -122,7 +122,7 @@ function getRoundMaxHp(p) {
   // 강한 카드가 터져도 몇 턴은 주고받도록 체력을 넉넉하게 (체력 카드는 1라운드부터 반영)
   const early = [80, 115, 150][G.round - 1];
   const base = early ? early * p.stats.maxHp / 150 : p.stats.maxHp * Math.min(2.4, 1.4 + 0.25 * (G.round - 4));
-  return Math.max(20, Math.round(base * 0.75 ** p.deals.filter(d => d === 'hp').length * devHpMul(p)));
+  return Math.max(20, Math.round(base * 0.75 ** p.deals.filter(d => d === 'hp').length * devHpMul(p) * (p.expHpMul || 1)));
 }
 
 function resetPlayersForRound() {
@@ -132,6 +132,7 @@ function resetPlayersForRound() {
     p.y = g.y; p.tilt = g.tilt; p.vx = 0; p.vy = 0; p.air = false; p.lastX = p.x;
     p.roundMaxHp = getRoundMaxHp(p);
     p.hp = p.roundMaxHp; p.hpLag = p.hp;
+    if (G.exp && p.id === 0) { p.hp = Math.max(1, Math.round(p.roundMaxHp * G.exp.hp)); p.hpLag = p.hp; } // 원정: 체력 이어가기
     p.alive = true; p.lineHide = false; p.ownTurns = 0; p.charging = false; p.charge = 0; p.chargeT = 0;
     p.hitFlash = 0; p.recoil = 0; p.angle = p.startAngle; p.side = p.startAngle < 90 ? 1 : -1;
     p.lastShotAngle = null; p.lastShotPower = null; p.dmgBoost = 1; p.radiusBoost = 1; p.bonusShots = 0;
@@ -186,6 +187,7 @@ function setupField() {
 }
 
 function startMatch(mode = '1v1') {
+  G.exp = null; // 원정 모드는 expStart 가 다시 켬
   syncCards();
   G.challenge = takeChallenge();
   G.mode = mode;
@@ -1043,6 +1045,7 @@ canvas.addEventListener('click', e => {
 
 window.addEventListener('keydown', e => {
   if (document.getElementById('p2p-modal').style.display === 'flex') return;
+  if (typeof expOpen === 'function' && expOpen()) return;
   if (tankOpen()) { if (e.code === 'Escape') closeTank(); return; }
   if (profileOpen()) { if (e.code === 'Escape') closeProfile(); return; }
   if (hubOpen()) { if (e.code === 'Escape') closeHub(); return; }
@@ -1395,6 +1398,7 @@ function update(raw) {
         G.resultT += raw;
       }
       if (G.resultT > 3.2) {
+        if (G.exp) { expRoundOver(); break; } // 원정 모드: 매치 종료 대신 원정 진행
         if (G.winner !== -1) {
           const isMatchEnd = G.mode === '2v2'
             ? G.teamScores[G.winner] >= WINS_TO_MATCH
@@ -1422,6 +1426,8 @@ function update(raw) {
         G.cardQueue.shift();
         if (G.cardQueue.length > 0) {
           openCards();
+        } else if (G.exp) {
+          expAfterPick();
         } else {
           startRound();
         }

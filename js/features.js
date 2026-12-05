@@ -438,6 +438,7 @@ function drawChatBubbles() {
 /* ---------------------------- 7. 게임형 메인 메뉴 ---------------------------- */
 const TITLE_BTNS = [
   { mode: 'ai', icon: '🤖', title: 'AI 1 : 1 대전', color: '#ff5fa2', lines: ['혼자서도 즐기는 컴퓨터와의 결투', '난이도 3단계 (쉬움 · 보통 · 어려움)', 'AI도 카드를 고르며 강해집니다'] },
+  { mode: 'exp', icon: '🗡️', title: '원정 (싱글)', color: '#ff7043', lines: ['AI 10단계를 연속으로 돌파하는 로그라이크', '카드 보상 · 상점 · 휴식 · 보스 · 목숨 2개', '끝나면 달러 보상'] },
   { mode: 'battle', icon: '⚔️', title: '대전', color: '#4fc3f7', lines: ['로컬 대전과 온라인 멀티를 한곳에서', '한 기기에서 친구와 함께 또는 인터넷으로', '대전 방식을 선택해 시작하세요'] },
   { mode: 'profile', icon: '👤', title: '내 프로필', color: '#80deea', lines: ['레벨 · 전적 · 칭호', '전술 코어 장착', '닉네임 설정 · 업적 · 백업'] },
   { mode: 'tank', icon: '🚜', title: '내 탱크', color: '#b388ff', lines: ['색상 · 머리 장식 · 포탄 궤적', '미리보기로 바로 확인'] },
@@ -446,7 +447,7 @@ const TITLE_BTNS = [
 ].map((b, i) => Object.assign(b, { x: 96, y: 300 + i * 72, w: 500, h: 63 }));
 if (IS_TOUCH) {
   // 터치 기기는 키보드 안내 대신 터치 설명
-  TITLE_BTNS[1].lines = ['로컬 대전과 온라인 멀티를 한곳에서', '휴대폰 하나를 번갈아 잡거나 온라인으로 대전'];
+  TITLE_BTNS[2].lines = ['로컬 대전과 온라인 멀티를 한곳에서', '휴대폰 하나를 번갈아 잡거나 온라인으로 대전'];
 }
 const AI_BTNS = Object.keys(AI_LEVELS).map((id, i) => ({ id, x: 250 + i * 380, y: 280, w: 340, h: 360 }));
 
@@ -478,6 +479,7 @@ function activateMenu(mode) {
   if (mode === 'battle') { G.menuPage = 'battle'; G.battleSel = 0; }
   else if (mode === 'profile') openProfile();
   else if (mode === 'tank') openTank();
+  else if (mode === 'exp') expStart();
   else if (mode === 'codex' || mode === 'help' || mode === 'ai') { G.menuPage = mode; G.codexPage = 0; G.codexSel = null; }
   else { Net.active = false; startMatch(mode); }
 }
