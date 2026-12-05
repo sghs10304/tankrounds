@@ -7,7 +7,7 @@
    - 로컬·AI 전용 (온라인 동기화 없음). 끝나면 달러 보상
    ============================================================ */
 const EXP_NODES = [
-  ['battle'], ['battle'], ['shop', 'battle'], ['battle'], ['elite'],
+  ['battle'], ['battle'], ['shop', 'battle'], ['shop', 'battle'], ['elite'],
   ['rest', 'battle'], ['battle'], ['shop', 'rest'], ['elite'], ['boss']
 ];
 const EXP_TYPE = {
@@ -15,7 +15,7 @@ const EXP_TYPE = {
   elite: { icon: '🔥', name: '엘리트', sub: '강한 적 · 이기면 영웅 카드 4장 중 1장 + 강화 후보 1장 + 코인 100' },
   boss: { icon: '👑', name: '보스', sub: '체력 1.8배 · 전설 카드 보유' },
   shop: { icon: '🛒', name: '상점', sub: '코인으로 카드·체력 구매' },
-  rest: { icon: '🏕️', name: '휴식', sub: '체력 회복 · 카드 제거 · 코인' }
+  rest: { icon: '🏕️', name: '휴식', sub: '체력 회복 · 카드 강화 · 카드 제거 · 코인' }
 };
 const EXP_PACKS = [
   { k: 'rare', icon: '🟦', name: '희귀 팩', price: 45 },
@@ -64,7 +64,7 @@ function expStart() {
   players[AI_ID].cards = [];
   RNG.setSeed((Date.now() ^ ((Math.random() * 0xFFFFFFFF) >>> 0)) >>> 0);
   for (const p of players) { p.rerolls = startRerolls(p); p.stats = buildStats(p); }
-  G.cardQueue = [0]; G.comebackIds = []; G.cardLoser = 0;
+  G.cardQueue = [0, 0]; G.comebackIds = []; G.cardLoser = 0; // 시작 카드 2장
   openCards();
 }
 
@@ -282,7 +282,10 @@ function expView(view) {
       pgrid.append(b);
     }
     box.append(pgrid);
-    act.append(exBtn(`💊 체력 +30% (💰 40)`, () => {
+    act.append(exBtn('🔼 카드 강화 (💰 70)', () => {
+      if (x.coins < 70) { x.note = '코인이 부족해요'; expView('shop'); return; }
+      x.upg = { from: 'shop', cost: 70 }; expView('upgrade');
+    }), exBtn(`💊 체력 +30% (💰 40)`, () => {
       if (x.coins < 40) { x.note = '코인이 부족해요'; } else { x.coins -= 40; x.hp = Math.min(1, x.hp + 0.3); x.note = '✅ 체력 회복!'; Sfx.synergy(); }
       expView('shop');
     }), exBtn('➡️ 다음으로', () => { x.shop = null; expNext(); }, 'btn btn-orange'));
@@ -293,9 +296,29 @@ function expView(view) {
     const grid = exEl('div', 'tk-grid on');
     const opt = (icon, name, sub, fn) => { const b = exEl('button', 'tk-item shop'); b.type = 'button'; const art = exEl('div', 'art'); art.append(exEl('b', '', icon)); b.append(art, exEl('span', '', name), exEl('small', '', sub)); b.onclick = fn; grid.append(b); };
     opt('💚', '푹 쉬기', '체력 +45%', () => { x.hp = Math.min(1, x.hp + 0.45); Sfx.synergy(); expNext(); });
+    opt('🔼', '카드 강화', '보유 카드 1장을 한 장 더 (최대 3장)', () => { x.upg = { from: 'rest', cost: 0 }; expView('upgrade'); });
     opt('🗑️', '카드 정리', '카드 1장 제거', () => expView('remove'));
     opt('💰', '약탈', '코인 +50', () => { x.coins += 50; expNext(); });
     box.append(grid);
+  } else if (view === 'upgrade') {
+    expHeader(box, '🔼 카드 강화');
+    box.append(exEl('div', 'ex-title', '한 장 더 얻을 카드를 누르세요 (3장이 되면 ★ 각성)'));
+    const grid = exEl('div', 'tk-grid on'), m = countCards(players[0]);
+    for (const id of Object.keys(m)) {
+      if (m[id] >= MAX_STACK) continue;
+      const b = exEl('button', 'tk-item shop'); b.type = 'button';
+      b.style.borderColor = RARITY[rarityOf(id)].color;
+      const art = exEl('div', 'art'); art.append(exEl('b', '', CARD_DEFS[id].icon || '🃏'));
+      b.append(art, exEl('span', '', CARD_DEFS[id].name), exEl('small', '', `${m[id]}장 → ${m[id] + 1}장`));
+      b.onclick = () => {
+        const p = players[0]; p.cards.push(id); p.stats = buildStats(p); Sfx.synergy();
+        if (x.upg.from === 'shop') { x.coins -= x.upg.cost; x.note = `✅ ${exCardName(id)} 강화!`; expView('shop'); } else expNext();
+      };
+      grid.append(b);
+    }
+    if (!grid.children.length) grid.append(exEl('div', 'ex-note', '강화할 수 있는 카드가 없어요'));
+    box.append(grid);
+    act.append(exBtn('↩️ 돌아가기', () => expView(x.upg.from)));
   } else if (view === 'remove') {
     expHeader(box, '🗑️ 카드 제거');
     box.append(exEl('div', 'ex-title', '제거할 카드를 누르세요'));
