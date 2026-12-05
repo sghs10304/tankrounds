@@ -143,6 +143,35 @@
     .input-row input{padding:6px;font-size:17px;min-width:0}
   }
   /* ---------- 프로필 ---------- */
+  /* ---------- 내 탱크 (꾸미기) ---------- */
+  #tank-modal{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(60,40,120,0.55),rgba(4,5,16,0.94) 70%);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;z-index:100;touch-action:pan-y}
+  #tank-modal .pf-box{width:940px;border-color:#b388ff;box-shadow:0 0 40px rgba(179,136,255,0.25)}
+  .tk-stage{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px}
+  .tk-stage canvas{flex:1 1 520px;min-width:280px;max-width:100%;aspect-ratio:2/1;height:auto;display:block;border-radius:16px;border:2px solid #394075;background:#1b1750;box-shadow:inset 0 0 40px rgba(0,0,0,0.5)}
+  .tk-side{flex:1 1 240px;display:flex;flex-direction:column;gap:8px;justify-content:center}
+  .tk-name{font-size:22px;font-weight:900;color:#fff}
+  .tk-sum{display:flex;flex-direction:column;gap:6px}
+  .tk-sum div{display:flex;justify-content:space-between;gap:8px;background:#0b0d1e;border:1px solid #2b315f;border-radius:10px;padding:7px 12px;font-size:13px;color:#9aa0c8}
+  .tk-sum b{color:#fff;font-weight:800}
+  .tk-tabs{display:flex;gap:8px;margin:16px 0 10px;flex-wrap:wrap}
+  .tk-tab{flex:1 1 120px;background:#0b0d1e;border:2px solid #394075;border-radius:12px;color:#9aa0c8;font-family:inherit;font-size:15px;font-weight:900;padding:10px 6px;cursor:pointer}
+  .tk-tab.on{color:#fff;border-color:#b388ff;background:linear-gradient(#2a2160,#1a1747);box-shadow:0 0 14px rgba(179,136,255,0.35)}
+  .tk-grid{display:none;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
+  .tk-grid.on{display:grid}
+  .tk-item{position:relative;background:linear-gradient(#10132b,#0b0d1e);border:2px solid #394075;border-radius:14px;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px 10px;font-family:inherit;transition:transform .12s,border-color .12s}
+  .tk-item:hover{transform:translateY(-3px);border-color:#80deea}
+  .tk-item .art{height:44px;display:flex;align-items:center;justify-content:center}
+  .tk-item .art b{font-size:34px;font-weight:400;line-height:1}
+  .tk-item .art i{width:40px;height:40px;border-radius:50%;display:block;box-shadow:0 0 0 3px rgba(255,255,255,0.15),0 4px 12px rgba(0,0,0,0.5)}
+  .tk-item span{font-size:13px;font-weight:900}
+  .tk-item small{margin:0;font-size:11px;color:#9aa0c8;line-height:1.3;min-height:14px}
+  .tk-item.on{border-color:#69f0ae;background:linear-gradient(#16405a,#10263a);box-shadow:0 0 16px rgba(105,240,174,0.3)}
+  .tk-item.on small{color:#69f0ae;font-weight:800}
+  .tk-item.locked{opacity:0.55;filter:grayscale(0.5)}
+  .tk-item.locked:hover{transform:none;border-color:#394075}
+  .tk-item .bar{width:80%;height:5px;background:#000;border-radius:3px;overflow:hidden}
+  .tk-item .bar i{display:block;height:100%;background:#ffd54f;border-radius:0;box-shadow:none;width:auto}
+  #tk-status{position:sticky;bottom:0;min-height:20px;margin-top:10px;font-size:13px;font-weight:800;color:#ffd54f;background:#151833;padding:4px 0}
   #profile-modal{position:fixed;inset:0;background:rgba(4,5,16,0.9);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;z-index:100;touch-action:pan-y}
   .pf-box{background:#151833;border:2px solid #80deea;border-radius:20px;padding:18px 22px;margin:20px auto;width:760px;max-width:calc(100vw - 32px);box-sizing:border-box;color:#fff}
   .pf-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -294,26 +323,47 @@
   </div>
 </div>
 
-<!-- 프로필: 닉네임 · 탱크 꾸미기 · 업적 -->
+<!-- 내 탱크: 색상 · 머리 장식 · 포탄 궤적 (앞으로 업그레이드도 여기에) -->
+<div id="tank-modal">
+  <div class="pf-box">
+    <div class="pf-head"><h2>🚜 내 탱크</h2><button type="button" class="btn" id="tk-close">완료</button></div>
+    <div class="tk-stage">
+      <canvas id="pf-preview" width="720" height="360" aria-label="탱크 미리보기"></canvas>
+      <div class="tk-side">
+        <div class="tk-name" id="tk-name"></div>
+        <div class="tk-sum" id="tk-sum"></div>
+        <div class="pf-backup"><button type="button" class="btn" id="tk-random">🎲 랜덤 꾸미기</button></div>
+      </div>
+    </div>
+    <div class="tk-tabs" id="tk-tabs">
+      <button type="button" class="tk-tab on" data-tab="color">🎨 색상</button>
+      <button type="button" class="tk-tab" data-tab="hat">🎩 머리 장식</button>
+      <button type="button" class="tk-tab" data-tab="trail">☄️ 포탄 궤적</button>
+    </div>
+    <div class="tk-grid on" id="pf-color"></div>
+    <div class="tk-grid" id="pf-hat"></div>
+    <div class="tk-grid" id="pf-trail"></div>
+    <div id="tk-status" role="status"></div>
+  </div>
+</div>
+
+<!-- 프로필: 닉네임 · 업적 · 백업 -->
 <div id="profile-modal">
   <div class="pf-box">
     <div class="pf-head"><h2>👤 내 프로필</h2><button type="button" class="btn" id="pf-close">완료</button></div>
     <div class="pf-top">
-      <canvas id="pf-preview" width="360" height="180" aria-label="탱크 미리보기"></canvas>
       <div class="pf-name">
         <h3>닉네임</h3>
         <input id="pf-nick" type="text" maxlength="8" placeholder="P1" autocomplete="off">
         <small>최대 8자. 로컬·AI 대전에서는 P1, 온라인에서는 내 탱크에 적용돼요. 팀전은 팀 색을 사용해요.</small>
       </div>
+      <button type="button" class="btn btn-orange" id="pf-open-tank">🚜 내 탱크 꾸미기</button>
     </div>
     <h3>🎖️ 레벨</h3>
     <div class="pf-level"><canvas id="pf-badge" width="64" height="64" aria-hidden="true"></canvas><div><b id="pf-lv"></b><div class="pf-xp"><i id="pf-xpbar"></i></div><small id="pf-xptext"></small></div></div>
     <h3>🧩 전술 코어 (1개만 장착)</h3><div class="pf-list" id="pf-core"></div>
     <h3>🏷️ 대표 칭호</h3><div class="pf-list" id="pf-titles"></div>
     <h3>📊 전적</h3><div class="pf-records" id="pf-records"></div>
-    <h3>🎨 색상</h3><div class="pf-grid" id="pf-color"></div>
-    <h3>🎩 머리 장식</h3><div class="pf-grid" id="pf-hat"></div>
-    <h3>☄️ 포탄 궤적</h3><div class="pf-grid" id="pf-trail"></div>
     <div id="pf-status" role="status"></div>
     <h3 id="pf-ach-title">🏅 업적</h3><div id="pf-achievements"></div>
     <h3>☁️ 클라우드 저장 · 복구 코드</h3>
@@ -367,6 +417,7 @@
     <div class="god-row"><label for="god-r-rare">희귀 가중치 (기본 28)</label><input id="god-r-rare" type="number" min="0" max="1000" placeholder="28"></div>
     <div class="god-row"><label for="god-r-epic">영웅 가중치 (기본 20)</label><input id="god-r-epic" type="number" min="0" max="1000" placeholder="20"></div>
     <div class="god-row"><label for="god-r-legend">전설 등장 % (기본 12)</label><input id="god-r-legend" type="number" min="0" max="100" placeholder="12"></div>
+    <div class="god-row"><label for="god-r-mythic">신화 등급 배율 (기본 1배 · 100배면 선 10% / 시계·공백 100%)</label><input id="god-r-mythic" type="number" min="0" max="1000" step="0.5" placeholder="1"></div>
     <div class="god-row"><label>카드별 배수 (1=기본, 0=안 나옴, 최대 100)</label></div>
     <div id="god-rate-cards" style="max-height:260px;overflow-y:auto"></div>
     <div class="pf-backup"><button type="button" class="btn btn-orange" id="god-rate-reset">확률 기본값으로</button></div>
@@ -437,36 +488,37 @@
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=39"></script>
-<script src="js/cards.js?v=39"></script>
-<script src="js/extras.js?v=39"></script>
-<script src="js/mobile.js?v=39"></script>
-<script src="js/ai.js?v=39"></script>
-<script src="js/features.js?v=39"></script>
-<script src="js/camera.js?v=39"></script>
-<script src="js/legends.js?v=39"></script>
-<script src="js/newcards.js?v=39"></script>
-<script src="js/newcards2.js?v=39"></script>
-<script src="js/line.js?v=39"></script>
-<script src="js/mythic2.js?v=39"></script>
-<script src="js/anime.js?v=39"></script>
-<script src="js/action.js?v=39"></script>
-<script src="js/stars.js?v=39"></script>
-<script src="js/easter.js?v=39"></script>
-<script src="js/match.js?v=39"></script>
-<script src="js/progress.js?v=39"></script>
-<script src="js/profile.js?v=39"></script>
-<script src="js/god.js?v=39"></script>
-<script src="js/patchnotes.js?v=39"></script>
-<script src="js/guard.js?v=39"></script>
-<script src="js/online.js?v=39"></script>
-<script src="js/cloud.js?v=39"></script>
-<script src="js/missions.js?v=39"></script>
-<script src="js/hub.js?v=39"></script>
-<script src="js/network.js?v=39"></script>
-<script src="js/lobby.js?v=39"></script>
+<script src="js/core.js?v=40"></script>
+<script src="js/cards.js?v=40"></script>
+<script src="js/extras.js?v=40"></script>
+<script src="js/mobile.js?v=40"></script>
+<script src="js/ai.js?v=40"></script>
+<script src="js/features.js?v=40"></script>
+<script src="js/camera.js?v=40"></script>
+<script src="js/legends.js?v=40"></script>
+<script src="js/newcards.js?v=40"></script>
+<script src="js/newcards2.js?v=40"></script>
+<script src="js/line.js?v=40"></script>
+<script src="js/mythic2.js?v=40"></script>
+<script src="js/chiptip.js?v=40"></script>
+<script src="js/anime.js?v=40"></script>
+<script src="js/action.js?v=40"></script>
+<script src="js/stars.js?v=40"></script>
+<script src="js/easter.js?v=40"></script>
+<script src="js/match.js?v=40"></script>
+<script src="js/progress.js?v=40"></script>
+<script src="js/profile.js?v=40"></script>
+<script src="js/god.js?v=40"></script>
+<script src="js/patchnotes.js?v=40"></script>
+<script src="js/guard.js?v=40"></script>
+<script src="js/online.js?v=40"></script>
+<script src="js/cloud.js?v=40"></script>
+<script src="js/missions.js?v=40"></script>
+<script src="js/hub.js?v=40"></script>
+<script src="js/network.js?v=40"></script>
+<script src="js/lobby.js?v=40"></script>
 <script src="js/presence.js?v=2"></script>
-<script src="js/xmas.js?v=39"></script>
-<script src="js/game.js?v=39"></script>
+<script src="js/xmas.js?v=40"></script>
+<script src="js/game.js?v=40"></script>
 </body>
 </html>

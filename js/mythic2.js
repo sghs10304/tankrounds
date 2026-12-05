@@ -53,31 +53,83 @@ function tickClocks() {
     burst(v.x, cy, 50, { colors: ['#ff1744', '#ffffff', '#ffd54f'], speed: 700, life: 1.0, size: 5, kind: 'spark' });
     G.floaters.push({ x: v.x, y: v.y - 140, text: '🕛 12시', color: '#ff1744', t: 0, life: 2.2 });
     G.screenFlash = Math.max(G.screenFlash, 0.9); G.shake = Math.max(G.shake, 40);
+    G.clockFinale = G.time + 1.6; // 큰 시계가 12시에서 잠깐 더 남음
     Sfx.nuke();
     killTank(v);
   }
   G.clocks = G.clocks.filter(k => !k.dead);
 }
+// 저주받은 탱크 위에는 작은 표식만 (시계는 맵 뒤 대형 시계가 맡음)
 function drawClocks() {
   for (const k of G.clocks) {
     const v = k.victim;
     if (!v.alive) continue;
-    const s = v.stats.tankScale, x = v.x, y = v.y - 112 * s + Math.sin(G.time * 2.4) * 4, R = 30;
-    const last = k.left <= 1, pulse = last ? 1 + 0.08 * Math.sin(G.time * 14) : 1;
-    ctx.save(); ctx.translate(x, y); ctx.scale(pulse, pulse);
-    ctx.shadowColor = last ? '#ff1744' : '#ffca28'; ctx.shadowBlur = last ? 24 : 12;
-    ctx.fillStyle = '#10081c'; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill();
-    ctx.shadowBlur = 0; ctx.lineWidth = 4; ctx.strokeStyle = last ? '#ff1744' : '#ffca28'; ctx.stroke();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
-    for (let i = 0; i < 12; i++) { const a = i * TAU / 12; ctx.beginPath(); ctx.moveTo(Math.sin(a) * (R - 7), -Math.cos(a) * (R - 7)); ctx.lineTo(Math.sin(a) * (R - 3), -Math.cos(a) * (R - 3)); ctx.stroke(); }
-    // 바늘: 남은 칸이 줄수록 12시에 가까워짐
-    const a = (1 - k.left / CLOCK_TURNS) * TAU, e = clamp((G.time - k.at) / 0.4, 0, 1);
-    const ang = a - (TAU / CLOCK_TURNS) * (1 - e) * 0.9;
-    ctx.strokeStyle = last ? '#ff5252' : '#fff'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(ang) * (R - 9), -Math.cos(ang) * (R - 9)); ctx.stroke();
-    ctx.font = `900 15px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = last ? '#ff8a80' : '#ffe082'; ctx.fillText(String(k.left), 0, 22);
+    const s = v.stats.tankScale, x = v.x, y = v.y - 100 * s + Math.sin(G.time * 3) * 3, last = k.left <= 1;
+    ctx.save(); ctx.font = `900 16px ${FONT}`; ctx.textAlign = 'center';
+    const txt = `⏳ ${k.left}`, w = ctx.measureText(txt).width + 18;
+    ctx.fillStyle = 'rgba(20,0,6,0.8)'; rr(x - w / 2, y - 14, w, 24, 12); ctx.fill();
+    ctx.strokeStyle = last ? '#ff1744' : '#ff8a80'; ctx.lineWidth = 2; rr(x - w / 2, y - 14, w, 24, 12); ctx.stroke();
+    ctx.fillStyle = last ? '#ff5252' : '#ffcdd2'; ctx.fillText(txt, x, y + 4);
     ctx.restore();
   }
+}
+
+// 맵 뒤(지형 뒤)에 떠 있는 대형 시계: 화면 좌표로 그림. 남은 칸이 줄수록 붉고 크게 번쩍임
+const ROMAN = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+function drawDoomClock() {
+  const k = G.clocks.length ? G.clocks.reduce((a, b) => (a.left < b.left ? a : b)) : null;
+  const finale = !k && G.clockFinale > G.time;
+  if (!k && !finale) return;
+  const left = k ? k.left : 0, danger = 1 - left / CLOCK_TURNS; // 0 → 1
+  const sinceTick = k ? G.time - k.at : 0, t = G.time;
+  const cx = W / 2, cy = H * 0.5, R = 285 + danger * 30 + (finale ? 40 * Math.max(0, 1 - (G.clockFinale - G.time)) : 0);
+  const red = `255,${Math.round(60 - danger * 40)},${Math.round(70 - danger * 50)}`;
+  ctx.save();
+  // 붉은 하늘
+  ctx.fillStyle = `rgba(40,0,10,${0.22 + danger * 0.3})`; ctx.fillRect(0, 0, W, H);
+  const g = ctx.createRadialGradient(cx, cy, R * 0.2, cx, cy, R * 1.9);
+  g.addColorStop(0, `rgba(${red},${0.35 + danger * 0.25})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.translate(cx, cy);
+  const alpha = 0.55 + danger * 0.3 + 0.06 * Math.sin(t * 2.5);
+  ctx.globalAlpha = alpha;
+  // 톱니(바깥)
+  const rot = t * 0.05;
+  ctx.fillStyle = '#1a0408'; ctx.strokeStyle = `rgb(${red})`; ctx.lineWidth = 3;
+  ctx.beginPath();
+  for (let i = 0; i < 48; i++) { const a = rot + i * TAU / 48, r = R + (i % 2 ? 0 : 16); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  // 판
+  ctx.fillStyle = '#0b0206'; ctx.beginPath(); ctx.arc(0, 0, R - 10, 0, TAU); ctx.fill();
+  ctx.lineWidth = 6; ctx.strokeStyle = `rgb(${red})`; ctx.beginPath(); ctx.arc(0, 0, R - 24, 0, TAU); ctx.stroke();
+  ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, 0, R - 70, 0, TAU); ctx.stroke();
+  // 눈금 + 로마 숫자
+  ctx.fillStyle = '#ffd6d6'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `900 ${Math.round(R * 0.13)}px serif`;
+  for (let i = 0; i < 60; i++) {
+    const a = i * TAU / 60 - Math.PI / 2, big = i % 5 === 0;
+    ctx.strokeStyle = big ? '#ffb4b4' : 'rgba(255,150,150,0.5)'; ctx.lineWidth = big ? 5 : 2;
+    ctx.beginPath(); ctx.moveTo(Math.cos(a) * (R - 26), Math.sin(a) * (R - 26)); ctx.lineTo(Math.cos(a) * (R - (big ? 58 : 44)), Math.sin(a) * (R - (big ? 58 : 44))); ctx.stroke();
+  }
+  for (let i = 0; i < 12; i++) { const a = i * TAU / 12 - Math.PI / 2; ctx.fillText(ROMAN[i], Math.cos(a) * (R - 100), Math.sin(a) * (R - 100)); }
+  // 시침(12시에 고정) · 분침(턴이 지날 때마다 한 칸씩 → 12시에 도달)
+  const target = TAU * (1 - left / CLOCK_TURNS), prev = TAU * (1 - (left + 1) / CLOCK_TURNS);
+  const e = k ? clamp(sinceTick / 0.8, 0, 1) : 1, ease = 1 - (1 - e) ** 3;
+  const ang = (prev + (target - prev) * ease) - Math.PI / 2;
+  ctx.shadowColor = `rgb(${red})`; ctx.shadowBlur = 24;
+  ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 16; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ang) * (R - 90), Math.sin(ang) * (R - 90)); ctx.stroke();
+  ctx.lineWidth = 22; ctx.strokeStyle = '#ffd6d6';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -(R * 0.5)); ctx.stroke();
+  // 초침: 똑딱 떨리는 가는 바늘
+  const sec = t * TAU / 2 + Math.sin(t * 16) * 0.03 * (1 + danger * 3) - Math.PI / 2;
+  ctx.lineWidth = 4; ctx.strokeStyle = '#ff1744'; ctx.beginPath(); ctx.moveTo(-Math.cos(sec) * 50, -Math.sin(sec) * 50); ctx.lineTo(Math.cos(sec) * (R - 50), Math.sin(sec) * (R - 50)); ctx.stroke();
+  ctx.shadowBlur = 0; ctx.fillStyle = '#ff1744'; ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.fill();
+  // 남은 칸
+  ctx.globalAlpha = Math.min(1, alpha + 0.2); ctx.fillStyle = `rgb(${red})`; ctx.font = `900 ${Math.round(R * 0.2)}px ${FONT}`;
+  ctx.fillText(finale ? '12' : String(left), 0, R * 0.42);
+  // 칸이 줄어드는 순간 번쩍
+  if (k && sinceTick < 0.35) { ctx.globalAlpha = 0.35 * (1 - sinceTick / 0.35); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill(); }
+  ctx.restore();
 }
 
 /* ---------------------------- ⬜ 공백 ---------------------------- */

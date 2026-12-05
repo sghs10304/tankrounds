@@ -41,7 +41,7 @@ const G = {
   camClose: false, cutin: null, pity: false,
   ai: null, bot: null, touchArmed: -1,
   shells: [], pending: [], particles: [], rings: [], floaters: [], flashes: [], fields: [], streaks: [],
-  poisons: [], crates: [], portals: [], mines: [], lightnings: [], smokes: [], clocks: [],
+  poisons: [], crates: [], portals: [], mines: [], lightnings: [], smokes: [], clocks: [], chipRects: [],
   events: [],
   shake: 0, screenFlash: 0, banner: null, settleT: 0, resolveT: 0,
   choices: [], sel: 1, picked: -1, cardLoser: 0, cardQueue: [], winner: -1,
@@ -1036,6 +1036,7 @@ canvas.addEventListener('click', e => {
 
 window.addEventListener('keydown', e => {
   if (document.getElementById('p2p-modal').style.display === 'flex') return;
+  if (tankOpen()) { if (e.code === 'Escape') closeTank(); return; }
   if (profileOpen()) { if (e.code === 'Escape') closeProfile(); return; }
   if (hubOpen()) { if (e.code === 'Escape') closeHub(); return; }
   if (godOpen()) { if (e.code === 'Escape') closeGod(); return; }
@@ -1046,7 +1047,7 @@ window.addEventListener('keydown', e => {
   if (!e.repeat && !was) onKeyDown(e.code);
 });
 window.addEventListener('keyup', e => {
-  if (document.getElementById('p2p-modal').style.display === 'flex' || profileOpen() || godOpen() || hubOpen()) return;
+  if (document.getElementById('p2p-modal').style.display === 'flex' || profileOpen() || tankOpen() || godOpen() || hubOpen()) return;
   if (BLOCK_KEYS.has(e.code)) e.preventDefault();
   keys[e.code] = false;
   onKeyUp(e.code);
@@ -1799,6 +1800,7 @@ function drawWorld() {
     ctx.fillRect(0, H * 0.55, W, H * 0.45);
   }
   drawLegendDim();
+  drawDoomClock();
   ctx.save();
   applyCamera();
   ctx.strokeStyle = 'rgba(255,255,255,0.13)'; ctx.lineWidth = 1.5;
@@ -1917,6 +1919,7 @@ function drawHpBar(p, x, y, w, h, color, fromRight) {
 }
 
 function drawHUD() {
+  G.chipRects.length = 0; // 카드 칸 위치 (말풍선용)
   if (IS_TOUCH) { drawMobileHUD(); return; }
   ctx.drawImage(getHudLayer(), 0, 0);
 
@@ -1962,6 +1965,7 @@ function drawHUD() {
         const d = CARD_DEFS[id], label = counts[id] >= MAX_STACK ? `✨${d.icon} ${AWAKEN_NAMES[id]}` : `${d.icon} ${d.short}${counts[id] > 1 ? ' ×' + counts[id] : ''}`;
         const w = ctx.measureText(label).width + 16;
         if (cx + w > x0 + pw) { cx = x0; cy += 24; }
+        G.chipRects.push({ x: cx, y: cy, w, h: 21, pid: i, id });
         ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(cx, cy, w, 21, 10.5); ctx.fill();
         ctx.strokeStyle = d.color; ctx.lineWidth = 1.5; rr(cx, cy, w, 21, 10.5); ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, cx + 8, cy + 15);
@@ -2006,6 +2010,7 @@ function drawHUD() {
         const label = `${counts[id] >= MAX_STACK ? '✨' : ''}${d.icon}${counts[id] > 1 ? counts[id] : ''}`;
         const w = ctx.measureText(label).width + 10;
         if (cx + w > x0 + pw) break;
+        G.chipRects.push({ x: cx, y: 54, w, h: 20, pid: i, id });
         ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(cx, 54, w, 20, 8); ctx.fill();
         ctx.strokeStyle = d.color; ctx.lineWidth = 1.2; rr(cx, 54, w, 20, 8); ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(label, cx + 5, 68);
@@ -2330,7 +2335,7 @@ function draw() {
   drawNukeFx();
   if (G.screenFlash > 0.01) { ctx.fillStyle = `rgba(255,250,235,${G.screenFlash})`; ctx.fillRect(0, 0, W, H); }
   drawCameraUI();
-  if (G.round > 0) drawHUD();
+  if (G.round > 0) { drawHUD(); drawChipTip(); }
   if (G.state !== 'title') drawEmotes();
   drawCutin();
   drawVoidFx();

@@ -254,9 +254,10 @@ function cleanH2h(raw) {
 // 신 모드 카드 등장확률 (비어 있으면 기본값)
 function cleanRates(r) {
   const src = r && typeof r === 'object' ? r : {};
-  const out = { tier: {}, legend: null, cards: {} };
+  const out = { tier: {}, legend: null, mythic: null, cards: {} };
   for (const k of ['common', 'rare', 'epic']) if (src.tier && Number.isFinite(Number(src.tier[k])) && src.tier[k] !== null && src.tier[k] !== '') out.tier[k] = num(src.tier[k], 0, 1000, 0);
   if (src.legend !== null && src.legend !== undefined && src.legend !== '' && Number.isFinite(Number(src.legend))) out.legend = num(src.legend, 0, 100, 0);
+  if (src.mythic !== null && src.mythic !== undefined && src.mythic !== '' && Number.isFinite(Number(src.mythic))) out.mythic = num(src.mythic, 0, 1000, 1);
   if (src.cards && typeof src.cards === 'object') for (const id of Object.keys(src.cards)) {
     if (Object.hasOwn(CARD_DEFS, id) && Number.isFinite(Number(src.cards[id])) && Number(src.cards[id]) !== 1) out.cards[id] = num(src.cards[id], 0, 100, 1);
   }

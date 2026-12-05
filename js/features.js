@@ -439,7 +439,8 @@ function drawChatBubbles() {
 const TITLE_BTNS = [
   { mode: 'ai', icon: '🤖', title: 'AI 1 : 1 대전', color: '#ff5fa2', lines: ['혼자서도 즐기는 컴퓨터와의 결투', '난이도 3단계 (쉬움 · 보통 · 어려움)', 'AI도 카드를 고르며 강해집니다'] },
   { mode: 'battle', icon: '⚔️', title: '대전', color: '#4fc3f7', lines: ['로컬 대전과 온라인 멀티를 한곳에서', '한 기기에서 친구와 함께 또는 인터넷으로', '대전 방식을 선택해 시작하세요'] },
-  { mode: 'profile', icon: '👤', title: '내 프로필', color: '#80deea', lines: ['레벨 · 전적 · 칭호', '전술 코어 장착', '닉네임 설정 · 탱크 꾸미기'] },
+  { mode: 'profile', icon: '👤', title: '내 프로필', color: '#80deea', lines: ['레벨 · 전적 · 칭호', '전술 코어 장착', '닉네임 설정 · 업적 · 백업'] },
+  { mode: 'tank', icon: '🚜', title: '내 탱크', color: '#b388ff', lines: ['색상 · 머리 장식 · 포탄 궤적', '미리보기로 바로 확인'] },
   { mode: 'codex', icon: '📖', title: '카드 도감', color: '#e040fb', lines: ['직접 뽑은 카드가 도감에 등록', '선호 카드 2장 지정 가능'] },
   { mode: 'help', icon: '❔', title: '게임 방법', color: '#ffd54f', lines: ['규칙과 새 기능 안내'] }
 ].map((b, i) => Object.assign(b, { x: 96, y: 300 + i * 72, w: 500, h: 63 }));
@@ -476,6 +477,7 @@ function activateMenu(mode) {
   if (mode !== 'ai') G.ai = null;
   if (mode === 'battle') { G.menuPage = 'battle'; G.battleSel = 0; }
   else if (mode === 'profile') openProfile();
+  else if (mode === 'tank') openTank();
   else if (mode === 'codex' || mode === 'help' || mode === 'ai') { G.menuPage = mode; G.codexPage = 0; G.codexSel = null; }
   else { Net.active = false; startMatch(mode); }
 }

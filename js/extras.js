@@ -45,6 +45,7 @@ const OWNED_WEIGHT = { common: 4, rare: 3.2, epic: 1.8, legend: 1 };
 // 신 모드: 내 카드(1번 탱크)에만 적용되는 등장 확률 조정
 const devRates = p => (p && p.id === 0 && godOn() && !(Net.active && !Net.isHost)) ? Profile.god.rates : null;
 const devMul = (p, id) => { const r = devRates(p); return r && r.cards[id] != null ? r.cards[id] : 1; };
+const mythicMul = p => { const r = devRates(p); return r && r.mythic != null ? r.mythic : 1; }; // 신화 등급 배율 (신 모드)
 const legendChance = p => { const r = devRates(p); return r && r.legend != null ? r.legend / 100 : LEGEND_SCREEN_CHANCE; };
 // 신 모드 테스트 도구: 시작 카드·체력 배수 (로컬/AI 대전의 1번 탱크에만)
 const devTools = p => (p && p.id === 0 && godOn() && !Net.active) ? Profile.god : null;
@@ -124,7 +125,7 @@ function drawChoices(p, boost = false) {
   for (let i = 0; i < count; i++) {
     let roll = RNG.next();
     for (const id of RARITY_LIST.mythic) {
-      const pr = MYTHIC_CHANCE[id] || 0;
+      const pr = Math.min(1, (MYTHIC_CHANCE[id] || 0) * mythicMul(p) * devMul(p, id));
       if (roll < pr) { if (!ownedM[id] && !choices.includes(id)) choices[i] = id; break; }
       roll -= pr;
     }

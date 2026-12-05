@@ -28,7 +28,7 @@ function renderGod() {
   el('god-xp').value = Profile.xp;
   for (const key of GOD_FIELDS) el('god-' + key).value = Profile.god[key];
   const pick = el('god-start-pick');
-  if (!pick.options.length) pick.replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(b))).map(id => {
+  if (!pick.options.length) pick.replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend', 'mythic'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend', 'mythic'].indexOf(rarityOf(b))).map(id => {
     const o = document.createElement('option'); o.value = id; o.textContent = `${CARD_DEFS[id].icon} ${CARD_DEFS[id].name} (${RARITY[rarityOf(id)].name})`; return o;
   }));
   el('god-start-list').replaceChildren(...Profile.god.startCards.map((id, i) => {
@@ -39,6 +39,7 @@ function renderGod() {
   const rt = Profile.god.rates;
   for (const k of ['common', 'rare', 'epic']) el('god-r-' + k).value = rt.tier[k] ?? '';
   el('god-r-legend').value = rt.legend ?? '';
+  el('god-r-mythic').value = rt.mythic ?? '';
   el('god-rate-cards').replaceChildren(...CARD_POOL.slice().sort((a, b) => ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(a)) - ['common', 'rare', 'epic', 'legend'].indexOf(rarityOf(b))).map(id => {
     const row = document.createElement('div'), label = document.createElement('label'), input = document.createElement('input');
     row.className = 'god-row';
@@ -197,14 +198,14 @@ godModal.querySelectorAll('[data-xp]').forEach(b => {
 for (const key of GOD_FIELDS) {
   el('god-' + key).onchange = () => { Profile.god[key] = el('god-' + key).value; godCommit(); };
 }
-for (const k of ['common', 'rare', 'epic', 'legend']) {
+for (const k of ['common', 'rare', 'epic', 'legend', 'mythic']) {
   el('god-r-' + k).onchange = () => {
     const v = el('god-r-' + k).value, r = Profile.god.rates;
-    if (k === 'legend') r.legend = v === '' ? null : Number(v); else if (v === '') delete r.tier[k]; else r.tier[k] = Number(v);
+    if (k === 'legend') r.legend = v === '' ? null : Number(v); else if (k === 'mythic') r.mythic = v === '' ? null : Number(v); else if (v === '') delete r.tier[k]; else r.tier[k] = Number(v);
     godCommit('✅ 등장 확률 적용');
   };
 }
-el('god-rate-reset').onclick = () => { Profile.god.rates = { tier: {}, legend: null, cards: {} }; godCommit('확률을 기본값으로 되돌렸어요.'); };
+el('god-rate-reset').onclick = () => { Profile.god.rates = { tier: {}, legend: null, mythic: null, cards: {} }; godCommit('확률을 기본값으로 되돌렸어요.'); };
 const addStart = n => { const id = el('god-start-pick').value; for (let i = 0; i < n; i++) Profile.god.startCards.push(id); godCommit(`✅ ${CARD_DEFS[id].name} 추가`); };
 el('god-start-add').onclick = () => addStart(1);
 el('god-start-add3').onclick = () => addStart(3);

@@ -167,6 +167,7 @@ function drawMobileHUD() {
       const label = `${counts[id] >= MAX_STACK ? '✨' : ''}${CARD_DEFS[id].icon}${counts[id] > 1 ? counts[id] : ''}`;
       const w = ctx.measureText(label).width + 8;
       if (cx + w > x0 + pw) { if (!two || cy > 114) break; cx = x0; cy += 34; }
+      G.chipRects.push({ x: cx, y: cy - 28, w, h: 34, pid: i, id });
       ctx.fillText(label, cx, cy);
       cx += w;
     }

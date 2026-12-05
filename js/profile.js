@@ -303,17 +303,37 @@ function openProfile() {
   cloudInfo();
   setProfileStatus(storageOk ? '' : '이 브라우저는 저장이 막혀 있어요. 창을 닫으면 기록이 사라질 수 있어요.');
   renderProfile();
-  cancelAnimationFrame(previewRaf);
-  const loop = () => { if (!profileOpen()) return; drawPreview(); previewRaf = requestAnimationFrame(loop); };
-  loop();
 }
 
 function closeProfile() {
   profileModal.style.display = 'none';
+  for (const k in keys) keys[k] = false;
+  canvas.focus();
+}
+
+// ---------- 내 탱크 (꾸미기) ----------
+const tankModal = document.getElementById('tank-modal');
+const tankOpen = () => tankModal.style.display === 'flex';
+let tankTab = 'color';
+
+function openTank() {
+  releaseTouch();
+  tankModal.style.display = 'flex';
+  setTankStatus('');
+  renderTank();
+  cancelAnimationFrame(previewRaf);
+  const loop = () => { if (!tankOpen()) return; drawPreview(); previewRaf = requestAnimationFrame(loop); };
+  loop();
+}
+
+function closeTank() {
+  tankModal.style.display = 'none';
   cancelAnimationFrame(previewRaf);
   for (const k in keys) keys[k] = false;
   canvas.focus();
 }
+
+function setTankStatus(text) { el('tk-status').textContent = text; }
 
 function setProfileStatus(text) { el('pf-status').textContent = text; }
 
@@ -323,7 +343,21 @@ function drawPreview() {
   const main = ctx;
   ctx = previewCtx; // 게임과 똑같은 그림 함수를 미리보기 캔버스에 사용
   try {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, cv.width, cv.height);
+    const sc = cv.width / 360;
+    ctx.scale(sc, sc);
+    // 무대: 하늘 그라데이션 + 먼 산 + 땅
+    const sky = ctx.createLinearGradient(0, 0, 0, 180);
+    sky.addColorStop(0, '#2b2a7a'); sky.addColorStop(1, '#6b4fa8');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, 360, 180);
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for (let i = 0; i < 18; i++) { ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(G.time * 1.3 + i * 1.7)); ctx.fillRect((i * 97) % 360, (i * 53) % 90, 1.5, 1.5); }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#3a3280';
+    ctx.beginPath(); ctx.moveTo(0, 150); for (let x = 0; x <= 360; x += 40) ctx.lineTo(x, 118 + ((x / 40) % 2) * 22 + Math.sin(x) * 6); ctx.lineTo(360, 180); ctx.lineTo(0, 180); ctx.fill();
+    ctx.fillStyle = '#2a7a4a'; ctx.fillRect(0, 158, 360, 22);
+    ctx.fillStyle = '#35a05f'; ctx.fillRect(0, 158, 360, 4);
     const color = COSMETICS.color[Profile.color].value || PLAYER_DEFS[0].color;
     // 날아가는 포탄과 궤적 미리보기
     const t = (G.time % 1.6) / 1.6;
@@ -350,40 +384,64 @@ function drawPreview() {
   }
 }
 
-function renderProfile() {
+function renderTank() {
+  for (const t of document.querySelectorAll('.tk-tab')) t.classList.toggle('on', t.dataset.tab === tankTab);
+  for (const type of Object.keys(COSMETICS)) el('pf-' + type).classList.toggle('on', type === tankTab);
+  const names = { color: '색상', hat: '머리 장식', trail: '포탄 궤적' };
+  el('tk-name').textContent = Profile.nick || 'P1';
+  const sum = el('tk-sum'); sum.textContent = '';
+  for (const type of ['color', 'hat', 'trail']) {
+    const row = document.createElement('div');
+    const l = document.createElement('span'); l.textContent = names[type];
+    const v = document.createElement('b'); v.textContent = COSMETICS[type][Profile[type]].name;
+    row.append(l, v); sum.appendChild(row);
+  }
   for (const type of Object.keys(COSMETICS)) {
     const box = el('pf-' + type);
     box.textContent = '';
     for (const [key, item] of Object.entries(COSMETICS[type])) {
       const open = Profile.dev || cosmeticUnlocked(type, key, Profile.stats);
+      const a = item.need ? ACHIEVEMENTS.find(x => x.id === item.need) : null;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'pf-item' + (Profile[type] === key ? ' on' : '') + (open ? '' : ' locked');
+      b.className = 'tk-item' + (Profile[type] === key ? ' on' : '') + (open ? '' : ' locked');
+      const art = document.createElement('div'); art.className = 'art';
       if (type === 'color') {
         const dot = document.createElement('i');
         dot.style.background = item.value || 'conic-gradient(#4fc3f7,#ff8a65,#69f0ae,#ffd54f,#4fc3f7)';
-        b.appendChild(dot);
+        art.appendChild(dot);
       } else {
-        const icon = document.createElement('b');
-        icon.textContent = item.icon;
-        b.appendChild(icon);
+        const icon = document.createElement('b'); icon.textContent = item.icon; art.appendChild(icon);
       }
+      b.appendChild(art);
       const label = document.createElement('span');
       label.textContent = (open ? '' : '🔒 ') + item.name;
       b.appendChild(label);
+      const sub = document.createElement('small');
+      if (Profile[type] === key) sub.textContent = '✔ 장착 중';
+      else if (!open && a) {
+        sub.textContent = a.desc;
+        const bar = document.createElement('div'); bar.className = 'bar';
+        const f = document.createElement('i'); f.style.width = Math.min(100, Math.round(Math.min(Profile.stats[a.stat], a.goal) / a.goal * 100)) + '%';
+        bar.appendChild(f); b.append(sub, bar);
+      }
+      if (!b.contains(sub)) b.appendChild(sub);
       b.addEventListener('click', () => {
         if (!open) {
-          const a = ACHIEVEMENTS.find(x => x.id === item.need);
-          setProfileStatus(`🔒 「${a.name}」 업적으로 해금: ${a.desc} (${Math.min(Profile.stats[a.stat], a.goal)}/${a.goal})`);
+          setTankStatus(`🔒 「${a.name}」 업적으로 해금: ${a.desc} (${Math.min(Profile.stats[a.stat], a.goal)}/${a.goal})`);
           return;
         }
         Profile[type] = key;
-        saveProfile(); Sfx.cardMove(); setProfileStatus('');
-        renderProfile();
+        saveProfile(); Sfx.cardMove(); setTankStatus('');
+        renderTank();
       });
       box.appendChild(b);
     }
   }
+}
+
+function renderProfile() {
+  renderTank();
   const list = el('pf-achievements');
   list.textContent = '';
   let count = 0;
@@ -425,6 +483,16 @@ const profileSummary = p => `Lv.${levelInfo(p.xp).level} · 도감 ${p.codex.len
 el('pf-nick').addEventListener('input', e => { Profile.nick = cleanNick(e.target.value); saveProfile(); });
 el('pf-nick').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 el('pf-close').addEventListener('click', closeProfile);
+el('tk-close').addEventListener('click', closeTank);
+el('pf-open-tank').addEventListener('click', () => { closeProfile(); openTank(); });
+for (const t of document.querySelectorAll('.tk-tab')) t.addEventListener('click', () => { tankTab = t.dataset.tab; Sfx.cardMove(); renderTank(); });
+el('tk-random').addEventListener('click', () => {
+  for (const type of Object.keys(COSMETICS)) {
+    const ok = Object.keys(COSMETICS[type]).filter(k => Profile.dev || cosmeticUnlocked(type, k, Profile.stats));
+    Profile[type] = ok[Math.floor(Math.random() * ok.length)];
+  }
+  saveProfile(); Sfx.cardMove(); renderTank();
+});
 el('pf-export').addEventListener('click', () => {
   const box = el('pf-code');
   box.value = exportBackup();
