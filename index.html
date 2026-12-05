@@ -154,7 +154,10 @@
   .tk-sum div{display:flex;justify-content:space-between;gap:8px;background:#0b0d1e;border:1px solid #2b315f;border-radius:10px;padding:7px 12px;font-size:13px;color:#9aa0c8}
   .tk-sum b{color:#fff;font-weight:800}
   .tk-tabs{display:flex;gap:8px;margin:16px 0 10px;flex-wrap:wrap}
-  .tk-tab{flex:1 1 120px;background:#0b0d1e;border:2px solid #394075;border-radius:12px;color:#9aa0c8;font-family:inherit;font-size:15px;font-weight:900;padding:10px 6px;cursor:pointer}
+  .tk-money{margin-left:auto;margin-right:12px;font-size:20px;font-weight:900;color:#a5d6a7;background:#0b0d1e;border:2px solid #2e5a3c;border-radius:12px;padding:6px 14px}
+  .tk-item.shop small{color:#a5d6a7;font-weight:900;font-size:13px}
+  .tk-item.pend{border-color:#ffd54f;box-shadow:0 0 14px rgba(255,213,79,0.4)}
+  .tk-tab{flex:1 1 96px;background:#0b0d1e;border:2px solid #394075;border-radius:12px;color:#9aa0c8;font-family:inherit;font-size:15px;font-weight:900;padding:10px 6px;cursor:pointer}
   .tk-tab.on{color:#fff;border-color:#b388ff;background:linear-gradient(#2a2160,#1a1747);box-shadow:0 0 14px rgba(179,136,255,0.35)}
   .tk-grid{display:none;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
   .tk-grid.on{display:grid}
@@ -326,7 +329,7 @@
 <!-- 내 탱크: 색상 · 머리 장식 · 포탄 궤적 (앞으로 업그레이드도 여기에) -->
 <div id="tank-modal">
   <div class="pf-box">
-    <div class="pf-head"><h2>🚜 내 탱크</h2><button type="button" class="btn" id="tk-close">완료</button></div>
+    <div class="pf-head"><h2>🚜 내 탱크</h2><span class="tk-money" id="tk-money"></span><button type="button" class="btn" id="tk-close">완료</button></div>
     <div class="tk-stage">
       <canvas id="pf-preview" width="720" height="360" aria-label="탱크 미리보기"></canvas>
       <div class="tk-side">
@@ -339,10 +342,14 @@
       <button type="button" class="tk-tab on" data-tab="color">🎨 색상</button>
       <button type="button" class="tk-tab" data-tab="hat">🎩 머리 장식</button>
       <button type="button" class="tk-tab" data-tab="trail">☄️ 포탄 궤적</button>
+      <button type="button" class="tk-tab" data-tab="wings">🪽 날개</button>
+      <button type="button" class="tk-tab" data-tab="aura">✨ 이펙트</button>
     </div>
     <div class="tk-grid on" id="pf-color"></div>
     <div class="tk-grid" id="pf-hat"></div>
     <div class="tk-grid" id="pf-trail"></div>
+    <div class="tk-grid" id="pf-wings"></div>
+    <div class="tk-grid" id="pf-aura"></div>
     <div id="tk-status" role="status"></div>
   </div>
 </div>
@@ -488,37 +495,37 @@
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=40"></script>
-<script src="js/cards.js?v=40"></script>
-<script src="js/extras.js?v=40"></script>
-<script src="js/mobile.js?v=40"></script>
-<script src="js/ai.js?v=40"></script>
-<script src="js/features.js?v=40"></script>
-<script src="js/camera.js?v=40"></script>
-<script src="js/legends.js?v=40"></script>
-<script src="js/newcards.js?v=40"></script>
-<script src="js/newcards2.js?v=40"></script>
-<script src="js/line.js?v=40"></script>
-<script src="js/mythic2.js?v=40"></script>
-<script src="js/chiptip.js?v=40"></script>
-<script src="js/anime.js?v=40"></script>
-<script src="js/action.js?v=40"></script>
-<script src="js/stars.js?v=40"></script>
-<script src="js/easter.js?v=40"></script>
-<script src="js/match.js?v=40"></script>
-<script src="js/progress.js?v=40"></script>
-<script src="js/profile.js?v=40"></script>
-<script src="js/god.js?v=40"></script>
-<script src="js/patchnotes.js?v=40"></script>
-<script src="js/guard.js?v=40"></script>
-<script src="js/online.js?v=40"></script>
-<script src="js/cloud.js?v=40"></script>
-<script src="js/missions.js?v=40"></script>
-<script src="js/hub.js?v=40"></script>
-<script src="js/network.js?v=40"></script>
-<script src="js/lobby.js?v=40"></script>
+<script src="js/core.js?v=41"></script>
+<script src="js/cards.js?v=41"></script>
+<script src="js/extras.js?v=41"></script>
+<script src="js/mobile.js?v=41"></script>
+<script src="js/ai.js?v=41"></script>
+<script src="js/features.js?v=41"></script>
+<script src="js/camera.js?v=41"></script>
+<script src="js/legends.js?v=41"></script>
+<script src="js/newcards.js?v=41"></script>
+<script src="js/newcards2.js?v=41"></script>
+<script src="js/line.js?v=41"></script>
+<script src="js/mythic2.js?v=41"></script>
+<script src="js/chiptip.js?v=41"></script>
+<script src="js/anime.js?v=41"></script>
+<script src="js/action.js?v=41"></script>
+<script src="js/stars.js?v=41"></script>
+<script src="js/easter.js?v=41"></script>
+<script src="js/match.js?v=41"></script>
+<script src="js/progress.js?v=41"></script>
+<script src="js/profile.js?v=41"></script>
+<script src="js/god.js?v=41"></script>
+<script src="js/patchnotes.js?v=41"></script>
+<script src="js/guard.js?v=41"></script>
+<script src="js/online.js?v=41"></script>
+<script src="js/cloud.js?v=41"></script>
+<script src="js/missions.js?v=41"></script>
+<script src="js/hub.js?v=41"></script>
+<script src="js/network.js?v=41"></script>
+<script src="js/lobby.js?v=41"></script>
 <script src="js/presence.js?v=2"></script>
-<script src="js/xmas.js?v=40"></script>
-<script src="js/game.js?v=40"></script>
+<script src="js/xmas.js?v=41"></script>
+<script src="js/game.js?v=41"></script>
 </body>
 </html>

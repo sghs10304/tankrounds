@@ -398,6 +398,10 @@ function finishMatch(won) {
   r.longest = Math.max(r.longest, MStat.longest);
   r.bestCombo = Math.max(r.bestCombo, MStat.bestCombo);
   if (comeback) r.comebacks++;
+  // 달러: 한 판 10 + 라운드 승리당 5 + 우승 30 (온라인·어려움 ×1.5, 로컬 2인 ×0.5)
+  const mk = Net.active ? 'online' : aiOn() ? G.ai : 'local';
+  const money = Math.round((10 + MStat.roundsWon * 5 + (won ? 30 : 0)) * (mk === 'online' || mk === 'hard' ? 1.5 : mk === 'local' ? 0.5 : 1));
+  Profile.money = Math.min(99999999, Profile.money + money);
   const fromXp = Profile.xp;
   Profile.xp += gain + mis.xp;
   const after = levelInfo(Profile.xp).level;
@@ -407,7 +411,7 @@ function finishMatch(won) {
   for (const c of Object.values(CORES)) if (c.lv > before && c.lv <= after) unlocks.push(`새 코어: ${c.icon} ${c.name}`);
   unlocks.push(...mis.notes);
   if (rankOf(after) !== rankOf(before)) unlocks.push(`새 계급: ${rankOf(after).name}`);
-  XpResult = { rows, label, mul, god, ev, gain: gain + mis.xp, fromXp, before, after, unlocks, upload: '', at: null };
+  XpResult = { rows, label, mul, god, ev, money, gain: gain + mis.xp, fromXp, before, after, unlocks, upload: '', at: null };
   const me = players[myPlayerId()];
   if (me && me.prog) me.prog.level = after;
   reportMatch(won, MStat, XpResult);
@@ -420,7 +424,7 @@ function drawXpPanel() {
   if (!x || G.stateT < 0.8) return;
   if (x.at === null || G.time < x.at) x.at = G.time;
   const t = G.time - x.at, k = clamp(t / 0.35, 0, 1);
-  const px = 24 - (1 - k) * 420, py = 24, pw = 372, ph = 196 + x.rows.length * 27 + x.unlocks.length * 28 + (x.ev ? 30 : 0) + (x.upload ? 30 : 0);
+  const px = 24 - (1 - k) * 420, py = 24, pw = 372, ph = 226 + x.rows.length * 27 + x.unlocks.length * 28 + (x.ev ? 30 : 0) + (x.upload ? 30 : 0);
   ctx.save();
   ctx.fillStyle = 'rgba(14,16,46,0.95)'; rr(px, py, pw, ph, 20); ctx.fill();
   ctx.strokeStyle = '#80deea'; ctx.lineWidth = 2.5; ctx.stroke();
@@ -447,6 +451,7 @@ function drawXpPanel() {
   ctx.fillText(info.need ? `Lv.${info.level} · 다음 레벨까지 ${Math.ceil(info.need - info.into)} XP` : `Lv.${MAX_LEVEL} 만렙!`, px + 78, y0 + 92);
   ctx.textAlign = 'center'; ctx.font = `900 15px ${FONT}`;
   let foot = py + ph - 18;
+  if (fill >= 1) { ctx.fillStyle = '#a5d6a7'; ctx.fillText(`💵 +$${x.money}  (보유 $${Profile.money})`, px + pw / 2, foot, pw - 20); foot -= 28; }
   if (x.upload) { ctx.fillStyle = '#80deea'; ctx.fillText(x.upload, px + pw / 2, foot, pw - 20); foot -= 28; }
   if (x.ev) { ctx.fillStyle = '#ff8a80'; ctx.fillText(`🎄 ${x.ev.name} XP ×${x.ev.mul} 적용!`, px + pw / 2, foot, pw - 20); }
   if (fill >= 1 && x.after > x.before) {

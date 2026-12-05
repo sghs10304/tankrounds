@@ -1512,6 +1512,7 @@ function drawTank(p) {
   ctx.rotate(tl);
   ctx.scale(s, s);
   ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(0, 3, 27, 4, 0, 0, TAU); ctx.fill();
+  if (alive && p.cos) drawTankFx(p.cos, p.color);
 
   ctx.save();
   ctx.translate(0, -PIVOT_Y);

@@ -20,7 +20,12 @@ const COSMETICS = {
     purple: { name: '보라', value: '#b388ff' },
     snow: { name: '눈꽃', value: '#e8eaf6', need: 'rounds5' },
     gold: { name: '황금', value: '#ffc400', need: 'win5' },
-    shadow: { name: '그림자', value: '#78818f', need: 'play15' }
+    shadow: { name: '그림자', value: '#78818f', need: 'play15' },
+    ruby: { name: '루비', value: '#e53935', price: 80 },
+    cobalt: { name: '코발트', value: '#2962ff', price: 80 },
+    lime: { name: '라임', value: '#c6ff00', price: 80 },
+    rosegold: { name: '로즈골드', value: '#f4a58a', price: 150 },
+    obsidian: { name: '흑요석', value: '#37474f', price: 150 }
   },
   hat: {
     none: { name: '없음', icon: '🚫' },
@@ -32,7 +37,10 @@ const COSMETICS = {
     antenna: { name: '위성 안테나', icon: '📡', need: 'sat1' },
     star: { name: '3성 별', icon: '⭐', need: 'star1' },
     horns: { name: '악마 뿔', icon: '😈', need: 'hard1' },
-    wizard: { name: '마법사 모자', icon: '🧙', need: 'win10' }
+    wizard: { name: '마법사 모자', icon: '🧙', need: 'win10' },
+    santa: { name: '산타 모자', icon: '🎅', price: 150 },
+    pirate: { name: '해적 모자', icon: '🏴‍☠️', price: 220 },
+    halo: { name: '천사 고리', icon: '😇', price: 400 }
   },
   trail: {
     smoke: { name: '연기', icon: '💨' },
@@ -40,6 +48,22 @@ const COSMETICS = {
     rainbow: { name: '무지개', icon: '🌈', need: 'rounds10' },
     stardust: { name: '별가루', icon: '✨', need: 'legend1' },
     flame: { name: '불꽃', icon: '🔥', need: 'rounds30' }
+  },
+  wings: {
+    none: { name: '없음', icon: '🚫' },
+    angel: { name: '천사 날개', icon: '🪽', price: 400 },
+    demon: { name: '악마 날개', icon: '🦇', price: 450 },
+    butterfly: { name: '나비 날개', icon: '🦋', price: 500 },
+    mech: { name: '기계 날개', icon: '⚙️', price: 700 },
+    phoenix: { name: '불사조 날개', icon: '🔥', price: 1000 }
+  },
+  aura: {
+    none: { name: '없음', icon: '🚫' },
+    glow: { name: '빛무리', icon: '💡', price: 600 },
+    rays: { name: '후광 광선', icon: '🌟', price: 900 },
+    neon: { name: '네온 글로우', icon: '🌈', price: 1200 },
+    flame: { name: '불꽃 오라', icon: '🔥', price: 1600 },
+    galaxy: { name: '은하수', icon: '🌌', price: 2200 }
   }
 };
 
@@ -61,9 +85,10 @@ const ACHIEVEMENTS = [
 
 const STAT_KEYS = ['played', 'wins', 'rounds', 'hardWins', 'sats', 'stars', 'legends'];
 
-const cosmeticUnlocked = (type, key, stats) => {
+const cosmeticUnlocked = (type, key, stats, owned = Profile.owned) => {
   const item = COSMETICS[type][key];
   if (!item) return false;
+  if (item.price) return owned.includes(type + ':' + key);
   if (!item.need) return true;
   const a = ACHIEVEMENTS.find(x => x.id === item.need);
   return stats[a.stat] >= a.goal;
@@ -80,11 +105,14 @@ function cleanProfile(raw) {
     stats[k] = Number.isFinite(n) && n > 0 ? Math.min(n, 999999) : 0;
   }
   const dev = src.dev === true;
-  const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && (dev || cosmeticUnlocked(type, key, stats)) ? key : fallback;
+  const owned = [...new Set(Array.isArray(src.owned) ? src.owned : [])].filter(id => typeof id === 'string' && /^[a-z]+:[a-z]+$/.test(id) && COSMETICS[id.split(':')[0]] && COSMETICS[id.split(':')[0]][id.split(':')[1]] && COSMETICS[id.split(':')[0]][id.split(':')[1]].price);
+  const money = Math.floor(Number(src.money));
+  const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && (dev || cosmeticUnlocked(type, key, stats, owned)) ? key : fallback;
   return {
     ...cleanProgress(src, dev),
-    nick: cleanNick(src.nick), stats, dev,
-    color: pick('color', src.color, 'auto'), hat: pick('hat', src.hat, 'none'), trail: pick('trail', src.trail, 'smoke')
+    nick: cleanNick(src.nick), stats, dev, owned, money: Number.isFinite(money) && money > 0 ? Math.min(money, 99999999) : 0,
+    color: pick('color', src.color, 'auto'), hat: pick('hat', src.hat, 'none'), trail: pick('trail', src.trail, 'smoke'),
+    wings: pick('wings', src.wings, 'none'), aura: pick('aura', src.aura, 'none')
   };
 }
 
@@ -164,7 +192,7 @@ function drawUnlockToast() {
 
 /* ---------------------------- 게임에 적용 ---------------------------- */
 const publicProfile = () => ({
-  nick: Profile.nick, color: Profile.color, hat: Profile.hat, trail: Profile.trail,
+  nick: Profile.nick, color: Profile.color, hat: Profile.hat, trail: Profile.trail, wings: Profile.wings, aura: Profile.aura,
   pid: Profile.pid,
   sum: { played: Profile.stats.played, wins: Profile.stats.wins, kills: rec('kills'), longest: rec('longest'), combo: rec('bestCombo') },
   lv: myLevel(), titleText: myTitleText(), core: Profile.core, favs: Profile.favs.slice(), favW: godOn() ? Profile.god.favWeight : FAV_WEIGHT
@@ -176,6 +204,7 @@ function cleanPublic(raw) {
   const known = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) ? key : fallback;
   return {
     nick: cleanNick(src.nick), color: known('color', src.color, 'auto'), hat: known('hat', src.hat, 'none'), trail: known('trail', src.trail, 'smoke'),
+    wings: known('wings', src.wings, 'none'), aura: known('aura', src.aura, 'none'),
     lv: Math.floor(num(src.lv, 1, MAX_LEVEL, 1)), titleText: cleanTitle(src.titleText),
     core: typeof src.core === 'string' && Object.hasOwn(CORES, src.core) ? src.core : 'none',
     favs: cardIds(src.favs, 5), favW: num(src.favW, 1, 10, FAV_WEIGHT),
@@ -189,7 +218,7 @@ function applyProfiles(list, mode) {
   const used = [];
   for (const p of list) {
     const prof = owned[p.id];
-    p.cos = { hat: prof ? prof.hat : 'none', trail: prof ? prof.trail : 'smoke' };
+    p.cos = { hat: prof ? prof.hat : 'none', trail: prof ? prof.trail : 'smoke', wings: prof ? prof.wings : 'none', aura: prof ? prof.aura : 'none' };
     applyLoadout(p, prof);
     if (!prof) continue;
     if (prof.nick) p.name = prof.nick;
@@ -262,8 +291,122 @@ function drawHat(hat) {
     poly([-11, -31, -1, -57, -9, -59, 5, -52, 13, -31], '#5e35b1', '#23104d');
     ctx.fillStyle = '#4527a0'; rr(-17, -33, 36, 4, 2); ctx.fill();
     ctx.fillStyle = '#ffd600'; for (const [x, y, r] of [[-3, -39, 2.2], [4, -45, 1.6], [6, -36, 1.3]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+  } else if (hat === 'santa') {
+    poly([-12, -31, -2, -52, 12, -42, 14, -31], '#e53935', '#7f0000');
+    ctx.fillStyle = '#fff'; rr(-14, -34, 30, 5.5, 2.7); ctx.fill();
+    ctx.beginPath(); ctx.arc(12, -43 + Math.sin(G.time * 4) * 1.2, 4, 0, TAU); ctx.fill();
+  } else if (hat === 'pirate') {
+    poly([-17, -29, -9, -45, 0, -39, 11, -45, 19, -29, 1, -33], '#212121', '#000');
+    ctx.fillStyle = '#eee'; ctx.beginPath(); ctx.arc(1, -38, 3, 0, TAU); ctx.fill();
+    ctx.fillRect(-3, -35.5, 8, 1.4); ctx.fillStyle = '#212121'; ctx.fillRect(-1.6, -39.5, 1.4, 1.4); ctx.fillRect(2.2, -39.5, 1.4, 1.4);
+  } else if (hat === 'halo') {
+    const hy = -49 + Math.sin(G.time * 3) * 2;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,224,130,0.35)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(1, hy, 13, 4.6, 0, 0, TAU); ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = '#fff176'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.ellipse(1, hy, 13, 4.6, 0, 0, TAU); ctx.stroke();
   }
   ctx.restore();
+}
+
+/* ---------------------------- 날개 · 이펙트 (탱크 좌표계, 몸통 뒤에 그림) ---------------------------- */
+function drawTankFx(cos, color) {
+  if (!cos) return;
+  const t = G.time;
+  if (cos.aura && cos.aura !== 'none') {
+    ctx.save();
+    ctx.translate(0, -16);
+    ctx.globalCompositeOperation = 'lighter';
+    const pulse = 0.75 + 0.25 * Math.sin(t * 3);
+    const halo = (r, col, a) => {
+      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, r);
+      g.addColorStop(0, col.replace('A', a)); g.addColorStop(1, col.replace('A', 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+    };
+    if (cos.aura === 'glow') {
+      halo(58 * pulse + 14, 'rgba(255,245,200,A)', 0.9);
+      halo(36, 'rgba(255,255,255,A)', 0.5);
+    } else if (cos.aura === 'rays') {
+      halo(70, 'rgba(255,214,79,A)', 0.55);
+      for (let i = 0; i < 12; i++) {
+        const a = t * 0.5 + i * TAU / 12, len = 84 + (i % 2) * 26 + Math.sin(t * 2 + i) * 8;
+        ctx.fillStyle = `rgba(255,236,150,${i % 2 ? 0.2 : 0.32})`;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a - 0.09) * 10, Math.sin(a - 0.09) * 10); ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len); ctx.lineTo(Math.cos(a + 0.09) * 10, Math.sin(a + 0.09) * 10); ctx.fill();
+      }
+    } else if (cos.aura === 'neon') {
+      const hue = (t * 90) % 360;
+      halo(64, `hsla(${hue},100%,60%,A)`, 0.5 * pulse);
+      for (let k = 0; k < 3; k++) {
+        ctx.strokeStyle = `hsla(${(hue + k * 40) % 360},100%,${k ? 62 : 80}%,${k ? 0.35 : 0.95})`;
+        ctx.lineWidth = k ? 6 - k * 2 : 2; rr(-34 - k * 3, -33 - k * 3, 68 + k * 6, 46 + k * 6, 14); ctx.stroke();
+      }
+    } else if (cos.aura === 'flame') {
+      halo(56, 'rgba(255,110,30,A)', 0.55 * pulse);
+      for (let i = 0; i < 9; i++) {
+        const x = -32 + i * 8, ph = t * 5 + i * 1.9, h = 26 + 14 * Math.sin(ph) + (i % 3) * 6, sway = Math.sin(ph * 0.8) * 4;
+        const g = ctx.createLinearGradient(0, 14, 0, 14 - h);
+        g.addColorStop(0, 'rgba(255,230,90,0.85)'); g.addColorStop(0.5, 'rgba(255,120,20,0.6)'); g.addColorStop(1, 'rgba(200,30,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 6, 14); ctx.quadraticCurveTo(x - 2 + sway, 14 - h * 0.55, x + sway, 14 - h); ctx.quadraticCurveTo(x + 2 + sway, 14 - h * 0.5, x + 6, 14); ctx.fill();
+      }
+    } else if (cos.aura === 'galaxy') {
+      halo(72, 'rgba(120,70,255,A)', 0.5);
+      halo(40, 'rgba(60,200,255,A)', 0.3);
+      for (let i = 0; i < 14; i++) {
+        const a = t * (0.6 + (i % 3) * 0.25) + i * 1.9, rx = 38 + (i % 4) * 9, ry = 18 + (i % 3) * 7;
+        const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 3 + i * 2));
+        ctx.fillStyle = `rgba(${i % 2 ? '200,220,255' : '255,220,255'},${tw})`;
+        ctx.beginPath(); ctx.arc(Math.cos(a) * rx, Math.sin(a) * ry, 1.3 + (i % 3) * 0.6, 0, TAU); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  if (cos.wings && cos.wings !== 'none') {
+    const kind = cos.wings, flap = Math.sin(t * 3.2) * 0.16;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    for (const d of [-1, 1]) {
+      ctx.save();
+      ctx.translate(d * 4, -24);
+      ctx.scale(d, 1);
+      ctx.rotate(-flap);
+      if (kind === 'angel' || kind === 'phoenix') {
+        const fire = kind === 'phoenix';
+        if (fire) ctx.globalCompositeOperation = 'lighter';
+        for (let i = 0; i < 6; i++) {
+          const a = -0.25 - i * 0.2, len = 40 - i * 3 + (fire ? Math.sin(t * 6 + i) * 3 : 0);
+          ctx.save(); ctx.rotate(a);
+          const g = ctx.createLinearGradient(0, 0, len, 0);
+          if (fire) { g.addColorStop(0, '#ffeb3b'); g.addColorStop(0.6, '#ff6d00'); g.addColorStop(1, 'rgba(213,0,0,0.2)'); }
+          else { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#cfd8ff'); }
+          ctx.fillStyle = g; ctx.strokeStyle = fire ? 'rgba(255,160,0,0.8)' : '#90a4ae'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.ellipse(len / 2 + 4, 0, len / 2 + 2, 5.2 - i * 0.2, 0, 0, TAU); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+      } else if (kind === 'demon') {
+        ctx.fillStyle = '#4a0f1c'; ctx.strokeStyle = '#1a0008'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(10, -34); ctx.quadraticCurveTo(20, -22, 28, -30); ctx.quadraticCurveTo(32, -14, 42, -12);
+        ctx.quadraticCurveTo(34, -2, 40, 8); ctx.quadraticCurveTo(22, 2, 12, 12); ctx.quadraticCurveTo(8, 6, 0, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = '#b71c1c'; ctx.beginPath(); ctx.moveTo(1, 0); ctx.lineTo(10, -33); ctx.moveTo(4, 2); ctx.lineTo(28, -29); ctx.moveTo(5, 3); ctx.lineTo(41, -11); ctx.stroke();
+      } else if (kind === 'butterfly') {
+        const g = ctx.createLinearGradient(0, -30, 36, 10); g.addColorStop(0, '#ff80ab'); g.addColorStop(1, '#7e57c2');
+        ctx.fillStyle = g; ctx.strokeStyle = '#4a148c'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(10, -44, 44, -38, 38, -12); ctx.bezierCurveTo(36, -4, 14, -2, 0, 0); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 2); ctx.bezierCurveTo(14, 2, 34, 6, 28, 22); ctx.bezierCurveTo(20, 28, 6, 14, 0, 2); ctx.fillStyle = '#ba68c8'; ctx.fill(); ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.85)'; for (const [x, y, r] of [[24, -22, 4], [30, -12, 2.5], [18, 12, 2.5]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+      } else if (kind === 'mech') {
+        for (let i = 0; i < 4; i++) {
+          ctx.save(); ctx.rotate(-0.2 - i * 0.26);
+          const len = 44 - i * 4;
+          ctx.fillStyle = i % 2 ? '#78909c' : '#90a4ae'; ctx.strokeStyle = '#263238'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(2, -3); ctx.lineTo(len, -1.5); ctx.lineTo(len + 5, 0); ctx.lineTo(len, 3); ctx.lineTo(2, 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = `rgba(0,229,255,${0.6 + 0.4 * Math.sin(t * 4 + i)})`; ctx.fillRect(10, -0.6, len - 12, 1.6);
+          ctx.restore();
+        }
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
 }
 
 /* ---------------------------- 포탄 궤적 ---------------------------- */
@@ -314,11 +457,12 @@ function closeProfile() {
 // ---------- 내 탱크 (꾸미기) ----------
 const tankModal = document.getElementById('tank-modal');
 const tankOpen = () => tankModal.style.display === 'flex';
-let tankTab = 'color';
+let tankTab = 'color', tryOn = null, pendingBuy = '';
 
 function openTank() {
   releaseTouch();
   tankModal.style.display = 'flex';
+  tryOn = null; pendingBuy = '';
   setTankStatus('');
   renderTank();
   cancelAnimationFrame(previewRaf);
@@ -358,7 +502,9 @@ function drawPreview() {
     ctx.beginPath(); ctx.moveTo(0, 150); for (let x = 0; x <= 360; x += 40) ctx.lineTo(x, 118 + ((x / 40) % 2) * 22 + Math.sin(x) * 6); ctx.lineTo(360, 180); ctx.lineTo(0, 180); ctx.fill();
     ctx.fillStyle = '#2a7a4a'; ctx.fillRect(0, 158, 360, 22);
     ctx.fillStyle = '#35a05f'; ctx.fillRect(0, 158, 360, 4);
-    const color = COSMETICS.color[Profile.color].value || PLAYER_DEFS[0].color;
+    const cur = { ...Profile };
+    if (tryOn) cur[tryOn.type] = tryOn.key;
+    const color = COSMETICS.color[cur.color].value || PLAYER_DEFS[0].color;
     // 날아가는 포탄과 궤적 미리보기
     const t = (G.time % 1.6) / 1.6;
     const at = q => ({ x: 190 + q * 150, y: 112 - Math.sin(q * Math.PI) * 78 });
@@ -366,7 +512,7 @@ function drawPreview() {
       const q = t - i * 0.028;
       if (q < 0) continue;
       const pt = at(q), fade = 1 - i / 16;
-      const kind = Profile.trail;
+      const kind = cur.trail;
       const col = kind === 'rainbow' ? RAINBOW[i % RAINBOW.length] : kind === 'bubble' ? '#b3e5fc' : kind === 'stardust' ? '#fff59d' : kind === 'flame' ? FIRE_COLORS[i % FIRE_COLORS.length] : '#bdbdbd';
       ctx.globalAlpha = fade; ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
       ctx.beginPath();
@@ -377,7 +523,7 @@ function drawPreview() {
     const head = at(t); ctx.beginPath(); ctx.arc(head.x, head.y, 6, 0, TAU); ctx.fill();
     drawTank({
       preview: true, x: 110, y: 158, tilt: 0, air: false, alive: true, hitFlash: 0, recoil: 0, tread: 0, wheel: 0, side: 1, angle: 42, aimDir: 1,
-      color, cos: { hat: Profile.hat }, stats: { tankScale: 2.1 }, name: ''
+      color, cos: { hat: cur.hat, wings: cur.wings, aura: cur.aura }, stats: { tankScale: 2.1 }, name: ''
     });
   } finally {
     ctx = main;
@@ -387,10 +533,11 @@ function drawPreview() {
 function renderTank() {
   for (const t of document.querySelectorAll('.tk-tab')) t.classList.toggle('on', t.dataset.tab === tankTab);
   for (const type of Object.keys(COSMETICS)) el('pf-' + type).classList.toggle('on', type === tankTab);
-  const names = { color: '색상', hat: '머리 장식', trail: '포탄 궤적' };
+  const names = { color: '색상', hat: '머리 장식', trail: '포탄 궤적', wings: '날개', aura: '이펙트' };
+  el('tk-money').textContent = `💵 $${Profile.money}`;
   el('tk-name').textContent = Profile.nick || 'P1';
   const sum = el('tk-sum'); sum.textContent = '';
-  for (const type of ['color', 'hat', 'trail']) {
+  for (const type of ['color', 'hat', 'trail', 'wings', 'aura']) {
     const row = document.createElement('div');
     const l = document.createElement('span'); l.textContent = names[type];
     const v = document.createElement('b'); v.textContent = COSMETICS[type][Profile[type]].name;
@@ -418,7 +565,9 @@ function renderTank() {
       label.textContent = (open ? '' : '🔒 ') + item.name;
       b.appendChild(label);
       const sub = document.createElement('small');
+      const id = type + ':' + key;
       if (Profile[type] === key) sub.textContent = '✔ 장착 중';
+      else if (!open && item.price) { b.classList.add('shop'); if (pendingBuy === id) b.classList.add('pend'); sub.textContent = `$${item.price}`; }
       else if (!open && a) {
         sub.textContent = a.desc;
         const bar = document.createElement('div'); bar.className = 'bar';
@@ -427,10 +576,22 @@ function renderTank() {
       }
       if (!b.contains(sub)) b.appendChild(sub);
       b.addEventListener('click', () => {
+        if (!open && item.price) {
+          if (pendingBuy === id) {
+            if (Profile.money < item.price) { setTankStatus(`💸 달러가 부족해요 (필요 $${item.price} · 보유 $${Profile.money})`); return; }
+            Profile.money -= item.price; Profile.owned.push(id); Profile[type] = key; pendingBuy = ''; tryOn = null;
+            saveProfile(); Sfx.synergy(); setTankStatus(`✅ 「${item.name}」 구매 완료!`); renderTank();
+          } else {
+            pendingBuy = id; tryOn = { type, key }; Sfx.cardMove();
+            setTankStatus(`👀 미리보기 중 · 「${item.name}」 $${item.price} — 한 번 더 누르면 구매 (보유 $${Profile.money})`); renderTank();
+          }
+          return;
+        }
         if (!open) {
           setTankStatus(`🔒 「${a.name}」 업적으로 해금: ${a.desc} (${Math.min(Profile.stats[a.stat], a.goal)}/${a.goal})`);
           return;
         }
+        pendingBuy = ''; tryOn = null;
         Profile[type] = key;
         saveProfile(); Sfx.cardMove(); setTankStatus('');
         renderTank();
@@ -485,7 +646,7 @@ el('pf-nick').addEventListener('keydown', e => { if (e.key === 'Enter') e.target
 el('pf-close').addEventListener('click', closeProfile);
 el('tk-close').addEventListener('click', closeTank);
 el('pf-open-tank').addEventListener('click', () => { closeProfile(); openTank(); });
-for (const t of document.querySelectorAll('.tk-tab')) t.addEventListener('click', () => { tankTab = t.dataset.tab; Sfx.cardMove(); renderTank(); });
+for (const t of document.querySelectorAll('.tk-tab')) t.addEventListener('click', () => { tankTab = t.dataset.tab; pendingBuy = ''; tryOn = null; setTankStatus(''); Sfx.cardMove(); renderTank(); });
 el('tk-random').addEventListener('click', () => {
   for (const type of Object.keys(COSMETICS)) {
     const ok = Object.keys(COSMETICS[type]).filter(k => Profile.dev || cosmeticUnlocked(type, k, Profile.stats));
