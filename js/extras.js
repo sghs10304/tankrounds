@@ -117,6 +117,13 @@ function rollMythics(p, choices, count) {
 function drawChoices(p, boost = false) {
   const choices = [], maxed = maxedCards(p);
   const count = boost ? 4 : 3;
+  if (G.exp && G.expPack) { // 원정 모드: 특정 등급 카드 팩 (해당 등급에서만 뽑음)
+    const k = G.expPack; G.expPack = null;
+    const pool = RARITY_LIST[k].filter(id => id !== 'thief' && !maxed.includes(id) && !disabledCards.includes(id));
+    const picks = [];
+    while (picks.length < count && pool.length) picks.push(pool.splice((RNG.next() * pool.length) | 0, 1)[0]);
+    if (picks.length) return { choices: picks, deal: null };
+  }
   if (G.adminNext && G.adminNext.length && godOn() && !Net.active) { // 관리자 패널: 다음 선택창 지정
     const fixed = G.adminNext.filter(id => CARD_DEFS[id]).slice(0, count);
     while (fixed.length < count) fixed.push(rollCard([...fixed, ...maxed], boost, false, countCards(p), p));

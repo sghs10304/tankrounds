@@ -11,12 +11,17 @@ const EXP_NODES = [
   ['rest', 'battle'], ['battle'], ['shop', 'rest'], ['elite'], ['boss']
 ];
 const EXP_TYPE = {
-  battle: { icon: '⚔️', name: '전투', sub: '적 AI와 1라운드 승부' },
-  elite: { icon: '🔥', name: '엘리트', sub: '강한 적 · 이기면 카드 2장 (희귀 이상 확률 UP)' },
+  battle: { icon: '⚔️', name: '전투', sub: '적 AI와 1라운드 승부 · 이기면 카드 3장 중 1장' },
+  elite: { icon: '🔥', name: '엘리트', sub: '강한 적 · 이기면 영웅 카드 4장 중 1장 + 강화 후보 1장 + 코인 100' },
   boss: { icon: '👑', name: '보스', sub: '체력 1.8배 · 전설 카드 보유' },
   shop: { icon: '🛒', name: '상점', sub: '코인으로 카드·체력 구매' },
   rest: { icon: '🏕️', name: '휴식', sub: '체력 회복 · 카드 제거 · 코인' }
 };
+const EXP_PACKS = [
+  { k: 'rare', icon: '🟦', name: '희귀 팩', price: 45 },
+  { k: 'epic', icon: '🟪', name: '영웅 팩', price: 90 },
+  { k: 'legend', icon: '🟨', name: '전설 팩', price: 170 }
+];
 const EXP_LIVES = 2, EXP_PRICE = { common: 25, rare: 50, epic: 90, legend: 160 };
 const expModal = document.createElement('div');
 expModal.id = 'exp-modal';
@@ -55,7 +60,7 @@ function expStart() {
   startMatch('1v1');
   G.challenge = null; G.vote = null;
   WINS_TO_MATCH = 1;
-  G.exp = { node: 0, lives: EXP_LIVES, coins: 0, hp: 1, hpBefore: 1, type: 'battle', phase: 'opening', gained: 0, retry: false };
+  G.exp = { node: 0, lives: EXP_LIVES, coins: 20, hp: 1, hpBefore: 1, type: 'battle', phase: 'opening', gained: 0, retry: false };
   players[AI_ID].cards = [];
   RNG.setSeed((Date.now() ^ ((Math.random() * 0xFFFFFFFF) >>> 0)) >>> 0);
   for (const p of players) { p.rerolls = startRerolls(p); p.stats = buildStats(p); }
@@ -67,6 +72,7 @@ function expStart() {
 function expAfterPick() {
   const x = G.exp;
   if (x.phase === 'opening') { x.phase = 'map'; expShowNode(); return; }
+  if (x.phase === 'pack') { x.phase = 'map'; expView('shop'); return; }
   x.phase = 'map';
   expShowNode();
 }
@@ -153,7 +159,7 @@ function expRoundOver() {
     expView('lose'); return;
   }
   x.hp = Math.min(1, me.hp / Math.max(1, me.roundMaxHp) + 0.12);
-  const coin = x.type === 'elite' ? 60 : 25 + x.node * 3;
+  const coin = x.type === 'elite' ? 100 : 35 + x.node * 4;
   x.coins += coin; x.lastCoin = coin;
   x.node++;
   if (x.node >= EXP_NODES.length) { expEnd(true); return; }
@@ -161,6 +167,7 @@ function expRoundOver() {
   const elite = x.type === 'elite';
   G.cardQueue = elite ? [0, 0] : [0];
   G.comebackIds = elite ? [0] : [];
+  G.expPack = elite ? 'epic' : null; // 엘리트: 영웅 카드 팩 + 강화 후보 1장
   G.cardLoser = 0;
   me.rerolls = startRerolls(me);
   x.phase = 'reward';
@@ -257,6 +264,24 @@ function expView(view) {
       grid.append(b);
     }
     box.append(grid);
+    box.append(exEl('div', 'ex-title', '🎁 카드 팩 (해당 등급에서 3장 중 1장 고르기)'));
+    const pgrid = exEl('div', 'tk-grid on');
+    for (const pk of EXP_PACKS) {
+      const b = exEl('button', 'tk-item shop'); b.type = 'button';
+      b.style.borderColor = RARITY[pk.k].color;
+      const art = exEl('div', 'art'); art.append(exEl('b', '', pk.icon));
+      b.append(art, exEl('span', '', pk.name), exEl('small', '', `${RARITY[pk.k].name} 카드만 · 💰 ${pk.price}`));
+      b.onclick = () => {
+        if (x.coins < pk.price) { x.note = '코인이 부족해요'; expView('shop'); return; }
+        x.coins -= pk.price; Sfx.cardPick();
+        x.phase = 'pack'; closeExp();
+        G.expPack = pk.k; G.cardQueue = [0]; G.comebackIds = []; G.cardLoser = 0;
+        players[0].rerolls = startRerolls(players[0]);
+        openCards();
+      };
+      pgrid.append(b);
+    }
+    box.append(pgrid);
     act.append(exBtn(`💊 체력 +30% (💰 40)`, () => {
       if (x.coins < 40) { x.note = '코인이 부족해요'; } else { x.coins -= 40; x.hp = Math.min(1, x.hp + 0.3); x.note = '✅ 체력 회복!'; Sfx.synergy(); }
       expView('shop');
