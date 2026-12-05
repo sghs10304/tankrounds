@@ -199,7 +199,7 @@ const boardValue = (id, row) => id === 'season' ? `${row.value}점` : id === 'wi
 async function renderRanking() {
   const season = liveSeason(), blocked = uploadBlocked();
   el('rk-season').textContent = season ? `❄️ ${season.name} 진행 중 · ${daysLeft(season.ends_at)}일 남음` : '❄️ 시즌 정보를 확인하는 중이거나 진행 중인 시즌이 없어요';
-  el('rk-me').textContent = blocked || `내 기록은 매치가 끝날 때 올라가요. 공개되는 이름: ${Profile.nick || '이름 없는 포수'}`;
+  el('rk-me').textContent = blocked || `내 기록은 매치가 끝날 때 자동으로, 또는 위 버튼으로 올라가요. 공개되는 이름: ${Profile.nick || '이름 없는 포수'}`;
   el('rk-share').textContent = `랭킹·통계 참여: ${Profile.share ? '켜짐' : '꺼짐'}`;
   el('rk-boards').replaceChildren(...tabButtons(BOARDS, board, id => { board = id; renderRanking(); }));
   el('rk-detail').replaceChildren();
@@ -284,6 +284,11 @@ el('hub-close').onclick = closeHub;
 el('fb-send').onclick = sendFeedback;
 el('fb-more').onclick = () => loadFeedback(true);
 el('fb-body').oninput = () => { el('fb-count').textContent = `${el('fb-body').value.length} / 500`; };
+el('rk-sync').onclick = async () => {
+  const b = el('rk-sync'); b.disabled = true; el('rk-me').textContent = '올리는 중...';
+  const r = await syncStats();
+  b.disabled = false; await renderRanking(); el('rk-me').textContent = r.text;
+};
 el('rk-share').onclick = () => { Profile.share = !Profile.share; saveProfile(); renderRanking(); };
 
 saveProfile(); // 처음 접속할 때 만든 플레이어 번호를 저장

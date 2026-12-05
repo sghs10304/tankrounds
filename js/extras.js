@@ -82,9 +82,49 @@ function rollCard(exclude, boost = false, allowLegend = false, owned = {}, playe
   return list[list.length - 1];
 }
 
+// 신 모드에서 카드별 배수를 건드렸을 때: 등급 단계 없이 카드 하나하나의 가중치로 직접 뽑음
+// (전설 100 · 나머지 0 이면 선택창 3장이 모두 전설, 전설 2장 이상도 허용)
+function devPoolChoices(p, boost, dr, maxed) {
+  const count = boost ? 4 : 3, choices = [], have = countCards(p);
+  const pool = ['common', 'rare', 'epic', 'legend'].flatMap(k => RARITY_LIST[k].map(id => [id, (boost ? COMEBACK_WEIGHTS[k] : (dr.tier[k] != null && k !== 'legend' ? dr.tier[k] : RARITY[k].weight)) / RARITY_LIST[k].length]));
+  while (choices.length < count) {
+    const list = pool.filter(([id]) => !choices.includes(id) && !maxed.includes(id));
+    if (!list.length) break;
+    const w = list.map(([id, base]) => base * (have[id] ? OWNED_WEIGHT[rarityOf(id)] : 1) * devMul(p, id));
+    if (!w.some(x => x > 0)) w.fill(1);
+    let pick = RNG.next() * w.reduce((a, b) => a + b, 0), k = 0;
+    for (; k < list.length - 1; k++) { pick -= w[k]; if (pick < 0) break; }
+    choices.push(list[k][0]);
+  }
+  rollMythics(p, choices, count);
+  p.legendDry = choices.some(id => rarityOf(id) === 'legend') ? 0 : p.legendDry + 1;
+  return { choices, deal: null };
+}
+
+// 신화: 슬롯마다 한 번 굴려서 선 0.1% · 시계 1% · 공백 1% · 이미 가졌거나 선택창에 있으면 안 나옴
+function rollMythics(p, choices, count) {
+  const ownedM = countCards(p);
+  for (let i = 0; i < count; i++) {
+    let roll = RNG.next();
+    for (const id of RARITY_LIST.mythic) {
+      const pr = Math.min(1, (MYTHIC_CHANCE[id] || 0) * mythicMul(p) * devMul(p, id));
+      if (roll < pr) { if (!ownedM[id] && !choices.includes(id)) choices[i] = id; break; }
+      roll -= pr;
+    }
+  }
+}
+
 function drawChoices(p, boost = false) {
   const choices = [], maxed = maxedCards(p);
   const count = boost ? 4 : 3;
+  if (G.adminNext && G.adminNext.length && godOn() && !Net.active) { // 관리자 패널: 다음 선택창 지정
+    const fixed = G.adminNext.filter(id => CARD_DEFS[id]).slice(0, count);
+    while (fixed.length < count) fixed.push(rollCard([...fixed, ...maxed], boost, false, countCards(p), p));
+    if (!G.adminKeep) G.adminNext = null;
+    return { choices: fixed, deal: null };
+  }
+  const dr = devRates(p);
+  if (dr && Object.keys(dr.cards).length) return devPoolChoices(p, boost, dr, maxed);
   // 선택창 하나에 전설은 최대 1장
   const hasLegend = () => choices.some(id => rarityOf(id) === 'legend');
   while (choices.length < count) choices.push(rollCard([...choices, ...maxed], boost, false, countCards(p), p));
@@ -120,16 +160,7 @@ function drawChoices(p, boost = false) {
       choices[(RNG.next() * count) | 0] = again[(RNG.next() * again.length) | 0];
     }
   }
-  // 신화: 슬롯마다 한 번 굴려서 선 0.1% · 시계 1% · 공백 1% · 이미 가졌거나 선택창에 있으면 안 나옴
-  const ownedM = countCards(p);
-  for (let i = 0; i < count; i++) {
-    let roll = RNG.next();
-    for (const id of RARITY_LIST.mythic) {
-      const pr = Math.min(1, (MYTHIC_CHANCE[id] || 0) * mythicMul(p) * devMul(p, id));
-      if (roll < pr) { if (!ownedM[id] && !choices.includes(id)) choices[i] = id; break; }
-      roll -= pr;
-    }
-  }
+  rollMythics(p, choices, count);
   p.legendDry = hasLegend() ? 0 : p.legendDry + 1;
   return { choices, deal };
 }

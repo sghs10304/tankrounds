@@ -158,6 +158,26 @@ function reportMatch(won, stats, result) {
   });
 }
 
+// 클릭 한 번으로 지금 통계(레벨·전적·기록)를 랭킹에 올리기 — 판 기록·시즌 점수는 건드리지 않음
+let syncing = false;
+async function syncStats() {
+  const blocked = uploadBlocked();
+  if (blocked) return { ok: false, text: blocked };
+  if (syncing) return { ok: false, text: '올리는 중이에요...' };
+  syncing = true;
+  const s = Profile.stats;
+  try {
+    const d = await rpc('sync_profile', {
+      p_player: Profile.pid, p_secret: Profile.psecret,
+      p_profile: { nick: Profile.nick, title: myTitleText(), level: myLevel(), xp: Profile.xp, played: s.played, wins: s.wins, sats: s.sats,
+        kills: rec('kills'), damage: rec('damage'), longest: rec('longest'), combo: rec('bestCombo') }
+    });
+    return { ok: true, text: d && d.capped ? `✅ 올렸어요 (Lv.${d.level}) · 한 번에 늘 수 있는 양에 제한이 있어서 일부만 반영됐어요. 한 번 더 눌러 보세요` : `✅ 올렸어요! 서버 기록: Lv.${d.level}` };
+  } catch (e) {
+    return { ok: false, text: /rate_limited/.test(e.message) ? '⏳ 방금 올렸어요. 10초 뒤에 다시 눌러 주세요' : '⚠️ 서버에 올리지 못했어요' };
+  } finally { syncing = false; }
+}
+
 /* ---------------------------- 온라인 대전: 상대 전적 패널 ---------------------------- */
 const playerCache = {};
 function fetchPlayer(pid) {

@@ -796,6 +796,7 @@ function explode(c, attacker) {
 }
 function damageTank(p, amt, col = '#ff5252', attacker = null, uncapped = false) {
   if (!p.alive) return;
+  if (G.apGod && p.id === 0) return; // 관리자 패널: 무적
   if (attacker && G.clocks.length) clockCheckHit(p, attacker); // 종말의 시계: 시계를 단 쪽이 시전자를 맞히면 정지
   // 한 턴에 최대 체력의 65%까지만: 어떤 조합도 한 방에는 못 끝냄
   const cap = uncapped ? Infinity : Math.round(p.roundMaxHp * TURN_DAMAGE_CAP);
