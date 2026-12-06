@@ -2249,6 +2249,23 @@ function drawCards() {
   }
   ctx.globalAlpha = 1;
 
+  // 열릴 때: 중앙에서 퍼지는 빛줄기와 비네팅
+  const cardsOpenFx = !picking && G.stateT < 0.9;
+  if (cardsOpenFx) {
+    const q = G.stateT / 0.9, cx0 = W / 2, cy0 = CARD_Y + CARD_H / 2;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = loser.color; ctx.globalAlpha = (1 - q) * 0.22;
+    for (let n = 0; n < 18; n++) {
+      const a = n * TAU / 18 + G.stateT * 0.6, len = 160 + q * 1500;
+      ctx.beginPath(); ctx.moveTo(cx0, cy0); ctx.lineTo(cx0 + Math.cos(a - 0.05) * len, cy0 + Math.sin(a - 0.05) * len); ctx.lineTo(cx0 + Math.cos(a + 0.05) * len, cy0 + Math.sin(a + 0.05) * len); ctx.closePath(); ctx.fill();
+    }
+    ctx.globalAlpha = (1 - q) * 0.5; ctx.strokeStyle = '#fff'; ctx.lineWidth = 6 * (1 - q) + 1;
+    ctx.beginPath(); ctx.arc(cx0, cy0, 40 + q * 900, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+  const vg = ctx.createRadialGradient(W / 2, H / 2, 380, W / 2, H / 2, 980); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  const hk = picking ? 1 : clamp(G.stateT / 0.4, 0, 1), hease = 1 - (1 - hk) ** 3;
+  ctx.save(); ctx.globalAlpha = hease; ctx.translate(0, -(1 - hease) * 46);
   ctx.textAlign = 'center';
   ctx.font = `900 46px ${FONT}`; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
   const mineLeft = G.cardQueue.filter(id => id === G.cardLoser).length;
@@ -2259,6 +2276,7 @@ function drawCards() {
   ctx.strokeText(head, W / 2, 98); ctx.fillStyle = loser.color; ctx.fillText(head, W / 2, 98);
   ctx.font = `18px ${FONT}`; ctx.fillStyle = '#c8ccec';
   ctx.fillText(G.pity ? '🌟 오랜 기다림 끝에... 전설 카드 보장!' : G.deal ? '😈 악마의 거래 등장! 대가를 치르면 전설 카드를 얻습니다 (대가는 계속 유지)' : '특정 카드 2종을 조합하면 강력한 [시너지]가 각성합니다! · 중첩할수록 효과 진화', W / 2, 138);
+  ctx.restore();
 
   if (G.choices.some(c => rarityOf(c) === 'mythic') && !picking) { ctx.fillStyle = `rgba(0,0,0,${0.6 * clamp(G.stateT / 0.35, 0, 1)})`; ctx.fillRect(-200, -200, W + 400, H + 400); }
   const counts = countCards(loser);
@@ -2293,8 +2311,27 @@ function drawCards() {
       ctx.fillStyle = lg; ctx.fillRect(cardCenterX(i) - 3, ty - 700, 6, 700); ctx.restore();
     }
     ctx.translate(cardCenterX(i), CARD_Y + CARD_H / 2 + lift + (myth ? -(1 - mb) * 1100 : (1 - ease) * 220));
+    if (picking && i !== G.picked) ctx.rotate((i - G.picked) * Math.min(G.stateT, 0.5) * 0.35);
     ctx.scale(sc * (myth ? 1 : Math.max(0.05, ease)) * flip, sc);
     const L = -CARD_W / 2, T = -CARD_H / 2;
+    const rcol = RARITY[rarityOf(id)].color, rar = rarityOf(id);
+    if (!picking && k < 1) { // 올라오는 동안 아래로 남는 빛 꼬리
+      const tl = ctx.createLinearGradient(0, -T, 0, -T + 300 * (1 - ease));
+      tl.addColorStop(0, rcol); tl.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = alpha * 0.55 * (1 - ease); ctx.fillStyle = tl; ctx.fillRect(L + 24, -T - 6, CARD_W - 48, 300 * (1 - ease)); ctx.restore();
+    }
+    if ((rar === 'legend' || rar === 'epic' || rar === 'mythic') && ease > 0.6) { // 높은 등급은 뒤에서 빛줄기가 천천히 돈다
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = rcol; ctx.globalAlpha = alpha * (rar === 'epic' ? 0.1 : 0.16);
+      const base = G.time * 0.5 * (i % 2 ? -1 : 1);
+      for (let n = 0; n < 8; n++) { const a = base + n * TAU / 8, len = rar === 'epic' ? 300 : 380; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a - 0.12) * len, Math.sin(a - 0.12) * len); ctx.lineTo(Math.cos(a + 0.12) * len, Math.sin(a + 0.12) * len); ctx.closePath(); ctx.fill(); }
+      ctx.restore();
+    }
+    const lt = G.stateT - (i * 0.09 + 0.38); // 착지하는 순간 퍼지는 테두리
+    if (!picking && lt > 0 && lt < 0.5) {
+      const e = lt * 260;
+      ctx.save(); ctx.globalAlpha = alpha * (1 - lt / 0.5) * 0.7; ctx.strokeStyle = rcol; ctx.lineWidth = 5;
+      roundPath(ctx, L - e, T - e, CARD_W + e * 2, CARD_H + e * 2, 24 + e * 0.6); ctx.stroke(); ctx.restore();
+    }
     if (sel) {
       ctx.globalAlpha = alpha * (0.65 + 0.25 * Math.sin(G.time * 5));
       ctx.drawImage(getCardGlow(RARITY[rarityOf(id)].color), L - CARD_PAD, T - CARD_PAD);
@@ -2309,6 +2346,20 @@ function drawCards() {
       ctx.globalAlpha = alpha * 0.09; ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.moveTo(sx, T); ctx.lineTo(sx + 60, T); ctx.lineTo(sx - 50, -T); ctx.lineTo(sx - 110, -T); ctx.closePath(); ctx.fill();
       ctx.restore();
+    }
+    if (sel && !picking) { // 선택한 카드 테두리를 도는 반짝이
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = rcol;
+      for (let n = 0; n < 12; n++) {
+        const u = ((G.time * 0.28 + n / 12) % 1) * 2 * (CARD_W + CARD_H);
+        let px, py;
+        if (u < CARD_W) { px = L + u; py = T; } else if (u < CARD_W + CARD_H) { px = -L; py = T + u - CARD_W; } else if (u < 2 * CARD_W + CARD_H) { px = -L - (u - CARD_W - CARD_H); py = -T; } else { px = L; py = -T - (u - 2 * CARD_W - CARD_H); }
+        const rs = 4 + 5 * Math.abs(Math.sin(G.time * 4 + n * 1.7));
+        ctx.globalAlpha = alpha * 0.9; ctx.fillRect(px - rs, py - 1.5, rs * 2, 3); ctx.fillRect(px - 1.5, py - rs, 3, rs * 2);
+      }
+      ctx.restore();
+    }
+    if (picking && i === G.picked && G.stateT < 0.3) { // 확정 순간 번쩍
+      ctx.save(); roundPath(ctx, L, T, CARD_W, CARD_H, 24); ctx.clip(); ctx.globalAlpha = (1 - G.stateT / 0.3) * 0.85; ctx.fillStyle = '#fff'; ctx.fillRect(L, T, CARD_W, CARD_H); ctx.restore();
     }
     if (rarityOf(id) === 'legend') {
       // 전설 카드 반짝이
@@ -2336,6 +2387,28 @@ function drawCards() {
     ctx.restore();
   }
   ctx.globalAlpha = 1;
+  if (picking && G.picked >= 0 && G.picked < G.choices.length) { // 확정: 충격파 + 사방으로 튀는 불꽃
+    const pid = G.choices[G.picked], pcol = RARITY[rarityOf(pid)].color, t = G.stateT;
+    const bx = cardCenterX(G.picked), by = CARD_Y + CARD_H / 2;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    if (t < 0.7) {
+      const q = t / 0.7;
+      ctx.globalAlpha = (1 - q) * 0.8; ctx.strokeStyle = pcol; ctx.lineWidth = 10 * (1 - q) + 1;
+      ctx.beginPath(); ctx.arc(bx, by, 60 + q * 760, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = (1 - q) * 0.5; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(bx, by, 30 + q * 520, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = (1 - q) * 0.3; ctx.fillStyle = pcol;
+      for (let n = 0; n < 14; n++) { const a = n * TAU / 14 + 0.2, len = 120 + q * 900; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a - 0.04) * len, by + Math.sin(a - 0.04) * len); ctx.lineTo(bx + Math.cos(a + 0.04) * len, by + Math.sin(a + 0.04) * len); ctx.closePath(); ctx.fill(); }
+    }
+    for (let n = 0; n < 46; n++) {
+      const a = n * 2.399, sp = 260 + (n % 7) * 85, life = 0.6 + (n % 5) * 0.12;
+      if (t > life) continue;
+      const q = t / life, px = bx + Math.cos(a) * sp * t, py = by + Math.sin(a) * sp * t + 380 * t * t;
+      ctx.globalAlpha = 1 - q; ctx.fillStyle = n % 3 ? pcol : '#fff';
+      const sz = 5 + (n % 4) * 2.5 * (1 - q); ctx.fillRect(px - sz / 2, py - sz / 2, sz, sz);
+    }
+    ctx.restore();
+  }
   drawRerollButtons();
   ctx.textAlign = 'center'; ctx.font = `17px ${FONT}`; ctx.fillStyle = '#9aa0c8';
   if (G.state === 'cards' && isMyPick) ctx.fillText(IS_TOUCH ? '카드를 한 번 누르면 선택, 한 번 더 누르면 확정!' : `카드 클릭 / 숫자 1~${G.choices.length}  ·  ← → 이동 후 Space·Enter  ·  R: 선택한 카드 리롤`, W / 2, 800);
