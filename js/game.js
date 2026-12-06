@@ -773,6 +773,7 @@ function detonate(s, hit) {
 }
 function explode(c, attacker) {
   recordBlast(c.x, c.y, attacker);
+  customBoom(attacker, c.x, c.y, c.radius);
   c = crescendoBoost(c, attacker);
   const { x, y, radius, damage } = c;
   for (const p of players) {
@@ -1525,7 +1526,7 @@ function drawTank(p) {
   ctx.rotate(tl);
   ctx.scale(s, s);
   ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(0, 3, 27, 4, 0, 0, TAU); ctx.fill();
-  if (alive && p.cos) drawTankFx(p.cos, p.color);
+  if (alive && p.cos) drawTankFx(p.cos, p.color, p.side);
 
   ctx.save();
   ctx.translate(0, -PIVOT_Y);
@@ -1534,6 +1535,7 @@ function drawTank(p) {
   if (Math.cos(aw) < 0) ctx.scale(1, -1);
   const rc = -p.recoil * 8, BL = BARREL_LEN;
   ctx.fillStyle = '#43464e'; ctx.fillRect(2 + rc, -3.6, BL - 2, 7.2);
+  if (alive && p.cos) drawBarrelFx(p.cos.barrel, rc, BL);
   ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(4 + rc, -2.9, BL - 16, 1.2);
   ctx.fillStyle = '#2b2d34'; rr(BL - 11 + rc, -5.8, 13, 11.6, 2); ctx.fill();
   ctx.fillStyle = '#0c0d11'; ctx.fillRect(BL - 8 + rc, -5.8, 1.7, 11.6); ctx.fillRect(BL - 4.5 + rc, -5.8, 1.7, 11.6);
@@ -1555,6 +1557,8 @@ function drawTank(p) {
     ctx.restore();
   }
 
+  if (alive && p.cos) drawWheelFx(p.cos.wheel, p);
+
   ctx.save(); ctx.scale(p.side, 1);
   ctx.fillStyle = mid; ctx.beginPath();
   ctx.moveTo(-21, -9); ctx.lineTo(-17, -19); ctx.lineTo(13, -19); ctx.lineTo(23, -11.5); ctx.lineTo(22, -8.5); ctx.closePath(); ctx.fill();
@@ -1568,8 +1572,9 @@ function drawTank(p) {
   ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.ellipse(-3.5, -27.2, 6, 2.1, -0.25, 0, TAU); ctx.fill();
   ctx.fillStyle = lo; rr(-8, -33.4, 9, 3.4, 1.6); ctx.fill();
   if (alive) { ctx.strokeStyle = '#c8ccd6'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(-10, -29); ctx.lineTo(-14, -46); ctx.stroke(); }
-  if (alive && p.cos) drawHat(p.cos.hat);
+  if (alive && p.cos) { drawPaint(p.cos.paint, p.color); drawEmblem(p.cos.emblem, p.side); drawEyes(p.cos.eyes, p.side); drawHat(p.cos.hat); }
   ctx.restore();
+  if (alive && p.cos) drawPet(p.cos.pet, p.side);
   ctx.restore();
 
   // 탱크 머리 위 이름표 (4인전에서 식별 용이)
@@ -1773,6 +1778,7 @@ function drawShell(s) {
     ctx.restore();
     return;
   }
+  if (!s.child && !s.icon && !s.isLava && drawShellSkin(s)) { ctx.restore(); return; }
   if (!s.child && !s.icon) drawGiantShell(s);
   ctx.fillStyle = s.isLava ? '#ff3d00' : (s.child ? '#ffd180' : '#ffffff');
   ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, TAU);
@@ -1874,6 +1880,8 @@ function drawWorld() {
       ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04); ctx.lineTo(p.x, p.y); ctx.stroke();
     } else if (p.kind === 'smoke' || p.kind === 'dust') {
       ctx.globalAlpha = k * 0.45; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
+    } else if (p.kind === 'emoji') {
+      ctx.globalAlpha = Math.min(1, k * 2); ctx.font = `${Math.round(p.size * 3)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(p.ch, p.x, p.y); ctx.textBaseline = 'alphabetic';
     } else if (p.kind === 'debris') {
       ctx.globalAlpha = Math.min(1, k * 2); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
     } else {

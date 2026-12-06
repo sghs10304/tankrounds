@@ -67,6 +67,10 @@ const COSMETICS = {
   }
 };
 
+for (const [type, items] of Object.entries(COS_EXTRA)) COSMETICS[type] = Object.assign(COSMETICS[type] || {}, items);
+const COS_TYPES = COS_TABS.map(t => t[0]);
+const cosDefault = type => Object.keys(COSMETICS[type])[0];
+
 const ACHIEVEMENTS = [
   { id: 'play1', icon: '🎮', name: '첫 출전', desc: '한 판 끝까지 하기', stat: 'played', goal: 1 },
   { id: 'play5', icon: '🐾', name: '단골 포수', desc: '5판 끝까지 하기', stat: 'played', goal: 5 },
@@ -136,8 +140,7 @@ function cleanProfile(raw) {
   return {
     ...cleanProgress(src, dev),
     nick: cleanNick(src.nick), stats, dev, owned, upg, expBest: ni(src.expBest, 10), expClears: ni(src.expClears, 99999), expRuns: ni(src.expRuns, 99999), money: Number.isFinite(money) && money > 0 ? Math.min(money, 99999999) : 0,
-    color: pick('color', src.color, 'auto'), hat: pick('hat', src.hat, 'none'), trail: pick('trail', src.trail, 'smoke'),
-    wings: pick('wings', src.wings, 'none'), aura: pick('aura', src.aura, 'none')
+    ...Object.fromEntries(COS_TYPES.map(t => [t, pick(t, src[t], cosDefault(t))]))
   };
 }
 
@@ -217,7 +220,7 @@ function drawUnlockToast() {
 
 /* ---------------------------- 게임에 적용 ---------------------------- */
 const publicProfile = () => ({
-  nick: Profile.nick, color: Profile.color, hat: Profile.hat, trail: Profile.trail, wings: Profile.wings, aura: Profile.aura,
+  nick: Profile.nick, ...Object.fromEntries(COS_TYPES.map(t => [t, Profile[t]])),
   pid: Profile.pid,
   sum: { played: Profile.stats.played, wins: Profile.stats.wins, kills: rec('kills'), longest: rec('longest'), combo: rec('bestCombo') },
   lv: myLevel(), titleText: myTitleText(), core: Profile.core, favs: Profile.favs.slice(), favW: godOn() ? Profile.god.favWeight : FAV_WEIGHT
@@ -228,8 +231,7 @@ function cleanPublic(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const known = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) ? key : fallback;
   return {
-    nick: cleanNick(src.nick), color: known('color', src.color, 'auto'), hat: known('hat', src.hat, 'none'), trail: known('trail', src.trail, 'smoke'),
-    wings: known('wings', src.wings, 'none'), aura: known('aura', src.aura, 'none'),
+    nick: cleanNick(src.nick), ...Object.fromEntries(COS_TYPES.map(t => [t, known(t, src[t], cosDefault(t))])),
     lv: Math.floor(num(src.lv, 1, MAX_LEVEL, 1)), titleText: cleanTitle(src.titleText),
     core: typeof src.core === 'string' && Object.hasOwn(CORES, src.core) ? src.core : 'none',
     favs: cardIds(src.favs, 5), favW: num(src.favW, 1, 10, FAV_WEIGHT),
@@ -243,7 +245,7 @@ function applyProfiles(list, mode) {
   const used = [];
   for (const p of list) {
     const prof = owned[p.id];
-    p.cos = { hat: prof ? prof.hat : 'none', trail: prof ? prof.trail : 'smoke', wings: prof ? prof.wings : 'none', aura: prof ? prof.aura : 'none' };
+    p.cos = Object.fromEntries(COS_TYPES.map(t => [t, prof ? prof[t] : cosDefault(t)]));
     applyLoadout(p, prof);
     if (!prof) continue;
     if (prof.nick) p.name = prof.nick;
@@ -538,7 +540,7 @@ function drawPreview() {
       if (q < 0) continue;
       const pt = at(q), fade = 1 - i / 16;
       const kind = cur.trail;
-      const col = kind === 'rainbow' ? RAINBOW[i % RAINBOW.length] : kind === 'bubble' ? '#b3e5fc' : kind === 'stardust' ? '#fff59d' : kind === 'flame' ? FIRE_COLORS[i % FIRE_COLORS.length] : '#bdbdbd';
+      const col = kind === 'rainbow' ? RAINBOW[i % RAINBOW.length] : kind === 'bubble' ? '#b3e5fc' : kind === 'stardust' ? '#fff59d' : kind === 'flame' ? FIRE_COLORS[i % FIRE_COLORS.length] : (TRAIL_PREVIEW[kind] || '#bdbdbd');
       ctx.globalAlpha = fade; ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(pt.x, pt.y + (kind === 'stardust' || kind === 'bubble' ? Math.sin(i * 2.3) * 5 : 0), kind === 'stardust' ? 2.6 : 3 + i * 0.22, 0, TAU);
@@ -547,8 +549,8 @@ function drawPreview() {
     ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
     const head = at(t); ctx.beginPath(); ctx.arc(head.x, head.y, 6, 0, TAU); ctx.fill();
     drawTank({
-      preview: true, x: 110, y: 158, tilt: 0, air: false, alive: true, hitFlash: 0, recoil: 0, tread: 0, wheel: 0, side: 1, angle: 42, aimDir: 1,
-      color, cos: { hat: cur.hat, wings: cur.wings, aura: cur.aura }, stats: { tankScale: 2.1 }, name: ''
+      preview: true, x: 118, y: 156, tilt: 0, air: false, alive: true, hitFlash: 0, recoil: 0, tread: 0, wheel: 0, side: 1, angle: 42, aimDir: 1,
+      color, cos: cur, stats: { tankScale: 1.5 }, name: ''
     });
   } finally {
     ctx = main;
@@ -560,11 +562,11 @@ function renderTank() {
   for (const type of Object.keys(COSMETICS)) el('pf-' + type).classList.toggle('on', type === tankTab);
   el('pf-upg').classList.toggle('on', tankTab === 'upg');
   renderUpgrades();
-  const names = { color: '색상', hat: '머리 장식', trail: '포탄 궤적', wings: '날개', aura: '이펙트' };
+  const names = COS_NAMES;
   el('tk-money').textContent = `💵 $${Profile.money}`;
   el('tk-name').textContent = Profile.nick || 'P1';
   const sum = el('tk-sum'); sum.textContent = '';
-  for (const type of ['color', 'hat', 'trail', 'wings', 'aura']) {
+  for (const type of COS_TYPES) {
     const row = document.createElement('div');
     const l = document.createElement('span'); l.textContent = names[type];
     const v = document.createElement('b'); v.textContent = COSMETICS[type][Profile[type]].name;
@@ -708,6 +710,17 @@ el('pf-nick').addEventListener('keydown', e => { if (e.key === 'Enter') e.target
 el('pf-close').addEventListener('click', closeProfile);
 el('tk-close').addEventListener('click', closeTank);
 el('pf-open-tank').addEventListener('click', () => { closeProfile(); openTank(); });
+{ // 꾸미기 탭·목록을 데이터에서 만들어 넣음
+  const tabs = el('tk-tabs'), upgTab = tabs.querySelector('[data-tab="upg"]'), upgGrid = el('pf-upg');
+  for (const old of [...tabs.querySelectorAll('.tk-tab')]) if (old.dataset.tab !== 'upg') old.remove();
+  for (const old of document.querySelectorAll('.tk-grid')) if (old.id !== 'pf-upg') old.remove();
+  for (const [type, label] of COS_TABS) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tk-tab'; b.dataset.tab = type; b.textContent = label;
+    tabs.insertBefore(b, upgTab);
+    const g = document.createElement('div'); g.className = 'tk-grid'; g.id = 'pf-' + type;
+    upgGrid.parentNode.insertBefore(g, upgGrid);
+  }
+}
 for (const t of document.querySelectorAll('.tk-tab')) t.addEventListener('click', () => { tankTab = t.dataset.tab; pendingBuy = ''; tryOn = null; setTankStatus(''); Sfx.cardMove(); renderTank(); });
 el('tk-random').addEventListener('click', () => {
   for (const type of Object.keys(COSMETICS)) {
