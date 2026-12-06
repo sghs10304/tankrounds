@@ -746,14 +746,70 @@ function drawLogo(cx, y) {
   ctx.drawImage(cv, cx - 500, y);
 }
 
+// 인게임 카드 선택창과 같은 카드 모양 (CARD_W×CARD_H) 으로 그림
+const BC_Y = 175, BC_X = [570, 1030]; // 카드 위쪽 y / 두 카드의 가운데 x
 const BATTLE_BTNS = [
-  { x: 430, y: 250, w: 340, h: 430, icon: '🖥️', title: '로컬 대전', color: '#4fc3f7', desc: '한 기기에서 친구와 함께', tag: 'LOCAL MATCH' },
-  { x: 830, y: 250, w: 340, h: 430, icon: '🌐', title: '온라인 멀티', color: '#69f0ae', desc: '방을 만들거나 공개 방 참가', tag: 'ONLINE MATCH' }
+  { icon: '🖥️', title: '로컬 대전', color: '#4fc3f7', cat: 'LOCAL MATCH', badge: '같은 기기', head: '대전 방식을 고르세요!',
+    desc: ['한 기기에서 친구와 번갈아 대결', '1 : 1 결투 · 2 : 2 팀전'], foot: '🖥️ 인터넷 없이도 바로 시작' },
+  { icon: '🌐', title: '온라인 멀티', color: '#69f0ae', cat: 'ONLINE MATCH', badge: '실시간', head: '대전 방식을 고르세요!',
+    desc: ['방을 만들거나 공개 방에 참가', '친구에게 방 코드를 공유'], foot: '🌐 다른 기기와 실시간 대전' }
 ];
 const LOCAL_BTNS = [
-  { x: 430, y: 250, w: 340, h: 430, icon: '⚔️', title: '1 : 1 결투', color: '#4fc3f7', desc: 'P1 vs P2 · 한 기기에서 대결', tag: 'DUEL MODE' },
-  { x: 830, y: 250, w: 340, h: 430, icon: '🛡️', title: '2 : 2 팀전', color: '#ff8a65', desc: '블루팀 vs 레드팀 · 최대 4인', tag: 'TEAM MODE' }
+  { icon: '⚔️', title: '1 : 1 결투', color: '#4fc3f7', cat: 'DUEL MODE', badge: '2인', head: '로컬 대전 모드를 고르세요!',
+    desc: ['P1 vs P2 · 한 기기에서 대결', '가장 기본적인 승부'], foot: '⚔️ 서로 번갈아 한 발씩' },
+  { icon: '🛡️', title: '2 : 2 팀전', color: '#ff8a65', cat: 'TEAM MODE', badge: '최대 4인', head: '로컬 대전 모드를 고르세요!',
+    desc: ['블루팀 vs 레드팀', '팀원과 함께 연쇄 폭발!'], foot: '🛡️ 팀 색으로 구분돼요' }
 ];
+BATTLE_BTNS.concat(LOCAL_BTNS).forEach((b, i) => { b.i = i % 2; b.x = BC_X[i % 2] - 180; b.y = BC_Y; b.w = 360; b.h = 520; }); // game.js 의 CARD_W/CARD_H 와 같은 값 (이 파일이 먼저 로드되므로 숫자로 둠)
+
+const menuFaceCache = new Map();
+function getMenuCardFace(b) {
+  let c = menuFaceCache.get(b.title);
+  if (c) return c;
+  const [cv, x] = makeLayer(CARD_W, CARD_H);
+  const mid = CARD_W / 2;
+  const bg = x.createLinearGradient(0, 0, 0, CARD_H);
+  bg.addColorStop(0, '#282c5c'); bg.addColorStop(0.5, '#171937'); bg.addColorStop(1, '#0b0c1e');
+  x.fillStyle = bg; roundPath(x, 0, 0, CARD_W, CARD_H, 24); x.fill();
+  x.save();
+  roundPath(x, 14, 14, CARD_W - 28, 214, 16); x.clip();
+  x.fillStyle = shade(b.color, -0.72); x.fillRect(0, 0, CARD_W, 240);
+  x.translate(mid, 125);
+  x.fillStyle = b.color; x.globalAlpha = 0.13;
+  for (let k = 0; k < 16; k++) { x.beginPath(); x.moveTo(0, 0); x.arc(0, 0, 300, k * TAU / 16, k * TAU / 16 + TAU / 34); x.closePath(); x.fill(); }
+  x.globalAlpha = 1;
+  const halo = x.createRadialGradient(0, 0, 5, 0, 0, 135);
+  halo.addColorStop(0, b.color); halo.addColorStop(1, 'rgba(0,0,0,0)');
+  x.globalAlpha = 0.7; x.fillStyle = halo; x.fillRect(-180, -140, 360, 280);
+  x.restore();
+  x.textAlign = 'center';
+  x.strokeStyle = b.color; x.lineWidth = 7; roundPath(x, 2, 2, CARD_W - 4, CARD_H - 4, 22); x.stroke();
+  x.strokeStyle = 'rgba(255,255,255,0.18)'; x.lineWidth = 1.5; roundPath(x, 10, 10, CARD_W - 20, CARD_H - 20, 17); x.stroke();
+  // 분류 배지
+  x.font = `bold 14px ${FONT}`;
+  const tw = x.measureText(b.cat).width + 26;
+  x.fillStyle = 'rgba(5,6,20,0.75)'; roundPath(x, 24, 26, tw, 28, 14); x.fill();
+  x.fillStyle = b.color; x.fillText(b.cat, 24 + tw / 2, 45);
+  // 하단 별 자리 배지
+  x.font = `900 17px ${FONT}`; x.fillStyle = 'rgba(5,6,20,0.78)';
+  roundPath(x, mid - 82, 196, 164, 28, 14); x.fill();
+  x.fillStyle = b.color; x.fillText(`★ ${b.badge}`, mid, 216);
+  x.font = `108px ${FONT}`; x.fillStyle = '#fff'; x.fillText(b.icon, mid, 170);
+  // 이름 리본
+  x.fillStyle = b.color;
+  x.beginPath(); x.moveTo(8, 238); x.lineTo(CARD_W - 8, 238); x.lineTo(CARD_W - 28, 266); x.lineTo(CARD_W - 8, 294); x.lineTo(8, 294); x.lineTo(28, 266); x.closePath(); x.fill();
+  x.font = `900 30px ${FONT}`; x.lineWidth = 6; x.strokeStyle = 'rgba(0,0,0,0.65)'; x.lineJoin = 'round';
+  x.strokeText(b.title, mid, 277); x.fillStyle = '#fff'; x.fillText(b.title, mid, 277);
+  b.desc.forEach((line, k) => {
+    x.fillStyle = 'rgba(255,255,255,0.06)'; roundPath(x, 24, 316 + k * 48, CARD_W - 48, 40, 10); x.fill();
+    x.font = `${k ? 'bold ' : ''}17px ${FONT}`; x.fillStyle = k ? '#ffd54f' : '#e3e6ff';
+    x.fillText(line, mid, 342 + k * 48, CARD_W - 62);
+  });
+  x.font = `bold 16px ${FONT}`; x.fillStyle = '#9aa0c8';
+  x.fillText(b.foot, mid, 448, CARD_W - 40);
+  menuFaceCache.set(b.title, cv);
+  return cv;
+}
 
 function battleCardAt(x, y, local = G.menuPage === 'local') {
   const cards = local ? LOCAL_BTNS : BATTLE_BTNS;
@@ -763,67 +819,55 @@ function battleCardAt(x, y, local = G.menuPage === 'local') {
 function drawBattleChoice(local = false) {
   const cards = local ? LOCAL_BTNS : BATTLE_BTNS;
   const selected = local ? G.localSel : G.battleSel;
-  drawMenuPanel(local ? '🖥️ 로컬 대전' : '⚔️ 대전 방식 선택');
+  if (G._bcKey !== G.menuPage) { G._bcKey = G.menuPage; G._bcAt = G.time; } // 페이지가 바뀔 때마다 카드가 다시 올라옴
+  const t = G.time - G._bcAt;
+  ctx.fillStyle = 'rgba(4,5,16,0.86)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = cards[selected].color;
+  for (let i = 0; i < 36; i++) { // 떠오르는 불티
+    const y = H - ((G.time * (28 + (i % 7) * 11) + i * 173) % H);
+    ctx.globalAlpha = 0.15 + (i % 4) * 0.1;
+    ctx.fillRect((i * 271) % W + Math.sin(G.time + i) * 22, y, 3 + (i % 3), 3 + (i % 3));
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center';
+  ctx.font = `900 46px ${FONT}`; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+  const head = cards[0].head;
+  ctx.strokeText(head, W / 2, 98); ctx.fillStyle = cards[selected].color; ctx.fillText(head, W / 2, 98);
+  ctx.font = `18px ${FONT}`; ctx.fillStyle = '#c8ccec';
+  ctx.fillText(local ? '같은 기기에서 함께 즐기는 방식을 골라요' : '같은 기기로 할지, 온라인으로 할지 골라요', W / 2, 136);
 
-  // 인게임 카드 선택창과 같은 강조·부상·광택 효과
   cards.forEach((b, i) => {
-    const on = selected === i;
-    const pulse = on ? 0.72 + Math.sin(G.time * 5) * 0.12 : 0;
-    const lift = on ? -9 + Math.sin(G.time * 3) * 3 : 0;
-    const scale = on ? 1.035 : 0.97;
-    const cx = b.x + b.w / 2, cy = b.y + b.h / 2 + lift;
+    const sel = i === selected;
+    const k = clamp((t - i * 0.09) / 0.38, 0, 1), ease = 1 - (1 - k) ** 3;
+    if (ease <= 0) return;
+    const sc = sel ? 1.06 : 0.97, lift = sel ? -10 + Math.sin(G.time * 3) * 4 : 0;
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(scale, scale);
-
-    if (on) {
+    ctx.globalAlpha = ease;
+    ctx.translate(b.x + CARD_W / 2, b.y + CARD_H / 2 + lift + (1 - ease) * 220);
+    ctx.scale(sc * Math.max(0.05, ease), sc);
+    const L = -CARD_W / 2, T = -CARD_H / 2;
+    if (sel) {
+      ctx.globalAlpha = ease * (0.65 + 0.25 * Math.sin(G.time * 5));
+      ctx.drawImage(getCardGlow(b.color), L - CARD_PAD, T - CARD_PAD);
+      ctx.globalAlpha = ease;
+    }
+    ctx.drawImage(getMenuCardFace(b), L, T);
+    if (sel) { // 선택 카드 위를 지나가는 광택
+      const sx = L - 160 + ((G.time * 0.7) % 1.6) * (CARD_W + 260);
       ctx.save();
-      ctx.shadowColor = b.color;
-      ctx.shadowBlur = 30 + pulse * 16;
-      ctx.fillStyle = b.color;
-      rr(-b.w / 2, -b.h / 2, b.w, b.h, 23); ctx.fill();
+      roundPath(ctx, L, T, CARD_W, CARD_H, 24); ctx.clip();
+      ctx.globalAlpha = ease * 0.09; ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.moveTo(sx, T); ctx.lineTo(sx + 60, T); ctx.lineTo(sx - 50, -T); ctx.lineTo(sx - 110, -T); ctx.closePath(); ctx.fill();
       ctx.restore();
     }
-
-    const L = -b.w / 2, T = -b.h / 2;
-    const grad = ctx.createLinearGradient(0, T, 0, -T);
-    if (on) {
-      grad.addColorStop(0, 'rgba(42,48,108,0.99)');
-      grad.addColorStop(1, 'rgba(11,14,43,0.98)');
-    } else {
-      grad.addColorStop(0, 'rgba(24,25,54,0.98)');
-      grad.addColorStop(1, 'rgba(8,10,31,0.98)');
-    }
-    ctx.fillStyle = grad; rr(L, T, b.w, b.h, 22); ctx.fill();
-    ctx.strokeStyle = on ? b.color : 'rgba(255,255,255,0.25)';
-    ctx.lineWidth = on ? 4 : 2; ctx.stroke();
-
-    // 카드 상단의 희귀도 바와 하단 장식선
-    ctx.fillStyle = b.color; rr(L + 2, T + 2, b.w - 4, 9, 5); ctx.fill();
-    ctx.globalAlpha = on ? 0.24 : 0.09;
-    ctx.fillStyle = b.color;
-    for (let n = 0; n < 5; n++) ctx.fillRect(L + 24 + n * 65, T + 28, 1, b.h - 56);
-    ctx.globalAlpha = 1;
-
     ctx.textAlign = 'center';
-    ctx.font = '900 13px ' + FONT; ctx.fillStyle = b.color;
-    ctx.fillText(b.tag, 0, T + 48);
-    ctx.font = '88px ' + FONT; ctx.fillStyle = '#fff';
-    ctx.fillText(b.icon, 0, T + 177);
-    ctx.font = '900 32px ' + FONT; ctx.fillStyle = on ? '#fff' : b.color;
-    ctx.fillText(b.title, 0, T + 250);
-    ctx.font = '17px ' + FONT; ctx.fillStyle = '#c9cdee';
-    ctx.fillText(b.desc, 0, T + 291, b.w - 34);
-
-    ctx.strokeStyle = on ? b.color : 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(L + 34, T + 330); ctx.lineTo(-L - 34, T + 330); ctx.stroke();
-    ctx.font = '900 16px ' + FONT; ctx.fillStyle = on ? b.color : '#858bad';
-    ctx.fillText(on ? '▶ 선택됨 · ENTER 확인' : '0' + (i + 1) + '  ·  선택', 0, T + 374);
+    ctx.fillStyle = sel ? b.color : '#2c2f55'; ctx.beginPath(); ctx.arc(0, -T - 34, 19, 0, TAU); ctx.fill();
+    ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = sel ? '#111' : '#c8ccec'; ctx.fillText(String(i + 1), 0, -T - 27);
     ctx.restore();
   });
-
-  ctx.textAlign = 'center'; ctx.font = 'bold 18px ' + FONT; ctx.fillStyle = '#aeb4d8';
-  ctx.fillText('← → 카드 이동  ·  Enter 확정  ·  Esc 뒤로', W / 2, 770);
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center'; ctx.font = `17px ${FONT}`; ctx.fillStyle = '#9aa0c8';
+  ctx.fillText(IS_TOUCH ? '카드를 한 번 누르면 선택, 한 번 더 누르면 확정!  (아래를 누르면 뒤로)' : '카드 클릭 / 숫자 1~2  ·  ← → 이동 후 Space·Enter  ·  Esc 뒤로', W / 2, 770);
 }
 
 function drawAiSelect() {
