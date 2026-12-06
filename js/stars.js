@@ -810,7 +810,7 @@ const DECOR = {
       for (const [x, h] of [[-27, 22], [-32, 17]]) {
         ctx.fillStyle = '#37474f'; ctx.fillRect(x, -12 - h, 4.2, h);
         ctx.fillStyle = trim; ctx.fillRect(x - 0.8, -13 - h, 5.8, 2.6);
-        const puff = (G.time * 1.6 + x * 0.13) % 1;
+        const puff = (((G.time * 1.6 + x * 0.13) % 1) + 1) % 1;
         dot(x + 2 - puff * 9, -15 - h - puff * 16, 2 + puff * 4.5, `rgba(170,170,170,${0.55 * (1 - puff)})`);
       }
     }

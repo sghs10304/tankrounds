@@ -116,11 +116,20 @@ function expEnemyDeck(type, idx) {
   const deck = [];
   const forced = type === 'boss' ? 2 : type === 'elite' ? 1 : 0;
   for (let i = 0; i < forced; i++) deck.push(expRoll(expCardPool({ legend: 1 }, deck)));
-  while (deck.length < n) {
+  if (type === 'boss') deck.push('giant', 'giant', 'giant'); // 보스는 거대화 3단계(★)
+  while (deck.length < n + (type === 'boss' ? 3 : 0)) {
     const id = expRoll(expCardPool(w, deck));
     deck.push(id);
   }
   return deck;
+}
+
+// 엘리트·보스의 꾸미기 (일반 적은 기본 모습)
+function expEnemyCos(type) {
+  const c = Object.fromEntries(COS_TYPES.map(t => [t, cosDefault(t)]));
+  if (type === 'boss') Object.assign(c, { paint: 'gold', hat: 'royal', eyes: 'glow', emblem: 'crownem', barrel: 'flameb', wheel: 'goldw', cape: 'royalcape', wings: 'dragonw', aura: 'inferno', pet: 'dragon', trail: 'ember', boom: 'firework' });
+  else if (type === 'elite') Object.assign(c, { paint: 'flamep', hat: 'horns', eyes: 'angry', emblem: 'skull', barrel: 'rubyb', wheel: 'redw', cape: 'blackcape', wings: 'demon', aura: 'flame', trail: 'flame' });
+  return c;
 }
 
 /* ---------------------------- 전투 ---------------------------- */
@@ -134,6 +143,8 @@ function expFight(type) {
   e.deals = [];
   e.expHpMul = type === 'boss' ? 1.8 : type === 'elite' ? 1.25 : 1;
   e.name = type === 'boss' ? '👑 보스' : type === 'elite' ? '🔥 엘리트' : `AI (${AI_LEVELS[lvl].name})`;
+  e.cos = expEnemyCos(type);
+  if (type === 'boss') e.color = '#ffc400'; else if (type === 'elite') e.color = '#e53935';
   e.stats = buildStats(e);
   players[0].stats = buildStats(players[0]);
   for (const p of players) p.score = 0;
