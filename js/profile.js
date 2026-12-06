@@ -139,7 +139,7 @@ function cleanProfile(raw) {
   const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && (dev || cosmeticUnlocked(type, key, stats, owned)) ? key : fallback;
   return {
     ...cleanProgress(src, dev),
-    nick: cleanNick(src.nick), stats, dev, owned, upg, expBest: ni(src.expBest, 10), expClears: ni(src.expClears, 99999), expRuns: ni(src.expRuns, 99999), money: Number.isFinite(money) && money > 0 ? Math.min(money, 99999999) : 0,
+    nick: cleanNick(src.nick), stats, dev, owned, upg, expBest: ni(src.expBest, 9999), expClears: ni(src.expClears, 99999), expRuns: ni(src.expRuns, 99999), money: Number.isFinite(money) && money > 0 ? Math.min(money, 99999999) : 0,
     ...Object.fromEntries(COS_TYPES.map(t => [t, pick(t, src[t], cosDefault(t))]))
   };
 }

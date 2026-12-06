@@ -61,6 +61,10 @@ function updateCamera(dt, snap = false) {
 // 결정타 슬로모션 확대까지 합친 현재 화면 변환
 function cameraView() {
   let { x, y, z } = cam;
+  if (G.kc && G.kc.on) { // 킬캠: 날아가는 포탄을 확대해서 따라감
+    const nz = z * 1.9, hw = W / (2 * nz), hh = H / (2 * nz);
+    return { x: clamp(G.kc.cx, hw, Math.max(hw, WW - hw)), y: clamp(G.kc.cy, hh, H - hh), z: nz };
+  }
   if (G.slowmo > 0 && G.focus) {
     const k = Math.max(0, Math.min(1, (1.7 - G.slowmo) / 0.25, G.slowmo / 0.4));
     const nz = z * (1 + 0.75 * k), halfW = W / (2 * nz);

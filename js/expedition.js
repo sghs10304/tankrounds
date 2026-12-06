@@ -6,20 +6,24 @@
    - 전투 승리 → 카드 보상(엘리트는 2장) · 상점(코인) · 휴식 · 보스
    - 로컬·AI 전용 (온라인 동기화 없음). 끝나면 달러 보상
    ============================================================ */
-const EXP_NODES = [
-  ['battle'], ['battle'], ['shop', 'battle'], ['shop', 'battle'], ['elite'],
-  ['rest', 'battle'], ['battle'], ['shop', 'rest'], ['elite'], ['boss']
+const EXP_NODES = [ // 10칸이 한 바퀴. 보스를 잡으면 다음 바퀴로 이어지는 무한 모드
+  ['battle'], ['battle', 'event'], ['shop', 'battle'], ['shop', 'battle', 'event'], ['elite'],
+  ['rest', 'battle'], ['battle', 'event'], ['shop', 'rest'], ['elite'], ['boss']
 ];
+const EXP_LEN = EXP_NODES.length;
+const expPos = n => n % EXP_LEN, expCycle = n => Math.floor(n / EXP_LEN);
+const expPlan = n => EXP_NODES[expPos(n)];
 const EXP_TYPE = {
   battle: { icon: '⚔️', name: '전투', c: '#ef5350', sub: '적 AI와 1라운드 승부' },
   elite: { icon: '🔥', name: '엘리트', c: '#ff9100', sub: '강한 적 · 체력 1.25배 · 카드 많음' },
   boss: { icon: '👑', name: '보스', c: '#ffc400', sub: '체력 1.8배 · 거대화 ★ · 전설 카드' },
+  event: { icon: '🎲', name: '랜덤 이벤트', c: '#ab47bc', sub: '무슨 일이 생길지 몰라요 · 도박·거래·함정·행운' },
   shop: { icon: '🛒', name: '상점', c: '#66bb6a', sub: '코인으로 카드·팩·강화·체력 구매' },
   rest: { icon: '🏕️', name: '휴식', c: '#26c6da', sub: '체력 회복 · 카드 강화 · 카드 제거 · 코인' }
 };
 // 승리 보상 (미리보기와 실제 지급이 같은 값을 쓰도록 한 곳에서 계산)
 function expReward(type, node, fork) {
-  if (type === 'elite') return { coin: 100, pack: 'epic', picks: 2, heal: 0.12, lines: ['🟪 영웅 카드 3장 중 1장', '🔼 강화 후보 카드 1장', '💰 코인 +100'] };
+  if (type === 'elite') return { coin: 100 + node * 3, pack: 'epic', picks: 2, heal: 0.12, lines: ['🟪 영웅 카드 3장 중 1장', '🔼 강화 후보 카드 1장', `💰 코인 +${100 + node * 3}`] };
   if (type === 'boss') return { coin: 0, pack: null, picks: 0, heal: 0, lines: ['🏆 원정 클리어', '💵 달러 대량 보상'] };
   const base = 35 + node * 4, coin = fork ? Math.round(base * 1.5) : base;
   return fork
@@ -143,13 +147,13 @@ function expStart() {
 function expAfterPick() {
   const x = G.exp;
   if (x.phase === 'opening') { x.phase = 'map'; expShowNode(); return; }
-  if (x.phase === 'pack') { x.phase = 'map'; expView('shop'); return; }
+  if (x.phase === 'pack') { x.phase = 'map'; if (x.packRet === 'next') expNext(); else expView('shop'); return; }
   x.phase = 'map';
   expShowNode();
 }
 
 function expShowNode() {
-  const x = G.exp, opts = EXP_NODES[x.node];
+  const x = G.exp, opts = expPlan(x.node);
   if (opts.length === 1) { expPick(opts[0], false); return; }
   expView('map');
 }
@@ -157,6 +161,7 @@ function expShowNode() {
 function expPick(type, fork) {
   const x = G.exp;
   x.fork = !!fork && type === 'battle'; // 갈림길에서 일부러 전투를 고르면 보상이 더 좋음
+  if (type === 'event') { x.ev = expRollEvent(); expView('event'); return; }
   if (type === 'shop') { x.shop = null; expView('shop'); return; }
   if (type === 'rest') { expView('rest'); return; }
   expFight(type);
@@ -166,6 +171,7 @@ function expNext() { // 상점·휴식을 마치고 다음 칸으로
   G.exp.node++;
   expShowNode();
 }
+function expNext0() { expShowNode(); } // 바퀴를 넘긴 뒤 (이미 다음 칸)
 
 /* ---------------------------- 적 덱 ---------------------------- */
 function expCardPool(rarityWeights, exclude) {
@@ -183,10 +189,11 @@ function expRoll(list) {
   return list[list.length - 1][0];
 }
 function expEnemyDeck(type, idx) {
-  const n = type === 'boss' ? 7 : type === 'elite' ? 4 + Math.floor(idx / 3) : 1 + Math.floor(idx * 0.55);
-  const w = { common: 50, rare: 30 + idx * 2, epic: 10 + idx * 3, legend: type === 'battle' ? 0 : 4 };
+  const cyc = expCycle(idx);
+  const n = Math.min(14, type === 'boss' ? 7 + cyc * 2 : type === 'elite' ? 4 + Math.floor(idx / 3) : 1 + Math.floor(idx * 0.55));
+  const w = { common: Math.max(8, 50 - idx), rare: 30 + Math.min(idx, 20) * 2, epic: 10 + idx * 3, legend: type === 'battle' ? Math.max(0, idx - 10) * 1.5 : 4 + idx * 0.5 };
   const deck = [];
-  const forced = type === 'boss' ? 2 : type === 'elite' ? 1 : 0;
+  const forced = type === 'boss' ? Math.min(6, 2 + cyc) : type === 'elite' ? 1 + Math.floor(cyc / 2) : 0;
   for (let i = 0; i < forced; i++) deck.push(expRoll(expCardPool({ legend: 1 }, deck)));
   if (type === 'boss') deck.push('giant', 'giant', 'giant'); // 보스는 거대화 3단계(★)
   while (deck.length < n + (type === 'boss' ? 3 : 0)) {
@@ -209,11 +216,12 @@ function expFight(type) {
   const x = G.exp, idx = x.node;
   x.type = type; x.phase = 'fight'; x.hpBefore = x.hp;
   const lvl = type === 'boss' || idx >= 7 ? 'hard' : idx >= 3 ? 'normal' : 'easy';
+  const scale = Math.min(3.2, 1 + Math.max(0, idx - 5) * 0.035); // 단계가 오를수록 적 체력 증가
   G.ai = lvl;
   const e = players[AI_ID];
   e.cards = expEnemyDeck(type, idx);
   e.deals = [];
-  e.expHpMul = type === 'boss' ? 1.8 : type === 'elite' ? 1.25 : 1;
+  e.expHpMul = (type === 'boss' ? 1.8 + expCycle(idx) * 0.3 : type === 'elite' ? 1.25 : 1) * scale;
   e.name = type === 'boss' ? '👑 보스' : type === 'elite' ? '🔥 엘리트' : `AI (${AI_LEVELS[lvl].name})`;
   e.cos = expEnemyCos(type);
   if (type === 'boss') e.color = '#ffc400'; else if (type === 'elite') e.color = '#e53935';
@@ -224,7 +232,7 @@ function expFight(type) {
   closeExp();
   startRound();
   const rw = expReward(type, idx, x.fork);
-  showBanner(`${EXP_TYPE[type].icon} 원정 ${idx + 1}/${EXP_NODES.length} · ${EXP_TYPE[type].name}${x.fork ? ' (선택 전투)' : ''}`, `❤️ ${x.lives} · 적 카드 ${e.cards.length}장 · 승리 시 ${rw.lines.slice(0, 2).join(' · ')}`, '#ff7043', 2.6);
+  showBanner(`${EXP_TYPE[type].icon} 원정 ${idx + 1}단계 · ${EXP_TYPE[type].name}${x.fork ? ' (선택 전투)' : ''}`, `❤️ ${x.lives} · 적 카드 ${e.cards.length}장 · 승리 시 ${rw.lines.slice(0, 2).join(' · ')}`, '#ff7043', 2.6);
 }
 
 // 라운드가 끝나고 승리 화면이 지나면 호출 (game.js roundEnd)
@@ -249,7 +257,7 @@ function expRoundOver() {
   const coin = rw.coin + bonus;
   x.coins += coin; x.lastCoin = coin; x.st.wins++; x.st.coins += coin;
   x.node++;
-  if (x.node >= EXP_NODES.length) { expEnd(true); return; }
+  if (x.type === 'boss') { expCycleClear(coin); return; }
   exToast(`${x.type === 'elite' ? '🔥 엘리트 격파!' : '⚔️ STAGE CLEAR!'}`, `💰 +${coin}${bonus ? ` (깔끔한 승리 +${bonus})` : ''} · ${x.fork ? '선택 전투 보너스! ' : ''}카드를 고르세요`);
   Sfx.victory();
   // 카드 보상 (엘리트·선택 전투는 영웅 카드)
@@ -264,20 +272,51 @@ function expRoundOver() {
 }
 
 /* ---------------------------- 끝 ---------------------------- */
+// 보스를 잡으면 한 바퀴 끝 — 계속할지 정산할지 고르는 화면
+function expCycleClear(bossCoin) {
+  const x = G.exp, cyc = expCycle(x.node) ; // 방금 끝낸 바퀴 수
+  const coin = 100 + cyc * 50;
+  x.coins += coin; x.st.coins += coin; x.hp = Math.min(1, x.hp + 0.5);
+  if (x.lives < EXP_LIVES + 1) x.lives++;
+  x.cycleCoin = coin;
+  Profile.expBest = Math.max(Profile.expBest, x.node); saveProfile();
+  expSubmitRank(x.node);
+  Sfx.victory(); exConfetti(60);
+  expView('cycle');
+}
+
+async function expSubmitRank(stage) {
+  if (typeof uploadBlocked !== 'function' || uploadBlocked() || stage <= 0) return null;
+  try {
+    let best = 0;
+    for (let i = 0; i < 6 && best < stage; i++) {
+      const d = await rpc('submit_expedition', { p_player: Profile.pid, p_secret: Profile.psecret, p_stage: stage, p_nick: Profile.nick || '', p_level: myLevel() }, null);
+      best = d && d.best || 0;
+    }
+    return best >= stage;
+  } catch (e) { return false; }
+}
+
+// 정산: 단계가 높을수록 보상이 훨씬 커짐 (단계 i 마다 10 + 2i 달러)
+const expPayout = stages => 10 * stages + stages * (stages + 1);
 function expEnd(win) {
   const x = G.exp;
-  const stages = win ? EXP_NODES.length : x.node;
-  const first = win && Profile.expClears === 0;
-  const parts = [['단계 돌파', stages * 15]];
-  if (win) { parts.push(['클리어 보상', 300], ['남은 목숨', x.lives * 100]); if (first) parts.push(['첫 클리어', 500]); }
+  const stages = x.node; // 끝낸 단계 수
+  const cycles = expCycle(stages);
+  const first = cycles >= 1 && Profile.expClears === 0;
+  const parts = [[`${stages}단계 돌파`, expPayout(stages)]];
+  if (cycles) parts.push([`${cycles}바퀴 클리어`, cycles * 300]);
+  if (win && x.lives > 0) parts.push(['남은 목숨', x.lives * 100]);
+  if (first) parts.push(['첫 클리어', 500]);
   const money = parts.reduce((a, [, v]) => a + v, 0);
   Profile.money = Math.min(99999999, Profile.money + money);
-  Profile.expRuns++; Profile.expBest = Math.max(Profile.expBest, stages); if (win) Profile.expClears++;
+  Profile.expRuns++; Profile.expBest = Math.max(Profile.expBest, stages); if (cycles) Profile.expClears++;
   saveProfile();
-  const grade = win ? (x.lives >= EXP_LIVES ? 'S' : 'A') : stages >= 7 ? 'B' : stages >= 4 ? 'C' : 'D';
-  x.result = { win, stages, money, parts, grade, first, time: Math.round((Date.now() - x.st.t0) / 1000) };
+  const grade = stages >= 50 ? 'S' : stages >= 30 ? 'A' : stages >= 20 ? 'B' : stages >= 10 ? 'C' : 'D';
+  x.result = { win: cycles > 0, retired: win, stages, cycles, money, parts, grade, first, time: Math.round((Date.now() - x.st.t0) / 1000), rank: null };
   setState('expMenu');
   expView('end');
+  expSubmitRank(stages).then(ok => { x.result.rank = ok; const e = document.getElementById('ex-rank'); if (e) e.textContent = ok === null ? '랭킹: 올리지 않았어요 (랭킹 참여 꺼짐 등)' : ok ? '🏅 랭킹에 기록했어요!' : '⚠️ 랭킹에 올리지 못했어요 (네트워크)'; });
 }
 
 function closeExp() { expModal.style.display = 'none'; if (typeof exClearConf === 'function') exClearConf(); }
@@ -310,13 +349,14 @@ function expHud(box) {
   const bar = exEl('div', 'ex-bar'), fill = exEl('i'); fill.style.width = Math.round(x.hp * 100) + '%'; bar.append(fill); hp.append(bar);
   chip('hp', 'HEALTH', hp);
   chip('deck', 'DECK', `🃏 ${me.cards.length}장`);
+  chip('stage', 'STAGE', `${x.node + 1}단계${expCycle(x.node) ? ` · ${expCycle(x.node) + 1}바퀴` : ''}`);
   box.append(hud);
 }
 function expTrack(box) {
-  const x = G.exp, tr = exEl('div', 'ex-track');
+  const x = G.exp, tr = exEl('div', 'ex-track'), pos = expPos(x.node), base = expCycle(x.node) * EXP_LEN;
   EXP_NODES.forEach((opts, i) => {
-    const n = exEl('div', 'ex-node' + (i < x.node ? ' done' : i === x.node ? ' now' : '') + (opts[0] === 'boss' ? ' boss' : ''));
-    n.append(exEl('i', '', i < x.node ? '✔' : opts.length > 1 ? '❓' : EXP_TYPE[opts[0]].icon), exEl('small', '', i === x.node ? '지금' : String(i + 1)));
+    const n = exEl('div', 'ex-node' + (i < pos ? ' done' : i === pos ? ' now' : '') + (opts[0] === 'boss' ? ' boss' : ''));
+    n.append(exEl('i', '', i < pos ? '✔' : opts.length > 1 ? '❓' : EXP_TYPE[opts[0]].icon), exEl('small', '', i === pos ? '지금' : String(base + i + 1)));
     tr.append(n);
   });
   box.append(tr);
@@ -354,20 +394,69 @@ function exCardItem(i, id, o) {
   b.onclick = o.fn; return b;
 }
 
+/* ---------------------------- 랜덤 이벤트 ---------------------------- */
+const exRand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const EXP_EVENTS = [
+  { icon: '🧙', name: '수상한 약장수', desc: '"이 약을 마시면 강해질 거야… 아마도?"', ch: x => [
+    { icon: '🧪', name: '마신다', lines: ['체력 -20%', '🟪 영웅 카드 3장 중 1장'], fn: () => { x.hp = Math.max(0.1, x.hp - 0.2); exEventPack(x, 'epic'); } },
+    { icon: '🙅', name: '거절한다', lines: ['아무 일도 없음'], fn: () => exEventDone(x, '조용히 지나갔어요') }] },
+  { icon: '🎲', name: '길가의 도박사', desc: '"한 판 어때? 운이 좋으면 두 배다!"', ch: x => [
+    { icon: '🪙', name: '50 코인 걸기', lines: ['55% → +110 코인', '45% → 50 잃음'], need: 50, fn: () => { x.coins -= 50; if (Math.random() < 0.55) { x.coins += 110; exEventDone(x, '🎉 이겼다! +110 코인'); } else exEventDone(x, '💸 졌다… -50 코인'); } },
+    { icon: '💰', name: '전부 걸기', lines: ['50% → 코인 2.5배', '50% → 전부 잃음'], need: 1, fn: () => { if (Math.random() < 0.5) { const g = Math.round(x.coins * 1.5); x.coins += g; exEventDone(x, `🎉 대박! +${g} 코인`); } else { x.coins = 0; exEventDone(x, '💀 전부 잃었어요'); } } },
+    { icon: '🚶', name: '무시한다', lines: ['아무 일도 없음'], fn: () => exEventDone(x, '유혹을 뿌리쳤어요') }] },
+  { icon: '📦', name: '버려진 보급 상자', desc: '전투의 흔적이 남은 상자가 있다. 함정일지도?', ch: x => [
+    { icon: '🔓', name: '열어본다', lines: ['70% → 코인 +60~100', '30% → 체력 -25%'], fn: () => { if (Math.random() < 0.7) { const g = exRand(60, 100) + x.node * 2; x.coins += g; exEventDone(x, `📦 보급품! +${g} 코인`); } else { x.hp = Math.max(0.1, x.hp - 0.25); exEventDone(x, '💥 함정이었다! 체력 -25%'); } } },
+    { icon: '👟', name: '조심히 지나간다', lines: ['체력 +10%'], fn: () => { x.hp = Math.min(1, x.hp + 0.1); exEventDone(x, '무사히 쉬었어요 (체력 +10%)'); } }] },
+  { icon: '🗿', name: '피의 제단', desc: '제단이 속삭인다. "대가를 치러라, 힘을 주마."', ch: x => [
+    { icon: '🃏', name: '카드를 바친다', lines: ['덱의 카드 1장 랜덤 제거', '🟨 전설 카드 3장 중 1장'], need: 'card', fn: () => { const p = players[0]; const i = exRand(0, p.cards.length - 1); const g = p.cards.splice(i, 1)[0]; p.stats = buildStats(p); x.note = `🗿 ${exCardName(g)} 을(를) 바쳤다`; exEventPack(x, 'legend'); } },
+    { icon: '🩸', name: '피를 바친다', lines: ['체력 -30%', '코인 +100'], fn: () => { x.hp = Math.max(0.1, x.hp - 0.3); x.coins += 100; exEventDone(x, '🩸 체력 -30%, 코인 +100'); } },
+    { icon: '🚶', name: '떠난다', lines: ['아무 일도 없음'], fn: () => exEventDone(x, '제단을 뒤로했어요') }] },
+  { icon: '🔧', name: '떠돌이 정비사', desc: '"탱크 좀 봐줄까? 부품값만 받을게."', ch: x => [
+    { icon: '🔼', name: '카드 강화', lines: ['💰 40', '카드 1장 +1장'], need: 40, fn: () => { x.upg = { from: 'event', cost: 40 }; expView('upgrade'); } },
+    { icon: '💚', name: '무료 정비', lines: ['체력 +20%'], fn: () => { x.hp = Math.min(1, x.hp + 0.2); exEventDone(x, '💚 체력 +20%'); } }] },
+  { icon: '🌠', name: '별똥별', desc: '하늘에서 무언가 떨어졌다! 반짝이는 카드가 꽂혀 있다.', ch: x => [
+    { icon: '✨', name: '주워 간다', lines: ['🟦 희귀 카드 3장 중 1장 (무료)'], fn: () => exEventPack(x, 'rare') }] },
+  { icon: '⛲', name: '신비한 샘', desc: '맑은 물이 솟아오르는 샘이다.', ch: x => [
+    { icon: '💧', name: '마신다', lines: ['체력 +40%'], fn: () => { x.hp = Math.min(1, x.hp + 0.4); Sfx.synergy(); exEventDone(x, '💧 체력 +40%'); } },
+    { icon: '🪙', name: '동전을 던진다', lines: ['💰 20 → 소원 성취?', '60% → 영웅 카드 팩'], need: 20, fn: () => { x.coins -= 20; if (Math.random() < 0.6) exEventPack(x, 'epic'); else exEventDone(x, '…아무 일도 일어나지 않았다'); } }] },
+  { icon: '🪖', name: '방랑 상인', desc: '"네 카드 중 하나를 사겠다. 후하게 쳐주지."', ch: x => [
+    { icon: '🤝', name: '카드 1장 판다', lines: ['덱의 카드 1장 랜덤 제거', '코인 +90'], need: 'card', fn: () => { const p = players[0]; const g = p.cards.splice(exRand(0, p.cards.length - 1), 1)[0]; p.stats = buildStats(p); x.coins += 90; exEventDone(x, `🤝 ${exCardName(g)} 판매 +90 코인`); } },
+    { icon: '🙅', name: '거절한다', lines: ['아무 일도 없음'], fn: () => exEventDone(x, '거래하지 않았어요') }] },
+  { icon: '❤️', name: '생명의 샘', desc: '영험한 기운이 감도는 샘. 목숨을 늘릴 수 있다는 소문이…', ch: x => [
+    { icon: '🙏', name: '기도한다', lines: ['💰 150', '목숨 +1 (최대 3)'], need: 150, fn: () => { if (x.lives >= EXP_LIVES + 1) { exEventDone(x, '이미 목숨이 가득해요 (코인 사용 안 함)'); return; } x.coins -= 150; x.lives++; Sfx.synergy(); exEventDone(x, '❤️ 목숨 +1!'); } },
+    { icon: '🚶', name: '떠난다', lines: ['아무 일도 없음'], fn: () => exEventDone(x, '샘을 뒤로했어요') }] },
+  { icon: '⚔️', name: '매복!', desc: '적이 길을 막았다! 정면 돌파할까, 우회할까?', ch: x => [
+    { icon: '🔥', name: '정면 돌파', lines: ['영웅 카드 보상 전투', '코인 1.5배'], fn: () => { x.fork = true; expFight('battle'); } },
+    { icon: '🏃', name: '우회한다', lines: ['체력 -15%'], fn: () => { x.hp = Math.max(0.1, x.hp - 0.15); exEventDone(x, '🏃 돌아가느라 체력 -15%'); } }] }
+];
+let exLastEv = -1;
+function expRollEvent() {
+  let i; do { i = exRand(0, EXP_EVENTS.length - 1); } while (i === exLastEv && EXP_EVENTS.length > 1);
+  exLastEv = i; return i;
+}
+function exEventDone(x, msg) { x.note = msg; x.ev = null; expNext(); }
+function exEventPack(x, rarity) {
+  x.packRet = 'next'; x.phase = 'pack'; closeExp();
+  G.expPack = rarity; G.cardQueue = [0]; G.comebackIds = []; G.cardLoser = 0;
+  players[0].rerolls = startRerolls(players[0]);
+  openCards();
+}
+
 /* ---------------------------- 도움말 ---------------------------- */
 function expHelpView(onClose) {
   expModal.style.display = 'flex'; expModal.scrollTop = 0; expModal.textContent = '';
   const box = exEl('div', 'ex-box'); expModal.append(box);
   const head = exEl('div', 'ex-head'); head.append(exEl('h2', '', '🗡️ 원정 모드 설명'));
-  box.append(head, exEl('div', 'ex-sub', 'AI 10단계를 연속으로 돌파하는 로그라이크예요. 카드를 모아 덱을 키우세요!'));
+  box.append(head, exEl('div', 'ex-sub', 'AI를 끝없이 돌파하는 무한 로그라이크예요. 카드를 모아 덱을 키우세요!'));
   const rows = [
-    ['🎯', '목표', '단계 1 → 10 을 차례로 이기면 클리어! 마지막 10단계는 👑 보스예요. 한 단계는 1라운드 선승제.'],
-    ['❤️', '목숨 2개 · 체력은 이어져요', '지면 목숨이 1개 줄고 같은 단계를 다시 해요. 목숨이 0이 되면 원정 종료. 체력은 단계가 끝나도 이어지니 상점·휴식으로 챙기세요.'],
+    ['🎯', '목표: 무한 단계!', '1단계부터 끝없이 올라가요. 10단계마다 👑 보스가 나오고, 잡으면 다음 바퀴로 계속 갈 수 있어요. 한 단계는 1라운드 선승제. 오른 단계 수가 🏅 랭킹에 올라가요!'],
+    ['❤️', '목숨 2개 · 체력은 이어져요', '지면 목숨이 1개 줄고 같은 단계를 다시 해요. 목숨이 0이 되면 원정 종료(그때까지 단계 보상은 받아요). 보스를 잡으면 목숨 +1(최대 3). 체력은 단계가 끝나도 이어지니 상점·휴식으로 챙기세요.'],
     ['🃏', '카드로 강해져요', '시작할 때 카드 2장을 고르고, 전투에서 이길 때마다 카드 3장 중 1장을 얻어요. 같은 카드 3장을 모으면 ★ 각성!'],
     ['⚔️', '전투 · 🔥 엘리트 · 👑 보스', '전투 = 일반 적. 엘리트 = 강한 적(이기면 영웅 카드 + 코인 100). 보스 = 체력 1.8배에 거대화 ★와 전설 카드.'],
     ['❓', '갈림길: 일부러 전투를 고르면 보너스', '상점/휴식 대신 전투를 고르면 코인 1.5배 + 영웅 카드 3장 중 1장이 나와요. 체력이 넉넉하면 도전해 보세요.'],
+    ['🎲', '랜덤 이벤트', '❓ 칸에서 이벤트를 고를 수 있어요. 도박·거래·제단·보급 상자… 운이 좋으면 큰 이득, 나쁘면 손해! 신중하게 고르세요.'],
     ['🛒', '상점 · 🏕️ 휴식', '코인으로 카드·카드 팩·카드 강화(+1장)·체력을 사요. 휴식은 체력 회복 / 카드 강화(무료) / 카드 제거 / 코인 중 1개.'],
-    ['💵', '끝나면 달러 보상', '도달 단계 × $15, 클리어하면 +$300 에 남은 목숨 × $100, 첫 클리어는 +$500. 달러는 내 탱크 꾸미기·강화에 써요.']
+    ['💵', '끝나면 달러 보상', '오른 단계가 높을수록 보상이 커져요 (단계마다 점점 더 많이). 보스 바퀴 돌파 +$300, 첫 클리어 +$500, 보스 뒤 정산하면 남은 목숨 × $100. 달러는 내 탱크 꾸미기·강화에 써요.']
   ];
   const wrap = exEl('div', 'ex-help');
   rows.forEach(([ic, t, d], i) => { const r = exEl('div', 'row'); r.style.setProperty('--i', i); const tx = exEl('div'); tx.append(exEl('b', '', t), exEl('p', '', d)); r.append(exEl('div', 'n', ic), tx); wrap.append(r); });
@@ -391,13 +480,13 @@ function expView(view) {
   const quit = () => exBtn('🏳️ 포기', () => { if (x.quitArm) expEnd(false); else { x.quitArm = true; note.textContent = '한 번 더 누르면 원정을 포기해요'; } }, 'btn');
 
   if (view === 'map') {
-    expHeader(box, `🗡️ 원정 · ${x.node + 1}번째 갈림길`);
+    expHeader(box, `🗡️ 원정 · ${x.node + 1}단계 갈림길`);
     exSec(box, '어느 쪽으로 갈까요?');
     const grid = exEl('div', 'ex-cards');
-    EXP_NODES[x.node].forEach((t, i) => {
+    expPlan(x.node).forEach((t, i) => {
       const info = EXP_TYPE[t], battle = t === 'battle';
       const rw = battle ? expReward('battle', x.node, true) : null;
-      const lines = battle ? rw.lines : t === 'shop' ? ['🃏 카드 구매', '🎁 팩', '💊 체력'] : ['💚 체력 +45%', '🔼 카드 강화', '🗑️ 정리'];
+      const lines = battle ? rw.lines : t === 'event' ? ['🎲 도박', '📦 보급', '🧙 거래', '🌠 행운'] : t === 'shop' ? ['🃏 카드 구매', '🎁 팩', '💊 체력'] : ['💚 체력 +45%', '🔼 카드 강화', '🗑️ 정리'];
       grid.append(exPick(i, { c: info.c, icon: info.icon, name: info.name, desc: battle ? '위험하지만 보상이 가장 좋아요' : info.sub, lines, tag: battle ? '🔥 선택 전투 보너스' : '', fn: () => { Sfx.cardMove(); expPick(t, true); } }));
     });
     box.append(grid);
@@ -431,7 +520,7 @@ function expView(view) {
         c: RARITY[pk.k].color, icon: pk.icon, name: pk.name, desc: `${RARITY[pk.k].name} 카드만 나와요`, lines: [(x.coins < pk.price ? '💸 ' : '💰 ') + pk.price],
         fn: () => {
           if (x.coins < pk.price) { x.note = '💸 코인이 부족해요'; expView('shop'); return; }
-          x.coins -= pk.price; Sfx.cardPick(); x.st.packs++;
+          x.coins -= pk.price; Sfx.cardPick(); x.st.packs++; x.packRet = 'shop';
           x.phase = 'pack'; closeExp();
           G.expPack = pk.k; G.cardQueue = [0]; G.comebackIds = []; G.cardLoser = 0;
           players[0].rerolls = startRerolls(players[0]);
@@ -474,7 +563,7 @@ function expView(view) {
       if (m[id] >= MAX_STACK) continue;
       grid.append(exCardItem(i++, id, { price: `${m[id]}장 → ${m[id] + 1}장`, fn: () => {
         const p = players[0]; p.cards.push(id); p.stats = buildStats(p); Sfx.synergy();
-        if (x.upg.from === 'shop') { x.coins -= x.upg.cost; x.note = `✅ ${exCardName(id)} 강화!`; expView('shop'); } else expNext();
+        x.coins -= x.upg.cost || 0; if (x.upg.from === 'shop') { x.note = `✅ ${exCardName(id)} 강화!`; expView('shop'); } else expNext();
       } }));
     }
     if (!grid.children.length) grid.append(exEl('div', 'ex-note', '강화할 수 있는 카드가 없어요'));
@@ -489,6 +578,28 @@ function expView(view) {
     if (!Object.keys(m).length) grid.append(exEl('div', 'ex-note', '제거할 카드가 없어요'));
     box.append(grid);
     act.append(exBtn('↩️ 돌아가기', () => expView('rest')));
+  } else if (view === 'event') {
+    const E = EXP_EVENTS[x.ev];
+    expHeader(box, `${E.icon} ${E.name}`);
+    const e = exEl('div', 'ex-end'); e.append(exEl('div', 'ex-sub', E.desc)); box.append(e);
+    exSec(box, '어떻게 할까요?');
+    const grid = exEl('div', 'ex-cards');
+    E.ch(x).forEach((c, i) => {
+      const lack = (typeof c.need === 'number' && x.coins < c.need) || (c.need === 'card' && !players[0].cards.length);
+      const btn = exPick(i, { c: lack ? '#546e7a' : '#ab47bc', icon: c.icon, name: c.name, desc: lack ? (c.need === 'card' ? '바칠 카드가 없어요' : '💸 코인이 부족해요') : '', lines: c.lines, fn: () => { if (lack) return; Sfx.cardMove(); c.fn(); } });
+      grid.append(btn);
+    });
+    box.append(grid);
+  } else if (view === 'cycle') {
+    const cyc = expCycle(x.node);
+    box.style.borderColor = '#ffd54f';
+    const e = exEl('div', 'ex-end');
+    e.append(exEl('div', 'big', `🏆 ${cyc}바퀴 돌파!`), exEl('div', 'sub', `👑 ${x.node}단계 보스를 쓰러뜨렸어요! 💰 +${x.cycleCoin} · 체력 +50% · 목숨 +1 (최대 3)`));
+    const st = exEl('div', 'ex-stats');
+    [['지금 단계', `${x.node}단계`], ['❤️ 목숨', String(x.lives)], ['💰 코인', String(x.coins)], ['지금 정산하면', `💵 +$${expPayout(x.node) + cyc * 300 + x.lives * 100}`], ['다음 바퀴', `적 체력·카드 ↑`]].forEach(([l, v], i) => { const d = exEl('div'); d.style.setProperty('--i', i); d.append(exEl('small', '', l), exEl('b', '', v)); st.append(d); });
+    e.append(st, exEl('div', 'ex-sub', '계속 올라갈수록 달러 보상이 단계에 비례해 커져요. 하지만 목숨이 다하면 그때까지의 단계 보상만 받아요 (남은 목숨 보너스 없음).'));
+    box.append(e);
+    act.append(exBtn(`▶ ${x.node + 1}단계부터 계속 도전!`, () => { exClearConf(); expNext0(); }, 'btn btn-orange'), exBtn('💰 여기서 정산하고 끝내기', () => expEnd(true)));
   } else if (view === 'lose') {
     expHeader(box, '💔 패배');
     const e = exEl('div', 'ex-end'); e.append(exEl('div', 'big lose', '패배…'), exEl('div', 'sub', `목숨이 ${x.lives}개 남았어요. 같은 단계를 다시 도전해요 (체력은 ${Math.round(x.hp * 100)}%로 이어져요)`));
@@ -497,26 +608,27 @@ function expView(view) {
     act.append(exBtn('🔁 다시 도전', () => expFight(x.type), 'btn btn-orange'));
   } else if (view === 'end') {
     const r = x.result, GC = { S: '#ffd54f', A: '#69f0ae', B: '#40c4ff', C: '#b0bec5', D: '#90a4ae' };
-    box.style.borderColor = r.win ? '#ffd54f' : '#546e7a';
+    box.style.borderColor = r.retired ? '#ffd54f' : '#546e7a';
     const e = exEl('div', 'ex-end');
-    e.append(exEl('div', 'big' + (r.win ? '' : ' lose'), r.win ? '🏆 원정 클리어!' : '💀 원정 종료'));
-    e.append(exEl('div', 'sub', r.win ? `👑 보스를 쓰러뜨렸어요!${r.first ? ' 🎉 첫 클리어 달성!' : ''}` : `${r.stages}단계까지 도달했어요. 다음엔 더 멀리!`));
+    e.append(exEl('div', 'big' + (r.retired ? '' : ' lose'), r.retired ? `🏆 ${r.stages}단계 정산!` : `💀 ${r.stages}단계에서 쓰러졌어요`));
+    e.append(exEl('div', 'sub', r.cycles ? `👑 보스 ${r.cycles}마리를 쓰러뜨렸어요!${r.first ? ' 🎉 첫 클리어 달성!' : ''}` : `${r.stages}단계까지 도달했어요. 다음엔 더 멀리!`));
     const g = exEl('div', 'ex-grade', r.grade); g.style.color = GC[r.grade]; g.style.borderColor = GC[r.grade]; g.style.boxShadow = `0 0 30px ${GC[r.grade]}88, inset 0 0 20px ${GC[r.grade]}44`;
     e.append(g);
     const st = exEl('div', 'ex-stats');
-    [['도달 단계', `${r.stages}/${EXP_NODES.length}`], ['승리', `${x.st.wins}회`], ['번 코인', `💰 ${x.st.coins}`], ['덱', `🃏 ${players[0].cards.length}장`], ['걸린 시간', `${Math.floor(r.time / 60)}분 ${r.time % 60}초`], ['최고 기록', `${Profile.expBest}단계 · 클리어 ${Profile.expClears}회`]].forEach(([l, v], i) => { const d = exEl('div'); d.style.setProperty('--i', i); d.append(exEl('small', '', l), exEl('b', '', v)); st.append(d); });
+    [['도달 단계', `${r.stages}단계${r.cycles ? ` (${r.cycles}바퀴)` : ''}`], ['승리', `${x.st.wins}회`], ['번 코인', `💰 ${x.st.coins}`], ['덱', `🃏 ${players[0].cards.length}장`], ['걸린 시간', `${Math.floor(r.time / 60)}분 ${r.time % 60}초`], ['최고 기록', `${Profile.expBest}단계 · 클리어 ${Profile.expClears}회`]].forEach(([l, v], i) => { const d = exEl('div'); d.style.setProperty('--i', i); d.append(exEl('small', '', l), exEl('b', '', v)); st.append(d); });
     e.append(st);
     const money = exEl('div', 'ex-money', '💵 +$0'); e.append(money);
     const br = exEl('div', 'ex-sub', r.parts.map(([n, v]) => `${n} +$${v}`).join(' · ')); e.append(br);
+    const rk = exEl('div', 'ex-sub', '🏅 랭킹에 올리는 중...'); rk.id = 'ex-rank'; e.append(rk);
     box.append(e);
     // 달러가 올라가는 연출
     let cur = 0; const step = Math.max(1, Math.ceil(r.money / 50));
     const tick = setInterval(() => { cur = Math.min(r.money, cur + step); money.textContent = `💵 +$${cur}`; if (cur >= r.money) clearInterval(tick); if (!expOpen()) clearInterval(tick); }, 30);
-    if (r.win) { Sfx.victory(); setTimeout(() => Sfx.synergy(), 900); exConfetti(110); } else Sfx.cardMove();
+    if (r.retired && r.cycles) { Sfx.victory(); setTimeout(() => Sfx.synergy(), 900); exConfetti(110); } else Sfx.cardMove();
     expDeckChips(box);
     act.append(exBtn('🔁 새 원정', () => { exClearConf(); closeExp(); expStart(); }, 'btn btn-orange'), exBtn('🏠 메인으로', () => { exClearConf(); closeExp(); backToMenu(); }));
   }
   box.append(note);
-  if (view !== 'end') act.append(quit());
+  if (view !== 'end' && view !== 'cycle') act.append(quit());
   box.append(act);
 }

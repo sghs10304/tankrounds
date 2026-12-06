@@ -369,6 +369,7 @@ function startFinisher(p) {
   if (G.slowmo > 0 || G.nukeFx || !checkRoundOver()) return;
   G.slowmo = 1.7;
   G.focus = { x: p.x, y: p.y - 20 };
+  kcStart(p);
 }
 
 function drawFinisher() {

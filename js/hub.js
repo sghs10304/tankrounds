@@ -10,7 +10,7 @@ const FEEDBACK_TYPES = [['bug', '🐞 버그'], ['balance', '⚖️ 밸런스'],
 const FEEDBACK_STATES = { new: '📨 접수', done: '✅ 완료됨', rejected: '❌ 거절됨' };
 const FEEDBACK_FILTERS = [['all', '전체'], ...Object.entries(FEEDBACK_STATES)];
 const FEEDBACK_SORTS = [['new', '🕒 최신순'], ['top', '👍 공감순']];
-const BOARDS = [['season', '❄️ 시즌 점수'], ['wins', '🏆 통산 우승'], ['level', '🎖️ 레벨'], ['longest', '🎯 최장거리'], ['combo', '💥 최대 콤보']];
+const BOARDS = [['season', '❄️ 시즌 점수'], ['wins', '🏆 통산 우승'], ['level', '🎖️ 레벨'], ['longest', '🎯 최장거리'], ['combo', '💥 최대 콤보'], ['expedition', '🗡️ 원정 단계']];
 const STAT_SORTS = [['pick', '선택률 순'], ['win', '승률 순'], ['matches', '많이 쓴 순']];
 const MIN_SAMPLE = 10;
 let feedbackType = 'balance', feedbackSentAt = 0, feedbackSending = false;
@@ -194,7 +194,7 @@ function renderNotes() {
 }
 
 /* ---------------------------- 랭킹 ---------------------------- */
-const boardValue = (id, row) => id === 'season' ? `${row.value}점` : id === 'wins' ? `${row.value}승` : id === 'level' ? `Lv.${row.level}` : id === 'longest' ? `${row.value}m` : `${row.value}회`;
+const boardValue = (id, row) => id === 'season' ? `${row.value}점` : id === 'wins' ? `${row.value}승` : id === 'level' ? `Lv.${row.level}` : id === 'longest' ? `${row.value}m` : id === 'expedition' ? `${row.value}단계` : `${row.value}회`;
 
 async function renderRanking() {
   const season = liveSeason(), blocked = uploadBlocked();

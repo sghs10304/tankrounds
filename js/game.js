@@ -146,7 +146,7 @@ function resetPlayersForRound() {
   G.shells.length = G.pending.length = G.particles.length = G.rings.length = G.floaters.length = G.flashes.length = G.fields.length = G.smokes.length = G.clocks.length = G.poisons.length  = G.lightnings.length = G.events.length = 0;
   G.screenFlash = 0; G.shake = 0;
   G.cutin = null; cam.follow = null;
-  G.slowmo = 0; G.nukeFx = null; G.ghost = false;
+  G.slowmo = 0; G.nukeFx = null; G.ghost = false; G.kc = null;
 }
 
 function setupField() {
@@ -644,6 +644,7 @@ function updateShells(dt) {
     }
     if (!alive) G.shells.splice(i, 1);
   }
+  G.cur = null;
 }
 function stepShell(s, dt) {
   const owner = s.owner;
@@ -651,10 +652,12 @@ function stepShell(s, dt) {
   if (s.portalCd > 0) s.portalCd -= dt;
   if (s.sawing) return stepSawblade(s, dt);
 
+  G.cur = s;
   const ox = s.x, oy = s.y;
   s.vx += G.wind * G.windAccel * dt; s.vy += G.gravity * dt;
   withProc(s.k || 1, () => runHooks(owner, 'onUpdate', s, dt));
   s.x += s.vx * dt; s.y += s.vy * dt;
+  if (!s.child || s.path) { const pa = s.path || (s.path = []); if (pa.length < 2400) pa.push(s.x, s.y); } // 킬캠용 궤적 기록
   s.trailT += dt;
   while (s.trailT > 0.022) {
     s.trailT -= 0.022;
@@ -1394,6 +1397,7 @@ function update(raw) {
     }
     case 'roundEnd':
       // 결정타·핵폭발 연출이 끝난 뒤부터 승리 화면 시간을 잰다
+      if (G.slowmo <= 0 && !G.nukeFx && kcUpdate(raw)) break; // 킬캠 재생 중
       if (G.slowmo <= 0 && !G.nukeFx) {
         if (G.resultT === 0) Sfx.victory();
         G.resultT += raw;
@@ -2362,8 +2366,10 @@ function draw() {
   drawCutin();
   drawVoidFx();
   drawBadge();
+  drawKillCamWorld();
   drawFinisher();
-  if (G.state === 'roundEnd') drawRoundResult();
+  drawKillCamUI();
+  if (G.state === 'roundEnd' && !kcOn()) drawRoundResult();
   else drawBanner();
   if (G.state === 'cards' || G.state === 'cardPicked') drawCards();
   else if (G.state === 'vote') drawVote();
