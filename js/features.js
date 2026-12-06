@@ -449,7 +449,16 @@ if (IS_TOUCH) {
   // 터치 기기는 키보드 안내 대신 터치 설명
   TITLE_BTNS[2].lines = ['로컬 대전과 온라인 멀티를 한곳에서', '휴대폰 하나를 번갈아 잡거나 온라인으로 대전'];
 }
-const AI_BTNS = Object.keys(AI_LEVELS).map((id, i) => ({ id, x: 250 + i * 380, y: 280, w: 340, h: 360 }));
+const AI_X = [330, 800, 1270]; // 인게임 카드와 같은 크기(360×520)의 카드 3장
+const AI_META = {
+  easy: { cat: 'EASY', badge: '입문', desc2: '실수가 잦아서 이기기 쉬워요', foot: '🐣 처음이라면 여기부터' },
+  normal: { cat: 'NORMAL', badge: '일반', desc2: '몇 발 안에 정확히 맞혀요', foot: '🤖 균형 잡힌 승부' },
+  hard: { cat: 'HARD', badge: '도전', desc2: '거의 빗나가지 않아요', foot: '💀 각오하고 도전하세요' }
+};
+const AI_BTNS = Object.keys(AI_LEVELS).map((id, i) => {
+  const L = AI_LEVELS[id], m = AI_META[id];
+  return { id, i, x: AI_X[i] - 180, y: 175, w: 360, h: 520, icon: L.icon, title: 'AI ' + L.name, color: L.color, cat: m.cat, badge: m.badge, desc: [L.desc, m.desc2], foot: m.foot };
+});
 
 const HELP_LINES = [
   '🤖 AI 대전은 혼자서 · 휴대폰은 가로로 들고 화면 버튼으로 조작',
@@ -552,7 +561,7 @@ function menuKey(code) {
   else if (code === 'Space' || code === 'Enter') activateMenu(TITLE_BTNS[G.menuSel].mode);
 }
 
-const aiButtonAt = (x, y) => AI_BTNS.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+const aiButtonAt = (x, y) => AI_BTNS.findIndex(b => x >= b.x - 12 && x <= b.x + b.w + 12 && y >= b.y - 18 && y <= b.y + b.h + 18);
 
 function menuButtonAt(x, y) {
   return TITLE_BTNS.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
@@ -572,7 +581,10 @@ function menuClick(x, y) {
   }
   if (G.menuPage === 'ai') {
     const i = aiButtonAt(x, y);
-    if (i !== -1) startAiMatch(AI_BTNS[i].id);
+    if (i !== -1) {
+      if (IS_TOUCH && G.aiSel !== i) { G.aiSel = i; Sfx.cardMove(); }
+      else startAiMatch(AI_BTNS[i].id);
+    }
     else if (y > 740) G.menuPage = null;
     return;
   }
@@ -871,19 +883,55 @@ function drawBattleChoice(local = false) {
 }
 
 function drawAiSelect() {
-  drawMenuPanel('🤖 AI 난이도 선택');
+  const cards = AI_BTNS, selected = G.aiSel;
+  if (G._bcKey !== 'ai') { G._bcKey = 'ai'; G._bcAt = G.time; }
+  const t = G.time - G._bcAt;
+  ctx.fillStyle = 'rgba(4,5,16,0.86)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = cards[selected].color;
+  for (let i = 0; i < 36; i++) {
+    const y = H - ((G.time * (28 + (i % 7) * 11) + i * 173) % H);
+    ctx.globalAlpha = 0.15 + (i % 4) * 0.1;
+    ctx.fillRect((i * 271) % W + Math.sin(G.time + i) * 22, y, 3 + (i % 3), 3 + (i % 3));
+  }
+  ctx.globalAlpha = 1;
   ctx.textAlign = 'center';
-  AI_BTNS.forEach((b, i) => {
-    const L = AI_LEVELS[b.id], on = G.aiSel === i;
-    ctx.fillStyle = on ? 'rgba(42,48,108,0.98)' : 'rgba(255,255,255,0.06)'; rr(b.x, b.y, b.w, b.h, 22); ctx.fill();
-    ctx.strokeStyle = L.color; ctx.lineWidth = on ? 5 : 2; ctx.stroke();
-    const mid = b.x + b.w / 2;
-    ctx.font = `96px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(L.icon, mid, b.y + 160 + (on ? Math.sin(G.time * 5) * 6 : 0));
-    ctx.font = `900 46px ${FONT}`; ctx.fillStyle = L.color; ctx.fillText(L.name, mid, b.y + 242);
-    ctx.font = `18px ${FONT}`; ctx.fillStyle = '#dfe2ff'; ctx.fillText(L.desc, mid, b.y + 296, b.w - 30);
+  ctx.font = `900 46px ${FONT}`; ctx.lineWidth = 8; ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+  const head = '🤖 AI 난이도를 고르세요!';
+  ctx.strokeText(head, W / 2, 98); ctx.fillStyle = cards[selected].color; ctx.fillText(head, W / 2, 98);
+  ctx.font = `18px ${FONT}`; ctx.fillStyle = '#c8ccec';
+  ctx.fillText('상대의 조준 실력을 골라요', W / 2, 136);
+  cards.forEach((b, i) => {
+    const sel = i === selected;
+    const k = clamp((t - i * 0.09) / 0.38, 0, 1), ease = 1 - (1 - k) ** 3;
+    if (ease <= 0) return;
+    const sc = sel ? 1.06 : 0.97, lift = sel ? -10 + Math.sin(G.time * 3) * 4 : 0;
+    ctx.save();
+    ctx.globalAlpha = ease;
+    ctx.translate(b.x + CARD_W / 2, b.y + CARD_H / 2 + lift + (1 - ease) * 220);
+    ctx.scale(sc * Math.max(0.05, ease), sc);
+    const L = -CARD_W / 2, T = -CARD_H / 2;
+    if (sel) {
+      ctx.globalAlpha = ease * (0.65 + 0.25 * Math.sin(G.time * 5));
+      ctx.drawImage(getCardGlow(b.color), L - CARD_PAD, T - CARD_PAD);
+      ctx.globalAlpha = ease;
+    }
+    ctx.drawImage(getMenuCardFace(b), L, T);
+    if (sel) {
+      const sx = L - 160 + ((G.time * 0.7) % 1.6) * (CARD_W + 260);
+      ctx.save();
+      roundPath(ctx, L, T, CARD_W, CARD_H, 24); ctx.clip();
+      ctx.globalAlpha = ease * 0.09; ctx.fillStyle = '#fff';
+      ctx.beginPath(); ctx.moveTo(sx, T); ctx.lineTo(sx + 60, T); ctx.lineTo(sx - 50, -T); ctx.lineTo(sx - 110, -T); ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = sel ? b.color : '#2c2f55'; ctx.beginPath(); ctx.arc(0, -T - 34, 19, 0, TAU); ctx.fill();
+    ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = sel ? '#111' : '#c8ccec'; ctx.fillText(String(i + 1), 0, -T - 27);
+    ctx.restore();
   });
-  ctx.font = `bold 24px ${FONT}`; ctx.fillStyle = '#c8ccec';
-  ctx.fillText(IS_TOUCH ? '난이도를 누르면 시작  ·  여기를 누르면 뒤로' : '1·2·3 또는 ← → 후 Enter  ·  여기를 눌러 뒤로 (Esc)', W / 2, 790);
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center'; ctx.font = `17px ${FONT}`; ctx.fillStyle = '#9aa0c8';
+  ctx.fillText(IS_TOUCH ? '카드를 한 번 누르면 선택, 한 번 더 누르면 시작!  (아래를 누르면 뒤로)' : '카드 클릭 / 숫자 1~3  ·  ← → 이동 후 Space·Enter  ·  Esc 뒤로', W / 2, 770);
 }
 
 function drawTitle() {
