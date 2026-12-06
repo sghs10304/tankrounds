@@ -11,12 +11,21 @@ const EXP_NODES = [
   ['rest', 'battle'], ['battle'], ['shop', 'rest'], ['elite'], ['boss']
 ];
 const EXP_TYPE = {
-  battle: { icon: '⚔️', name: '전투', sub: '적 AI와 1라운드 승부 · 이기면 카드 3장 중 1장' },
-  elite: { icon: '🔥', name: '엘리트', sub: '강한 적 · 이기면 영웅 카드 4장 중 1장 + 강화 후보 1장 + 코인 100' },
-  boss: { icon: '👑', name: '보스', sub: '체력 1.8배 · 전설 카드 보유' },
-  shop: { icon: '🛒', name: '상점', sub: '코인으로 카드·체력 구매' },
-  rest: { icon: '🏕️', name: '휴식', sub: '체력 회복 · 카드 강화 · 카드 제거 · 코인' }
+  battle: { icon: '⚔️', name: '전투', c: '#ef5350', sub: '적 AI와 1라운드 승부' },
+  elite: { icon: '🔥', name: '엘리트', c: '#ff9100', sub: '강한 적 · 체력 1.25배 · 카드 많음' },
+  boss: { icon: '👑', name: '보스', c: '#ffc400', sub: '체력 1.8배 · 거대화 ★ · 전설 카드' },
+  shop: { icon: '🛒', name: '상점', c: '#66bb6a', sub: '코인으로 카드·팩·강화·체력 구매' },
+  rest: { icon: '🏕️', name: '휴식', c: '#26c6da', sub: '체력 회복 · 카드 강화 · 카드 제거 · 코인' }
 };
+// 승리 보상 (미리보기와 실제 지급이 같은 값을 쓰도록 한 곳에서 계산)
+function expReward(type, node, fork) {
+  if (type === 'elite') return { coin: 100, pack: 'epic', picks: 2, heal: 0.12, lines: ['🟪 영웅 카드 3장 중 1장', '🔼 강화 후보 카드 1장', '💰 코인 +100'] };
+  if (type === 'boss') return { coin: 0, pack: null, picks: 0, heal: 0, lines: ['🏆 원정 클리어', '💵 달러 대량 보상'] };
+  const base = 35 + node * 4, coin = fork ? Math.round(base * 1.5) : base;
+  return fork
+    ? { coin, pack: 'epic', picks: 1, heal: 0.15, lines: ['🟪 영웅 카드 3장 중 1장', `💰 코인 +${coin}`, '💚 체력 +15%'] }
+    : { coin, pack: null, picks: 1, heal: 0.15, lines: ['🃏 카드 3장 중 1장', `💰 코인 +${coin}`, '💚 체력 +15%'] };
+}
 const EXP_PACKS = [
   { k: 'rare', icon: '🟦', name: '희귀 팩', price: 45 },
   { k: 'epic', icon: '🟪', name: '영웅 팩', price: 90 },
@@ -28,21 +37,79 @@ expModal.id = 'exp-modal';
 const expOpen = () => expModal.style.display === 'flex';
 
 const EXP_CSS = `
-#exp-modal{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(120,40,40,.55),rgba(4,5,16,.95) 70%);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;z-index:100;touch-action:pan-y}
-#exp-modal .pf-box{width:900px;border-color:#ff7043;box-shadow:0 0 40px rgba(255,112,67,.25)}
-.ex-top{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
-.ex-top div{flex:1 1 120px;background:#0b0d1e;border:1px solid #2b315f;border-radius:10px;padding:8px 12px;color:#9aa0c8;font-size:13px;display:flex;justify-content:space-between}
-.ex-top b{color:#fff}
-.ex-path{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}
-.ex-path span{flex:1 1 52px;min-width:46px;text-align:center;padding:8px 2px;border-radius:10px;border:2px solid #2b315f;background:#0b0d1e;font-size:20px;color:#fff}
-.ex-path span small{display:block;font-size:10px;color:#9aa0c8}
-.ex-path span.done{opacity:.45}
-.ex-path span.now{border-color:#ffd54f;box-shadow:0 0 12px rgba(255,213,79,.5)}
-.ex-title{font-size:20px;font-weight:900;color:#fff;margin:10px 0 6px}
-.ex-note{color:#ffd54f;font-weight:800;min-height:20px;margin-top:8px}
-.ex-deck{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.ex-deck span{background:#0b0d1e;border:1px solid #2b315f;border-radius:8px;padding:3px 8px;font-size:12px;color:#e6e8ff}
-.ex-act{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+#exp-modal{position:fixed;inset:0;background:radial-gradient(ellipse at 50% -10%,rgba(255,112,67,.38),rgba(4,5,16,.97) 62%),#04050f;display:none;align-items:flex-start;justify-content:center;overflow-y:auto;z-index:100;touch-action:pan-y}
+@keyframes exIn{from{opacity:0;transform:translateY(18px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes exPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,213,79,.7)}50%{box-shadow:0 0 0 9px rgba(255,213,79,0)}}
+@keyframes exShine{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes exStamp{0%{transform:scale(3) rotate(-14deg);opacity:0}60%{transform:scale(.9) rotate(-6deg);opacity:1}100%{transform:scale(1) rotate(-6deg)}}
+@keyframes exFall{0%{transform:translateY(-12vh) rotate(0);opacity:1}100%{transform:translateY(112vh) rotate(720deg);opacity:.9}}
+@keyframes exToast{0%{opacity:0;transform:translate(-50%,-20px) scale(.9)}12%{opacity:1;transform:translate(-50%,0) scale(1.04)}20%{transform:translate(-50%,0) scale(1)}85%{opacity:1}100%{opacity:0;transform:translate(-50%,-10px)}}
+.ex-box{width:980px;max-width:calc(100vw - 20px);box-sizing:border-box;margin:16px auto;padding:20px 22px 22px;color:#fff;border-radius:24px;border:2px solid #ff7043;background:linear-gradient(#191c40,#0d0f26);box-shadow:0 0 50px rgba(255,112,67,.25),inset 0 0 60px rgba(0,0,0,.35);animation:exIn .35s both}
+.ex-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ex-head h2{margin:0;font-size:26px;font-weight:900;background:linear-gradient(90deg,#ffd54f,#ff7043,#ffd54f);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:exShine 4s linear infinite}
+.ex-hud{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 12px}
+.ex-chip{background:#0a0c1e;border:2px solid #2b315f;border-radius:14px;padding:8px 12px;display:flex;flex-direction:column;gap:3px}
+.ex-chip small{color:#8b92c2;font-size:11px;font-weight:800;letter-spacing:.5px}
+.ex-chip b{font-size:20px;font-weight:900}
+.ex-chip.coin{border-color:#8d6e00}.ex-chip.coin b{color:#ffd54f}
+.ex-chip.life{border-color:#7f1d2d}
+.ex-bar{height:12px;border-radius:7px;background:#1b1f45;overflow:hidden;margin-top:4px}
+.ex-bar i{display:block;height:100%;border-radius:7px;background:linear-gradient(90deg,#ef5350,#ffd54f,#66bb6a)}
+.ex-track{position:relative;display:flex;justify-content:space-between;align-items:flex-start;margin:6px 4px 20px;padding-top:4px}
+.ex-track:before{content:'';position:absolute;left:24px;right:24px;top:25px;height:4px;background:#272c5a;border-radius:2px}
+.ex-node{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:4px;width:56px}
+.ex-node i{width:44px;height:44px;border-radius:50%;background:#0a0c1e;border:3px solid #2b315f;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:21px}
+.ex-node small{font-size:10px;font-weight:800;color:#6f76a8}
+.ex-node.done i{border-color:#8d6e00;background:#2a2200;color:#ffd54f;font-size:18px}
+.ex-node.now i{border-color:#ffd54f;background:#2b2400;animation:exPulse 1.6s infinite}
+.ex-node.now small{color:#ffd54f}
+.ex-node.boss i{width:52px;height:52px;border-color:#b8860b;font-size:26px;margin-top:-4px}
+.ex-sec{display:flex;align-items:center;gap:10px;margin:20px 0 10px;font-size:17px;font-weight:900;color:#ffcc80}
+.ex-sec:after{content:'';flex:1;height:2px;background:linear-gradient(90deg,#4a3a5a,transparent)}
+.ex-sub{color:#9aa0c8;font-size:13px;margin:-4px 0 10px}
+.ex-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.ex-pick{--c:#ef5350;position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-family:inherit;color:#fff;cursor:pointer;padding:22px 14px 16px;border-radius:20px;border:3px solid var(--c);background:linear-gradient(170deg,color-mix(in srgb,var(--c) 28%,#10132c),#0c0e24 70%);box-shadow:0 6px 24px rgba(0,0,0,.45);transition:transform .15s,box-shadow .15s;animation:exIn .45s both;animation-delay:calc(var(--i,0)*.08s)}
+.ex-pick:hover{transform:translateY(-7px) scale(1.02);box-shadow:0 12px 34px color-mix(in srgb,var(--c) 55%,transparent)}
+.ex-pick .ic{font-size:64px;line-height:1;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
+.ex-pick .nm{font-size:22px;font-weight:900}
+.ex-pick .ds{font-size:13px;color:#c5c9ee;min-height:34px;line-height:1.35}
+.ex-pick .rw{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:2px}
+.ex-pick .rw span{background:rgba(0,0,0,.4);border:1px solid color-mix(in srgb,var(--c) 70%,#fff 10%);border-radius:999px;padding:3px 9px;font-size:12px;font-weight:800}
+.ex-pick .tag{position:absolute;top:-11px;left:50%;transform:translateX(-50%);background:linear-gradient(#ffd54f,#ff8f00);color:#3a2300;font-size:11px;font-weight:900;border-radius:999px;padding:3px 12px;white-space:nowrap}
+.ex-item{--c:#90a4ae;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-family:inherit;color:#fff;cursor:pointer;padding:16px 10px 12px;border-radius:18px;border:3px solid var(--c);background:linear-gradient(170deg,color-mix(in srgb,var(--c) 22%,#10132c),#0c0e24 75%);transition:transform .15s,box-shadow .15s;animation:exIn .4s both;animation-delay:calc(var(--i,0)*.07s)}
+.ex-item:hover{transform:translateY(-5px);box-shadow:0 10px 26px color-mix(in srgb,var(--c) 50%,transparent)}
+.ex-item .rt{position:absolute;top:8px;left:8px;font-size:10px;font-weight:900;color:var(--c);letter-spacing:.5px}
+.ex-item .ic{font-size:50px;line-height:1.1}
+.ex-item .nm{font-size:16px;font-weight:900}
+.ex-item .ds{font-size:12px;color:#b7bce6;line-height:1.35;min-height:32px}
+.ex-item .pr{margin-top:2px;background:linear-gradient(#ffd54f,#ff8f00);color:#3a2300;border-radius:999px;padding:4px 14px;font-size:14px;font-weight:900}
+.ex-item.poor .pr{background:#3a2a2a;color:#ff8a80}
+.ex-item.sold{opacity:.55;filter:grayscale(.7);cursor:default}.ex-item.sold:hover{transform:none;box-shadow:none}
+.ex-item.sold .pr{background:#1c3a24;color:#a5d6a7}
+.ex-deck{display:flex;gap:6px;flex-wrap:wrap}
+.ex-deck span{background:#0a0c1e;border:1px solid #2b315f;border-left:4px solid var(--c,#555);border-radius:8px;padding:4px 9px;font-size:12px;color:#e6e8ff;font-weight:700}
+.ex-deck span.st{border-color:#ffd54f;color:#ffd54f}
+.ex-note{min-height:22px;margin-top:12px;color:#ffd54f;font-weight:900;text-align:center}
+.ex-act{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;justify-content:center}
+.ex-help{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.ex-help div.row{display:flex;gap:14px;align-items:flex-start;background:#0a0c1e;border:2px solid #2b315f;border-radius:14px;padding:11px 14px;animation:exIn .4s both;animation-delay:calc(var(--i,0)*.07s)}
+.ex-help .n{font-size:30px;line-height:1.1}
+.ex-help b{display:block;font-size:16px;color:#ffd54f;margin-bottom:2px}
+.ex-help p{margin:0;font-size:13.5px;line-height:1.5;color:#d3d7f5}
+.ex-end{text-align:center}
+.ex-end .big{font-size:46px;font-weight:900;margin:6px 0 2px;background:linear-gradient(90deg,#fff59d,#ffb300,#ff7043,#ffb300,#fff59d);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:exShine 3s linear infinite}
+.ex-end .big.lose{background:none;color:#90a4ae;animation:none}
+.ex-end .sub{color:#c5c9ee;font-size:15px;margin-bottom:6px}
+.ex-grade{display:inline-flex;align-items:center;justify-content:center;width:110px;height:110px;border-radius:50%;font-size:60px;font-weight:900;margin:8px 0;border:6px solid;animation:exStamp .7s .5s both;transform:rotate(-6deg)}
+.ex-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:14px 0}
+.ex-stats div{background:#0a0c1e;border:2px solid #2b315f;border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:3px;animation:exIn .4s both;animation-delay:calc(var(--i,0)*.1s + .6s)}
+.ex-stats small{color:#8b92c2;font-size:11px;font-weight:800}.ex-stats b{font-size:20px}
+.ex-money{font-size:34px;font-weight:900;color:#a5d6a7;margin:6px 0}
+.ex-conf{position:fixed;top:0;width:10px;height:16px;z-index:101;pointer-events:none;animation:exFall linear forwards}
+.ex-toast{position:fixed;left:50%;top:14%;z-index:99;pointer-events:none;text-align:center;padding:14px 30px;border-radius:18px;border:3px solid #ffd54f;background:linear-gradient(#3a2a00,#1a1200);box-shadow:0 0 40px rgba(255,213,79,.5);animation:exToast 2.6s both}
+.ex-toast b{display:block;font-size:30px;font-weight:900;color:#ffd54f}
+.ex-toast span{font-size:15px;font-weight:800;color:#fff}
+@media(max-width:560px){.ex-node{width:30px}.ex-node i{width:30px;height:30px;font-size:14px;border-width:2px}.ex-node.boss i{width:36px;height:36px}.ex-track:before{top:19px}.ex-node small{font-size:9px}.ex-box{padding:14px 12px}.ex-head h2{font-size:21px}}
 `;
 document.head.append(Object.assign(document.createElement('style'), { textContent: EXP_CSS }));
 document.body.append(expModal);
@@ -52,7 +119,10 @@ const exCardName = id => CARD_DEFS[id] ? `${CARD_DEFS[id].icon || ''} ${CARD_DEF
 const exBtn = (text, fn, cls = 'btn') => { const b = exEl('button', cls, text); b.type = 'button'; b.onclick = fn; return b; };
 
 /* ---------------------------- 시작 / 흐름 ---------------------------- */
+const EXP_HELP_KEY = 'tankrounds.expHelp';
+const expHelpSeen = () => { try { return localStorage.getItem(EXP_HELP_KEY) === '1'; } catch (e) { return true; } };
 function expStart() {
+  if (!expHelpSeen()) { expHelpView(() => { try { localStorage.setItem(EXP_HELP_KEY, '1'); } catch (e) { /* 무시 */ } closeExp(); expStart(); }); return; }
   Sfx.cardPick();
   Net.active = false;
   G.menuPage = null;
@@ -60,12 +130,13 @@ function expStart() {
   startMatch('1v1');
   G.challenge = null; G.vote = null;
   WINS_TO_MATCH = 1;
-  G.exp = { node: 0, lives: EXP_LIVES, coins: 20, hp: 1, hpBefore: 1, type: 'battle', phase: 'opening', gained: 0, retry: false };
+  G.exp = { node: 0, lives: EXP_LIVES, coins: 20, hp: 1, hpBefore: 1, type: 'battle', phase: 'opening', gained: 0, retry: false, st: { t0: Date.now(), wins: 0, coins: 0, packs: 0 } };
   players[AI_ID].cards = [];
   RNG.setSeed((Date.now() ^ ((Math.random() * 0xFFFFFFFF) >>> 0)) >>> 0);
   for (const p of players) { p.rerolls = startRerolls(p); p.stats = buildStats(p); }
   G.cardQueue = [0, 0]; G.comebackIds = []; G.cardLoser = 0; // 시작 카드 2장
   openCards();
+  exToast('🗡️ 원정 시작!', '시작 카드를 2장 고르세요');
 }
 
 // 카드 선택이 끝나고 큐가 비면 호출됨
@@ -79,12 +150,13 @@ function expAfterPick() {
 
 function expShowNode() {
   const x = G.exp, opts = EXP_NODES[x.node];
-  if (opts.length === 1) { expPick(opts[0]); return; }
+  if (opts.length === 1) { expPick(opts[0], false); return; }
   expView('map');
 }
 
-function expPick(type) {
+function expPick(type, fork) {
   const x = G.exp;
+  x.fork = !!fork && type === 'battle'; // 갈림길에서 일부러 전투를 고르면 보상이 더 좋음
   if (type === 'shop') { x.shop = null; expView('shop'); return; }
   if (type === 'rest') { expView('rest'); return; }
   expFight(type);
@@ -151,7 +223,8 @@ function expFight(type) {
   G.teamScores = [0, 0];
   closeExp();
   startRound();
-  showBanner(`${EXP_TYPE[type].icon} 원정 ${idx + 1}/${EXP_NODES.length} · ${EXP_TYPE[type].name}`, `❤️ 목숨 ${x.lives} · 💰 ${x.coins} · 적 카드 ${e.cards.length}장`, '#ff7043', 2.4);
+  const rw = expReward(type, idx, x.fork);
+  showBanner(`${EXP_TYPE[type].icon} 원정 ${idx + 1}/${EXP_NODES.length} · ${EXP_TYPE[type].name}${x.fork ? ' (선택 전투)' : ''}`, `❤️ ${x.lives} · 적 카드 ${e.cards.length}장 · 승리 시 ${rw.lines.slice(0, 2).join(' · ')}`, '#ff7043', 2.6);
 }
 
 // 라운드가 끝나고 승리 화면이 지나면 호출 (game.js roundEnd)
@@ -169,16 +242,20 @@ function expRoundOver() {
     x.hp = Math.max(0.5, x.hpBefore);
     expView('lose'); return;
   }
-  x.hp = Math.min(1, me.hp / Math.max(1, me.roundMaxHp) + 0.12);
-  const coin = x.type === 'elite' ? 100 : 35 + x.node * 4;
-  x.coins += coin; x.lastCoin = coin;
+  const left = me.hp / Math.max(1, me.roundMaxHp);
+  const rw = expReward(x.type, x.node, x.fork);
+  x.hp = Math.min(1, left + rw.heal);
+  const bonus = left >= 0.6 && x.type !== 'boss' ? 25 : 0; // 체력을 많이 남기고 이기면 보너스 코인
+  const coin = rw.coin + bonus;
+  x.coins += coin; x.lastCoin = coin; x.st.wins++; x.st.coins += coin;
   x.node++;
   if (x.node >= EXP_NODES.length) { expEnd(true); return; }
-  // 카드 보상 (엘리트는 2장, 강화된 후보)
-  const elite = x.type === 'elite';
-  G.cardQueue = elite ? [0, 0] : [0];
-  G.comebackIds = elite ? [0] : [];
-  G.expPack = elite ? 'epic' : null; // 엘리트: 영웅 카드 팩 + 강화 후보 1장
+  exToast(`${x.type === 'elite' ? '🔥 엘리트 격파!' : '⚔️ STAGE CLEAR!'}`, `💰 +${coin}${bonus ? ` (깔끔한 승리 +${bonus})` : ''} · ${x.fork ? '선택 전투 보너스! ' : ''}카드를 고르세요`);
+  Sfx.victory();
+  // 카드 보상 (엘리트·선택 전투는 영웅 카드)
+  G.cardQueue = rw.picks >= 2 ? [0, 0] : [0];
+  G.comebackIds = rw.picks >= 2 ? [0] : [];
+  G.expPack = rw.pack;
   G.cardLoser = 0;
   me.rerolls = startRerolls(me);
   x.phase = 'reward';
@@ -190,50 +267,124 @@ function expRoundOver() {
 function expEnd(win) {
   const x = G.exp;
   const stages = win ? EXP_NODES.length : x.node;
-  const money = stages * 15 + (win ? 300 : 0);
+  const first = win && Profile.expClears === 0;
+  const parts = [['단계 돌파', stages * 15]];
+  if (win) { parts.push(['클리어 보상', 300], ['남은 목숨', x.lives * 100]); if (first) parts.push(['첫 클리어', 500]); }
+  const money = parts.reduce((a, [, v]) => a + v, 0);
   Profile.money = Math.min(99999999, Profile.money + money);
   Profile.expRuns++; Profile.expBest = Math.max(Profile.expBest, stages); if (win) Profile.expClears++;
   saveProfile();
-  x.result = { win, stages, money };
+  const grade = win ? (x.lives >= EXP_LIVES ? 'S' : 'A') : stages >= 7 ? 'B' : stages >= 4 ? 'C' : 'D';
+  x.result = { win, stages, money, parts, grade, first, time: Math.round((Date.now() - x.st.t0) / 1000) };
   setState('expMenu');
   expView('end');
 }
 
-function closeExp() { expModal.style.display = 'none'; }
+function closeExp() { expModal.style.display = 'none'; if (typeof exClearConf === 'function') exClearConf(); }
 
 /* ---------------------------- 화면 ---------------------------- */
-function expHeader(box, title) {
-  const x = G.exp, me = players[0];
-  box.append(exEl('h2', '', title));
-  const top = exEl('div', 'ex-top');
-  for (const [l, v] of [['❤️ 목숨', '♥'.repeat(Math.max(0, x.lives))], ['💰 코인', x.coins], ['🩺 체력', Math.round(x.hp * 100) + '%'], ['🃏 내 카드', me.cards.length + '장']]) {
-    const d = exEl('div'); d.append(exEl('span', '', l), exEl('b', '', v)); top.append(d);
-  }
-  box.append(top);
-  const path = exEl('div', 'ex-path');
-  EXP_NODES.forEach((opts, i) => {
-    const s = exEl('span', i < x.node ? 'done' : i === x.node ? 'now' : '');
-    s.textContent = opts.length > 1 ? '❓' : EXP_TYPE[opts[0]].icon;
-    s.append(exEl('small', '', i === x.node ? '지금' : i + 1));
-    path.append(s);
-  });
-  box.append(path);
+function exToast(title, sub) {
+  for (const o of document.querySelectorAll('.ex-toast')) o.remove();
+  const t = exEl('div', 'ex-toast'); t.append(exEl('b', '', title), exEl('span', '', sub || ''));
+  document.body.append(t); setTimeout(() => t.remove(), 2700);
 }
+function exConfetti(n = 90) {
+  const cols = ['#ffd54f', '#ff7043', '#69f0ae', '#40c4ff', '#e040fb', '#fff'];
+  for (let i = 0; i < n; i++) {
+    const c = exEl('div', 'ex-conf');
+    c.style.left = Math.random() * 100 + 'vw'; c.style.background = cols[i % cols.length];
+    c.style.animationDuration = 2.6 + Math.random() * 3 + 's'; c.style.animationDelay = Math.random() * 1.6 + 's';
+    c.style.width = 6 + Math.random() * 8 + 'px';
+    document.body.append(c); setTimeout(() => c.remove(), 8000);
+  }
+}
+const exClearConf = () => { for (const o of document.querySelectorAll('.ex-conf,.ex-toast')) o.remove(); };
+
+function expHud(box) {
+  const x = G.exp, me = players[0];
+  const hud = exEl('div', 'ex-hud');
+  const chip = (cls, label, val) => { const d = exEl('div', 'ex-chip ' + cls); d.append(exEl('small', '', label)); if (typeof val === 'string') d.append(exEl('b', '', val)); else d.append(val); hud.append(d); return d; };
+  chip('life', 'LIFE', '❤️'.repeat(Math.max(0, x.lives)) + '🖤'.repeat(Math.max(0, EXP_LIVES - x.lives)));
+  chip('coin', 'COIN', '💰 ' + x.coins);
+  const hp = exEl('div'); hp.append(exEl('b', '', `🩺 ${Math.round(x.hp * 100)}%`));
+  const bar = exEl('div', 'ex-bar'), fill = exEl('i'); fill.style.width = Math.round(x.hp * 100) + '%'; bar.append(fill); hp.append(bar);
+  chip('hp', 'HEALTH', hp);
+  chip('deck', 'DECK', `🃏 ${me.cards.length}장`);
+  box.append(hud);
+}
+function expTrack(box) {
+  const x = G.exp, tr = exEl('div', 'ex-track');
+  EXP_NODES.forEach((opts, i) => {
+    const n = exEl('div', 'ex-node' + (i < x.node ? ' done' : i === x.node ? ' now' : '') + (opts[0] === 'boss' ? ' boss' : ''));
+    n.append(exEl('i', '', i < x.node ? '✔' : opts.length > 1 ? '❓' : EXP_TYPE[opts[0]].icon), exEl('small', '', i === x.node ? '지금' : String(i + 1)));
+    tr.append(n);
+  });
+  box.append(tr);
+}
+function expHeader(box, title) {
+  const head = exEl('div', 'ex-head'); head.append(exEl('h2', '', title));
+  head.append(exBtn('❓ 설명', () => { const v = G.exp.view; expHelpView(() => expView(v)); }, 'btn'));
+  box.append(head); expHud(box); expTrack(box);
+}
+const exSec = (box, text, sub) => { box.append(exEl('div', 'ex-sec', text)); if (sub) box.append(exEl('div', 'ex-sub', sub)); };
 
 function expDeckChips(box) {
   const m = countCards(players[0]), wrap = exEl('div', 'ex-deck');
-  for (const id of Object.keys(m)) wrap.append(exEl('span', '', `${exCardName(id)}${m[id] > 1 ? ' ×' + m[id] : ''}`));
+  for (const id of Object.keys(m)) {
+    const sp = exEl('span', m[id] >= MAX_STACK ? 'st' : '', `${exCardName(id)}${m[id] > 1 ? ' ×' + m[id] : ''}${m[id] >= MAX_STACK ? ' ★' : ''}`);
+    sp.style.setProperty('--c', RARITY[rarityOf(id)].color); wrap.append(sp);
+  }
   if (!Object.keys(m).length) wrap.append(exEl('span', '', '카드 없음'));
-  box.append(exEl('div', 'ex-title', '내 덱'), wrap);
+  exSec(box, '🃏 내 덱'); box.append(wrap);
+}
+// 큰 선택 카드 (갈림길·휴식)
+function exPick(i, o) {
+  const b = exEl('button', 'ex-pick'); b.type = 'button'; b.style.setProperty('--c', o.c); b.style.setProperty('--i', i);
+  if (o.tag) b.append(exEl('div', 'tag', o.tag));
+  b.append(exEl('div', 'ic', o.icon), exEl('div', 'nm', o.name), exEl('div', 'ds', o.desc));
+  if (o.lines && o.lines.length) { const rw = exEl('div', 'rw'); for (const l of o.lines) rw.append(exEl('span', '', l)); b.append(rw); }
+  b.onclick = o.fn; return b;
+}
+// 카드 한 장 (상점·강화·제거)
+function exCardItem(i, id, o) {
+  const d = CARD_DEFS[id], r = rarityOf(id);
+  const b = exEl('button', 'ex-item' + (o.cls ? ' ' + o.cls : '')); b.type = 'button';
+  b.style.setProperty('--c', RARITY[r].color); b.style.setProperty('--i', i);
+  b.append(exEl('div', 'rt', RARITY[r].name), exEl('div', 'ic', d.icon || '🃏'), exEl('div', 'nm', d.name), exEl('div', 'ds', (d.desc || [])[0] || ''), exEl('div', 'pr', o.price));
+  b.onclick = o.fn; return b;
 }
 
+/* ---------------------------- 도움말 ---------------------------- */
+function expHelpView(onClose) {
+  expModal.style.display = 'flex'; expModal.scrollTop = 0; expModal.textContent = '';
+  const box = exEl('div', 'ex-box'); expModal.append(box);
+  const head = exEl('div', 'ex-head'); head.append(exEl('h2', '', '🗡️ 원정 모드 설명'));
+  box.append(head, exEl('div', 'ex-sub', 'AI 10단계를 연속으로 돌파하는 로그라이크예요. 카드를 모아 덱을 키우세요!'));
+  const rows = [
+    ['🎯', '목표', '단계 1 → 10 을 차례로 이기면 클리어! 마지막 10단계는 👑 보스예요. 한 단계는 1라운드 선승제.'],
+    ['❤️', '목숨 2개 · 체력은 이어져요', '지면 목숨이 1개 줄고 같은 단계를 다시 해요. 목숨이 0이 되면 원정 종료. 체력은 단계가 끝나도 이어지니 상점·휴식으로 챙기세요.'],
+    ['🃏', '카드로 강해져요', '시작할 때 카드 2장을 고르고, 전투에서 이길 때마다 카드 3장 중 1장을 얻어요. 같은 카드 3장을 모으면 ★ 각성!'],
+    ['⚔️', '전투 · 🔥 엘리트 · 👑 보스', '전투 = 일반 적. 엘리트 = 강한 적(이기면 영웅 카드 + 코인 100). 보스 = 체력 1.8배에 거대화 ★와 전설 카드.'],
+    ['❓', '갈림길: 일부러 전투를 고르면 보너스', '상점/휴식 대신 전투를 고르면 코인 1.5배 + 영웅 카드 3장 중 1장이 나와요. 체력이 넉넉하면 도전해 보세요.'],
+    ['🛒', '상점 · 🏕️ 휴식', '코인으로 카드·카드 팩·카드 강화(+1장)·체력을 사요. 휴식은 체력 회복 / 카드 강화(무료) / 카드 제거 / 코인 중 1개.'],
+    ['💵', '끝나면 달러 보상', '도달 단계 × $15, 클리어하면 +$300 에 남은 목숨 × $100, 첫 클리어는 +$500. 달러는 내 탱크 꾸미기·강화에 써요.']
+  ];
+  const wrap = exEl('div', 'ex-help');
+  rows.forEach(([ic, t, d], i) => { const r = exEl('div', 'row'); r.style.setProperty('--i', i); const tx = exEl('div'); tx.append(exEl('b', '', t), exEl('p', '', d)); r.append(exEl('div', 'n', ic), tx); wrap.append(r); });
+  box.append(wrap);
+  const act = exEl('div', 'ex-act'); act.append(exBtn('알겠어요, 출발! ▶', () => onClose(), 'btn btn-orange')); box.append(act);
+}
+
+/* ---------------------------- 화면 본체 ---------------------------- */
 function expView(view) {
   const x = G.exp;
+  x.view = view;
   setState('expMenu');
+  exClearConf();
   expModal.style.display = 'flex';
   expModal.scrollTop = 0;
   expModal.textContent = '';
-  const box = exEl('div', 'pf-box');
+  const box = exEl('div', 'ex-box');
   expModal.append(box);
   const note = exEl('div', 'ex-note', x.note || ''); x.note = '';
   const act = exEl('div', 'ex-act');
@@ -241,15 +392,16 @@ function expView(view) {
 
   if (view === 'map') {
     expHeader(box, `🗡️ 원정 · ${x.node + 1}번째 갈림길`);
-    box.append(exEl('div', 'ex-title', '어느 쪽으로 갈까요?'));
-    const grid = exEl('div', 'tk-grid on');
-    for (const t of EXP_NODES[x.node]) {
-      const b = exEl('button', 'tk-item shop'); b.type = 'button';
-      const art = exEl('div', 'art'); art.append(exEl('b', '', EXP_TYPE[t].icon)); b.append(art, exEl('span', '', EXP_TYPE[t].name), exEl('small', '', EXP_TYPE[t].sub));
-      b.onclick = () => { Sfx.cardMove(); expPick(t); };
-      grid.append(b);
-    }
+    exSec(box, '어느 쪽으로 갈까요?');
+    const grid = exEl('div', 'ex-cards');
+    EXP_NODES[x.node].forEach((t, i) => {
+      const info = EXP_TYPE[t], battle = t === 'battle';
+      const rw = battle ? expReward('battle', x.node, true) : null;
+      const lines = battle ? rw.lines : t === 'shop' ? ['🃏 카드 구매', '🎁 팩', '💊 체력'] : ['💚 체력 +45%', '🔼 카드 강화', '🗑️ 정리'];
+      grid.append(exPick(i, { c: info.c, icon: info.icon, name: info.name, desc: battle ? '위험하지만 보상이 가장 좋아요' : info.sub, lines, tag: battle ? '🔥 선택 전투 보너스' : '', fn: () => { Sfx.cardMove(); expPick(t, true); } }));
+    });
     box.append(grid);
+    expDeckChips(box);
   } else if (view === 'shop') {
     expHeader(box, '🛒 상점');
     if (!x.shop) {
@@ -258,104 +410,111 @@ function expView(view) {
       while (ids.length < 3) ids.push(expRoll(expCardPool(w, [...ids, ...maxed])));
       x.shop = ids.map(id => ({ id, price: EXP_PRICE[rarityOf(id)] || 50, sold: false }));
     }
-    box.append(exEl('div', 'ex-title', '카드 구매'));
-    const grid = exEl('div', 'tk-grid on');
-    for (const it of x.shop) {
-      const d = CARD_DEFS[it.id], r = rarityOf(it.id);
-      const b = exEl('button', 'tk-item shop' + (it.sold ? ' on' : '')); b.type = 'button';
-      const art = exEl('div', 'art'); art.append(exEl('b', '', d.icon || '🃏'));
-      b.style.borderColor = RARITY[r].color;
-      b.append(art, exEl('span', '', d.name), exEl('small', '', (d.desc || []).join(' ').slice(0, 60)), exEl('small', '', it.sold ? '✔ 구매함' : `💰 ${it.price}`));
-      b.onclick = () => {
-        if (it.sold) return;
-        if (x.coins < it.price) { x.note = '코인이 부족해요'; expView('shop'); return; }
-        x.coins -= it.price; it.sold = true; players[0].cards.push(it.id); players[0].stats = buildStats(players[0]); Sfx.cardPick();
-        x.note = `✅ ${exCardName(it.id)} 구매!`; expView('shop');
-      };
-      grid.append(b);
-    }
+    exSec(box, '카드 구매', '사면 바로 덱에 들어와요');
+    const grid = exEl('div', 'ex-cards');
+    x.shop.forEach((it, i) => {
+      grid.append(exCardItem(i, it.id, {
+        cls: it.sold ? 'sold' : x.coins < it.price ? 'poor' : '', price: it.sold ? '✔ 구매함' : `💰 ${it.price}`,
+        fn: () => {
+          if (it.sold) return;
+          if (x.coins < it.price) { x.note = '💸 코인이 부족해요'; expView('shop'); return; }
+          x.coins -= it.price; it.sold = true; players[0].cards.push(it.id); players[0].stats = buildStats(players[0]); Sfx.cardPick();
+          x.note = `✅ ${exCardName(it.id)} 구매!`; expView('shop');
+        }
+      }));
+    });
     box.append(grid);
-    box.append(exEl('div', 'ex-title', '🎁 카드 팩 (해당 등급에서 3장 중 1장 고르기)'));
-    const pgrid = exEl('div', 'tk-grid on');
-    for (const pk of EXP_PACKS) {
-      const b = exEl('button', 'tk-item shop'); b.type = 'button';
-      b.style.borderColor = RARITY[pk.k].color;
-      const art = exEl('div', 'art'); art.append(exEl('b', '', pk.icon));
-      b.append(art, exEl('span', '', pk.name), exEl('small', '', `${RARITY[pk.k].name} 카드만 · 💰 ${pk.price}`));
-      b.onclick = () => {
-        if (x.coins < pk.price) { x.note = '코인이 부족해요'; expView('shop'); return; }
-        x.coins -= pk.price; Sfx.cardPick();
-        x.phase = 'pack'; closeExp();
-        G.expPack = pk.k; G.cardQueue = [0]; G.comebackIds = []; G.cardLoser = 0;
-        players[0].rerolls = startRerolls(players[0]);
-        openCards();
-      };
-      pgrid.append(b);
-    }
+    exSec(box, '🎁 카드 팩', '해당 등급 카드 3장 중 1장을 골라요');
+    const pgrid = exEl('div', 'ex-cards');
+    EXP_PACKS.forEach((pk, i) => {
+      pgrid.append(exPick(i, {
+        c: RARITY[pk.k].color, icon: pk.icon, name: pk.name, desc: `${RARITY[pk.k].name} 카드만 나와요`, lines: [(x.coins < pk.price ? '💸 ' : '💰 ') + pk.price],
+        fn: () => {
+          if (x.coins < pk.price) { x.note = '💸 코인이 부족해요'; expView('shop'); return; }
+          x.coins -= pk.price; Sfx.cardPick(); x.st.packs++;
+          x.phase = 'pack'; closeExp();
+          G.expPack = pk.k; G.cardQueue = [0]; G.comebackIds = []; G.cardLoser = 0;
+          players[0].rerolls = startRerolls(players[0]);
+          openCards();
+        }
+      }));
+    });
     box.append(pgrid);
-    act.append(exBtn('🔼 카드 강화 (💰 70)', () => {
-      if (x.coins < 70) { x.note = '코인이 부족해요'; expView('shop'); return; }
+    exSec(box, '🧰 서비스');
+    const sgrid = exEl('div', 'ex-cards');
+    sgrid.append(exPick(0, { c: '#42a5f5', icon: '🔼', name: '카드 강화', desc: '보유 카드 1장을 한 장 더 (3장이 되면 ★)', lines: [(x.coins < 70 ? '💸 ' : '💰 ') + 70], fn: () => {
+      if (x.coins < 70) { x.note = '💸 코인이 부족해요'; expView('shop'); return; }
       x.upg = { from: 'shop', cost: 70 }; expView('upgrade');
-    }), exBtn(`💊 체력 +30% (💰 40)`, () => {
-      if (x.coins < 40) { x.note = '코인이 부족해요'; } else { x.coins -= 40; x.hp = Math.min(1, x.hp + 0.3); x.note = '✅ 체력 회복!'; Sfx.synergy(); }
+    } }));
+    sgrid.append(exPick(1, { c: '#ec407a', icon: '💊', name: '체력 +30%', desc: '다음 전투 전에 체력을 채워요', lines: [(x.coins < 40 ? '💸 ' : '💰 ') + 40], fn: () => {
+      if (x.coins < 40) { x.note = '💸 코인이 부족해요'; } else { x.coins -= 40; x.hp = Math.min(1, x.hp + 0.3); x.note = '✅ 체력 회복!'; Sfx.synergy(); }
       expView('shop');
-    }), exBtn('➡️ 다음으로', () => { x.shop = null; expNext(); }, 'btn btn-orange'));
+    } }));
+    box.append(sgrid);
+    act.append(exBtn('➡️ 다음으로', () => { x.shop = null; expNext(); }, 'btn btn-orange'));
     expDeckChips(box);
   } else if (view === 'rest') {
     expHeader(box, '🏕️ 휴식');
-    box.append(exEl('div', 'ex-title', '하나를 고르세요'));
-    const grid = exEl('div', 'tk-grid on');
-    const opt = (icon, name, sub, fn) => { const b = exEl('button', 'tk-item shop'); b.type = 'button'; const art = exEl('div', 'art'); art.append(exEl('b', '', icon)); b.append(art, exEl('span', '', name), exEl('small', '', sub)); b.onclick = fn; grid.append(b); };
-    opt('💚', '푹 쉬기', '체력 +45%', () => { x.hp = Math.min(1, x.hp + 0.45); Sfx.synergy(); expNext(); });
-    opt('🔼', '카드 강화', '보유 카드 1장을 한 장 더 (최대 3장)', () => { x.upg = { from: 'rest', cost: 0 }; expView('upgrade'); });
-    opt('🗑️', '카드 정리', '카드 1장 제거', () => expView('remove'));
-    opt('💰', '약탈', '코인 +50', () => { x.coins += 50; expNext(); });
+    exSec(box, '하나를 고르세요', '모닥불 앞에서 딱 한 가지만 할 수 있어요');
+    const grid = exEl('div', 'ex-cards');
+    [
+      ['#66bb6a', '💚', '푹 쉬기', '지친 탱크를 정비해요', ['체력 +45%'], () => { x.hp = Math.min(1, x.hp + 0.45); Sfx.synergy(); expNext(); }],
+      ['#42a5f5', '🔼', '카드 강화', '보유 카드 1장을 한 장 더 (최대 3장 → ★)', ['무료'], () => { x.upg = { from: 'rest', cost: 0 }; expView('upgrade'); }],
+      ['#ab47bc', '🗑️', '카드 정리', '약한 카드를 덱에서 빼요', ['카드 1장 제거'], () => expView('remove')],
+      ['#ffca28', '💰', '약탈', '근처 야영지를 털어요', ['코인 +50'], () => { x.coins += 50; x.st.coins += 50; expNext(); }]
+    ].forEach(([c, icon, name, desc, lines, fn], i) => grid.append(exPick(i, { c, icon, name, desc, lines, fn })));
     box.append(grid);
+    expDeckChips(box);
   } else if (view === 'upgrade') {
     expHeader(box, '🔼 카드 강화');
-    box.append(exEl('div', 'ex-title', '한 장 더 얻을 카드를 누르세요 (3장이 되면 ★ 각성)'));
-    const grid = exEl('div', 'tk-grid on'), m = countCards(players[0]);
+    exSec(box, '한 장 더 얻을 카드를 고르세요', '3장이 되면 ★ 각성! 이미 3장인 카드는 나오지 않아요');
+    const grid = exEl('div', 'ex-cards'), m = countCards(players[0]);
+    let i = 0;
     for (const id of Object.keys(m)) {
       if (m[id] >= MAX_STACK) continue;
-      const b = exEl('button', 'tk-item shop'); b.type = 'button';
-      b.style.borderColor = RARITY[rarityOf(id)].color;
-      const art = exEl('div', 'art'); art.append(exEl('b', '', CARD_DEFS[id].icon || '🃏'));
-      b.append(art, exEl('span', '', CARD_DEFS[id].name), exEl('small', '', `${m[id]}장 → ${m[id] + 1}장`));
-      b.onclick = () => {
+      grid.append(exCardItem(i++, id, { price: `${m[id]}장 → ${m[id] + 1}장`, fn: () => {
         const p = players[0]; p.cards.push(id); p.stats = buildStats(p); Sfx.synergy();
         if (x.upg.from === 'shop') { x.coins -= x.upg.cost; x.note = `✅ ${exCardName(id)} 강화!`; expView('shop'); } else expNext();
-      };
-      grid.append(b);
+      } }));
     }
     if (!grid.children.length) grid.append(exEl('div', 'ex-note', '강화할 수 있는 카드가 없어요'));
     box.append(grid);
     act.append(exBtn('↩️ 돌아가기', () => expView(x.upg.from)));
   } else if (view === 'remove') {
     expHeader(box, '🗑️ 카드 제거');
-    box.append(exEl('div', 'ex-title', '제거할 카드를 누르세요'));
-    const grid = exEl('div', 'tk-grid on'), m = countCards(players[0]);
-    for (const id of Object.keys(m)) {
-      const b = exEl('button', 'tk-item'); b.type = 'button';
-      b.append(exEl('div', 'art').appendChild(exEl('b', '', CARD_DEFS[id].icon || '🃏')).parentNode, exEl('span', '', CARD_DEFS[id].name), exEl('small', '', `×${m[id]}`));
-      b.onclick = () => { const p = players[0]; p.cards.splice(p.cards.lastIndexOf(id), 1); p.stats = buildStats(p); expNext(); };
-      grid.append(b);
-    }
+    exSec(box, '제거할 카드를 고르세요', '카드 1장이 덱에서 빠져요');
+    const grid = exEl('div', 'ex-cards'), m = countCards(players[0]);
+    let i = 0;
+    for (const id of Object.keys(m)) grid.append(exCardItem(i++, id, { price: `×${m[id]} 보유`, fn: () => { const p = players[0]; p.cards.splice(p.cards.lastIndexOf(id), 1); p.stats = buildStats(p); expNext(); } }));
     if (!Object.keys(m).length) grid.append(exEl('div', 'ex-note', '제거할 카드가 없어요'));
     box.append(grid);
     act.append(exBtn('↩️ 돌아가기', () => expView('rest')));
   } else if (view === 'lose') {
     expHeader(box, '💔 패배');
-    box.append(exEl('div', 'ex-title', `목숨이 ${x.lives}개 남았어요. 같은 단계를 다시 도전해요`));
+    const e = exEl('div', 'ex-end'); e.append(exEl('div', 'big lose', '패배…'), exEl('div', 'sub', `목숨이 ${x.lives}개 남았어요. 같은 단계를 다시 도전해요 (체력은 ${Math.round(x.hp * 100)}%로 이어져요)`));
+    box.append(e);
     expDeckChips(box);
     act.append(exBtn('🔁 다시 도전', () => expFight(x.type), 'btn btn-orange'));
   } else if (view === 'end') {
-    const r = x.result;
-    box.append(exEl('h2', '', r.win ? '🏆 원정 클리어!' : '💀 원정 종료'));
-    const top = exEl('div', 'ex-top');
-    for (const [l, v] of [['도달 단계', `${r.stages}/${EXP_NODES.length}`], ['💵 보상', `+$${r.money}`], ['최고 기록', `${Profile.expBest}단계`], ['클리어', `${Profile.expClears}회`]]) { const d = exEl('div'); d.append(exEl('span', '', l), exEl('b', '', v)); top.append(d); }
-    box.append(top);
+    const r = x.result, GC = { S: '#ffd54f', A: '#69f0ae', B: '#40c4ff', C: '#b0bec5', D: '#90a4ae' };
+    box.style.borderColor = r.win ? '#ffd54f' : '#546e7a';
+    const e = exEl('div', 'ex-end');
+    e.append(exEl('div', 'big' + (r.win ? '' : ' lose'), r.win ? '🏆 원정 클리어!' : '💀 원정 종료'));
+    e.append(exEl('div', 'sub', r.win ? `👑 보스를 쓰러뜨렸어요!${r.first ? ' 🎉 첫 클리어 달성!' : ''}` : `${r.stages}단계까지 도달했어요. 다음엔 더 멀리!`));
+    const g = exEl('div', 'ex-grade', r.grade); g.style.color = GC[r.grade]; g.style.borderColor = GC[r.grade]; g.style.boxShadow = `0 0 30px ${GC[r.grade]}88, inset 0 0 20px ${GC[r.grade]}44`;
+    e.append(g);
+    const st = exEl('div', 'ex-stats');
+    [['도달 단계', `${r.stages}/${EXP_NODES.length}`], ['승리', `${x.st.wins}회`], ['번 코인', `💰 ${x.st.coins}`], ['덱', `🃏 ${players[0].cards.length}장`], ['걸린 시간', `${Math.floor(r.time / 60)}분 ${r.time % 60}초`], ['최고 기록', `${Profile.expBest}단계 · 클리어 ${Profile.expClears}회`]].forEach(([l, v], i) => { const d = exEl('div'); d.style.setProperty('--i', i); d.append(exEl('small', '', l), exEl('b', '', v)); st.append(d); });
+    e.append(st);
+    const money = exEl('div', 'ex-money', '💵 +$0'); e.append(money);
+    const br = exEl('div', 'ex-sub', r.parts.map(([n, v]) => `${n} +$${v}`).join(' · ')); e.append(br);
+    box.append(e);
+    // 달러가 올라가는 연출
+    let cur = 0; const step = Math.max(1, Math.ceil(r.money / 50));
+    const tick = setInterval(() => { cur = Math.min(r.money, cur + step); money.textContent = `💵 +$${cur}`; if (cur >= r.money) clearInterval(tick); if (!expOpen()) clearInterval(tick); }, 30);
+    if (r.win) { Sfx.victory(); setTimeout(() => Sfx.synergy(), 900); exConfetti(110); } else Sfx.cardMove();
     expDeckChips(box);
-    act.append(exBtn('🔁 새 원정', () => { closeExp(); expStart(); }, 'btn btn-orange'), exBtn('🏠 메인으로', () => { closeExp(); backToMenu(); }));
+    act.append(exBtn('🔁 새 원정', () => { exClearConf(); closeExp(); expStart(); }, 'btn btn-orange'), exBtn('🏠 메인으로', () => { exClearConf(); closeExp(); backToMenu(); }));
   }
   box.append(note);
   if (view !== 'end') act.append(quit());
