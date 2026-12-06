@@ -384,50 +384,127 @@ function updateWhale(f) {
 
 /* ---------- 성검 강림: 거대한 검이 꽂히고 검기가 퍼짐 ---------- */
 const SWORD_HIT = 1.15;
+// 성검 한 자루 (검끝이 (0,0), 위로 자라남) — 칼날·금빛 가드·감긴 손잡이·보석 자루머리
+function holySwordShape(glow) {
+  const L = 290;
+  ctx.save();
+  ctx.shadowColor = '#ffe082'; ctx.shadowBlur = glow;
+  // 칼날 (왼쪽은 밝게, 오른쪽은 푸르게)
+  let g = ctx.createLinearGradient(-24, 0, 24, 0);
+  g.addColorStop(0, '#e3f2fd'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(0.5, '#b3d9ff'); g.addColorStop(1, '#5c9fe0');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(12, -34); ctx.lineTo(23, -L + 8); ctx.lineTo(18, -L); ctx.lineTo(-18, -L); ctx.lineTo(-23, -L + 8); ctx.lineTo(-12, -34); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2; ctx.stroke();
+  // 피홈과 룬
+  ctx.strokeStyle = '#ffca28'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, -40); ctx.lineTo(0, -L + 20); ctx.stroke();
+  ctx.fillStyle = '#ffe082';
+  for (let i = 0; i < 5; i++) { const y = -80 - i * 40; ctx.beginPath(); ctx.moveTo(0, y - 8); ctx.lineTo(7, y); ctx.lineTo(0, y + 8); ctx.lineTo(-7, y); ctx.closePath(); ctx.fill(); }
+  // 가드: 위로 휘어진 금빛 날개
+  const gy = -L - 6;
+  g = ctx.createLinearGradient(0, gy - 30, 0, gy + 22);
+  g.addColorStop(0, '#fff3b0'); g.addColorStop(0.5, '#ffc107'); g.addColorStop(1, '#b26a00');
+  ctx.fillStyle = g; ctx.strokeStyle = '#7a4a00'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, gy + 20);
+  ctx.quadraticCurveTo(-52, gy + 26, -98, gy - 26); ctx.quadraticCurveTo(-60, gy - 6, -28, gy - 8);
+  ctx.lineTo(-18, gy - 18); ctx.lineTo(18, gy - 18); ctx.lineTo(28, gy - 8);
+  ctx.quadraticCurveTo(60, gy - 6, 98, gy - 26); ctx.quadraticCurveTo(52, gy + 26, 0, gy + 20);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  // 손잡이
+  const hy = gy - 18;
+  ctx.fillStyle = '#3e2723'; ctx.fillRect(-8, hy - 64, 16, 64);
+  ctx.strokeStyle = '#d7a64a'; ctx.lineWidth = 2;
+  for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(-8, hy - 6 - i * 10); ctx.lineTo(8, hy - 14 - i * 10); ctx.stroke(); }
+  // 자루머리
+  ctx.fillStyle = '#ffc107'; ctx.beginPath(); ctx.arc(0, hy - 74, 15, 0, TAU); ctx.fill(); ctx.strokeStyle = '#7a4a00'; ctx.stroke();
+  ctx.fillStyle = '#29b6f6'; ctx.beginPath(); ctx.arc(0, hy - 74, 8, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.arc(-3, hy - 77, 3, 0, TAU); ctx.fill();
+  // 가드 한가운데 루비
+  ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.moveTo(0, gy - 12); ctx.lineTo(9, gy + 2); ctx.lineTo(0, gy + 14); ctx.lineTo(-9, gy + 2); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
 function drawExcalibur(f) {
   ctx.save();
   const out = clamp((f.t - SWORD_HIT - 0.8) / 0.4, 0, 1);
-  // 바닥 마법진
+  // 바닥 마법진 (이중 고리 + 회전하는 육망성 + 룬 점)
   ctx.globalAlpha = (1 - out) * Math.min(1, f.t * 3);
   ctx.strokeStyle = '#ffe082'; ctx.lineWidth = 3;
-  for (const r of [105, 78]) { ctx.beginPath(); ctx.ellipse(f.x, f.y, r, r * 0.2, 0, 0, TAU); ctx.stroke(); }
+  for (const r of [112, 84]) { ctx.beginPath(); ctx.ellipse(f.x, f.y, r, r * 0.2, 0, 0, TAU); ctx.stroke(); }
   for (let i = 0; i < 6; i++) {
     const a = f.t * 2.4 + i * TAU / 6, b = a + TAU / 3;
-    ctx.beginPath(); ctx.moveTo(f.x + Math.cos(a) * 105, f.y + Math.sin(a) * 21); ctx.lineTo(f.x + Math.cos(b) * 105, f.y + Math.sin(b) * 21); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(f.x + Math.cos(a) * 112, f.y + Math.sin(a) * 22); ctx.lineTo(f.x + Math.cos(b) * 112, f.y + Math.sin(b) * 22); ctx.stroke();
   }
-  const high = Math.max(60, f.y - 560);
+  ctx.fillStyle = '#fff8c4';
+  for (let i = 0; i < 12; i++) { const a = -f.t * 1.6 + i * TAU / 12; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * 98, f.y + Math.sin(a) * 19.6, 3.2, 0, TAU); ctx.fill(); }
+  // 하늘에서 내려오는 빛줄기 + 검
+  const high = Math.max(60, f.y - 600);
   const fall = clamp((f.t - 0.8) / (SWORD_HIT - 0.8), 0, 1);
   const tip = lerp(high, f.y + 26, fall * fall * fall);
-  ctx.globalAlpha = (1 - out) * clamp(f.t / 0.5, 0, 1);
-  ctx.translate(f.x, tip);
-  ctx.shadowColor = '#ffd54f'; ctx.shadowBlur = 28;
-  const g = ctx.createLinearGradient(-26, 0, 26, 0);
-  g.addColorStop(0, '#90caf9'); g.addColorStop(0.5, '#ffffff'); g.addColorStop(1, '#64b5f6');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(25, -48); ctx.lineTo(21, -250); ctx.lineTo(-21, -250); ctx.lineTo(-25, -48); ctx.closePath(); ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = '#ffca28'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(0, -244); ctx.stroke();
-  ctx.fillStyle = '#ffb300';
-  ctx.beginPath(); ctx.moveTo(-70, -272); ctx.quadraticCurveTo(0, -236, 70, -272); ctx.lineTo(62, -246); ctx.quadraticCurveTo(0, -226, -62, -246); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#4e342e'; ctx.fillRect(-9, -326, 18, 66);
-  ctx.fillStyle = '#ffd54f'; ctx.beginPath(); ctx.arc(0, -336, 15, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#d50000'; ctx.beginPath(); ctx.arc(0, -258, 9, 0, TAU); ctx.fill();
+  const fade = (1 - out) * clamp(f.t / 0.5, 0, 1);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = fade * 0.5 * (1 - fall * 0.4);
+  const beam = ctx.createLinearGradient(0, 0, 0, f.y);
+  beam.addColorStop(0, 'rgba(255,245,190,0)'); beam.addColorStop(0.6, 'rgba(255,236,150,0.55)'); beam.addColorStop(1, 'rgba(255,255,255,0.8)');
+  ctx.fillStyle = beam; ctx.fillRect(f.x - 38, 0, 76, f.y + 10);
   ctx.restore();
+  ctx.globalAlpha = fade;
+  ctx.translate(f.x, tip);
+  const halo = ctx.createRadialGradient(0, -200, 10, 0, -200, 230);
+  halo.addColorStop(0, 'rgba(255,245,170,0.5)'); halo.addColorStop(1, 'rgba(255,224,130,0)');
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = halo; ctx.fillRect(-240, -440, 480, 480); ctx.restore();
+  holySwordShape(30);
+  // 칼날을 따라 흐르는 반짝임
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const sh = ((f.t * 1.4) % 1) * 280;
+  ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.arc(0, -sh - 20, 7, 0, TAU); ctx.fill();
+  ctx.restore();
+  ctx.restore();
+  // 하늘에서 내리는 빛 깃털
+  if (f.t < SWORD_HIT + 1.0) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 16; i++) {
+      const q = ((f.t * 0.55 + i * 0.137) % 1), x = f.x + Math.sin(i * 12.9) * 120 + Math.sin(f.t * 3 + i) * 14, y = f.y - 480 + q * 500;
+      ctx.globalAlpha = (1 - out) * Math.sin(q * Math.PI) * 0.8; ctx.fillStyle = '#fff3a0';
+      ctx.beginPath(); ctx.ellipse(x, y, 3, 9, 0.5 + Math.sin(i) * 0.4, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
   if (f.t >= SWORD_HIT) {
     const w = f.t - SWORD_HIT, k = clamp(1 - w / 0.8, 0, 1);
     ctx.save();
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k;
-    ctx.fillStyle = 'rgba(255,224,130,0.6)';
-    ctx.fillRect(f.x - 46 * k, f.y - 700, 92 * k, 710);
-    ctx.fillRect(f.x - 300, f.y - 130 - 12 * k, 600, 24 * k);
+    // 충격 빛기둥 + 십자 섬광
+    const col = ctx.createLinearGradient(f.x - 60, 0, f.x + 60, 0);
+    col.addColorStop(0, 'rgba(255,224,130,0)'); col.addColorStop(0.5, 'rgba(255,255,255,0.85)'); col.addColorStop(1, 'rgba(255,224,130,0)');
+    ctx.fillStyle = col; ctx.fillRect(f.x - 60 * k, f.y - 720, 120 * k, 730);
+    ctx.fillStyle = 'rgba(255,236,150,0.7)';
+    ctx.beginPath(); ctx.moveTo(f.x - 340 * (1 - k * 0.3), f.y - 130); ctx.lineTo(f.x, f.y - 130 - 20 * k); ctx.lineTo(f.x + 340 * (1 - k * 0.3), f.y - 130); ctx.lineTo(f.x, f.y - 130 + 20 * k); ctx.closePath(); ctx.fill();
+    // 퍼져 나가는 충격 고리
+    ctx.strokeStyle = '#fff8c4'; ctx.lineWidth = 6 * k + 1;
+    ctx.beginPath(); ctx.ellipse(f.x, f.y, 40 + w * 520, 8 + w * 90, 0, 0, TAU); ctx.stroke();
+    // 땅을 달리는 초승달 검기 (꼬리 잔상 포함)
     const reach = Math.min(440, w * 760);
     for (const side of [-1, 1]) {
-      const x = clamp(f.x + side * reach, 0, WW - 1), gy = groundAt(x);
-      ctx.strokeStyle = '#fff3a0'; ctx.lineWidth = 12;
-      ctx.beginPath(); ctx.arc(x - side * 42, gy - 46, 62, side > 0 ? -1.15 : Math.PI - 1.15, side > 0 ? 1.15 : Math.PI + 1.15); ctx.stroke();
+      for (let j = 0; j < 4; j++) {
+        const rr = Math.max(0, reach - j * 38), x = clamp(f.x + side * rr, 0, WW - 1), gy = groundAt(x);
+        ctx.globalAlpha = k * (1 - j * 0.24);
+        ctx.strokeStyle = j ? '#ffe082' : '#ffffff'; ctx.lineWidth = 14 - j * 3;
+        ctx.beginPath(); ctx.arc(x - side * 42, gy - 46, 62, side > 0 ? -1.15 : Math.PI - 1.15, side > 0 ? 1.15 : Math.PI + 1.15); ctx.stroke();
+      }
+    }
+    // 솟는 불꽃 입자
+    ctx.fillStyle = '#fff3a0';
+    for (let i = 0; i < 22; i++) {
+      const a = -Math.PI / 2 + (i / 21 - 0.5) * 2.4, d = w * (240 + (i % 5) * 70);
+      ctx.globalAlpha = k * 0.9; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * d, f.y + Math.sin(a) * d + w * w * 260, 3 + (i % 3), 0, TAU); ctx.fill();
     }
     ctx.restore();
+    // 땅에 꽂혀 남는 검 (빛이 사라질 때까지)
+    ctx.save(); ctx.globalAlpha = 1 - out; ctx.translate(f.x, f.y + 26); holySwordShape(14 + 20 * k); ctx.restore();
   }
+  ctx.restore();
 }
 function updateExcalibur(f) {
   if (once(f, 'sing')) Sfx.phoenix();

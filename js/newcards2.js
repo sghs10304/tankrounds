@@ -328,7 +328,7 @@ function drawTrex(f) {
 
 /* ---------------------------- 🔱 포세이돈의 삼지창 ----------------------------
    좁은 범위를 정확히 내리꽂음 · 맞은 탱크는 다음 턴 이동 불가 */
-const TD_WARN = 1.2, TD_GEY = 1.55, TD_END = 3.0, TD_OFF = [-150, 150];
+const TD_WARN = 1.2, TD_GEY = 1.55, TD_END = 3.0, TD_OFF = [-190, 190], TD_SC = 1.75; // 삼지창 크기 배율
 const hookTrident = legendCard('trident', () => ({}));
 function tridentHit(f, e) {
   if (e === f.owner) return;
@@ -339,16 +339,16 @@ function updateTrident(f) {
   if (once(f, 'sea')) Sfx.siren();
   if (f.t >= TD_WARN && once(f, 'strike')) {
     const y = groundAt(f.x);
-    for (const e of within(f.owner, f.x, y - 20, 70 + f.lv * 6)) { legendHit(f.owner, e, 0.3, f.lv, '#4dd0e1'); launch(e, 0, -420); tridentHit(f, e); }
-    crater(f.x, y, 60 + f.lv * 6); ringAt(f.x, y, 170, '77,208,225', 0.6);
+    for (const e of within(f.owner, f.x, y - 20, 105 + f.lv * 8)) { legendHit(f.owner, e, 0.36, f.lv, '#4dd0e1'); launch(e, 0, -420); tridentHit(f, e); }
+    crater(f.x, y, 90 + f.lv * 8); ringAt(f.x, y, 250, '77,208,225', 0.6);
     burst(f.x, y - 20, 36, { colors: ['#e0f7fa', '#4dd0e1', '#ffd54f'], speed: 560, life: 0.9, size: 5, kind: 'spark' });
     G.screenFlash = 0.5; G.shake = Math.max(G.shake, 32); Sfx.nuke();
   }
   if (f.t >= TD_GEY && once(f, 'geyser')) {
     for (const off of TD_OFF) {
       const x = clamp(f.x + off, 20, WW - 20), y = groundAt(x);
-      for (const e of within(f.owner, x, y - 20, 55)) { legendHit(f.owner, e, 0.12, f.lv, '#4dd0e1'); launch(e, 0, -640); tridentHit(f, e); }
-      crater(x, y, 36, true); ringAt(x, y, 110, '77,208,225', 0.5);
+      for (const e of within(f.owner, x, y - 20, 75)) { legendHit(f.owner, e, 0.15, f.lv, '#4dd0e1'); launch(e, 0, -640); tridentHit(f, e); }
+      crater(x, y, 48, true); ringAt(x, y, 150, '77,208,225', 0.5);
     }
     Sfx.explosion && Sfx.explosion(60); G.shake = Math.max(G.shake, 18);
   }
@@ -360,11 +360,11 @@ function drawTrident(f) {
   if (f.t < TD_WARN) {
     const k = f.t / TD_WARN;
     ctx.strokeStyle = `rgba(77,208,225,${0.45 + 0.35 * Math.sin(f.t * 16)})`; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(f.x, gy, 70, 12, 0, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(f.x, gy, 105, 16, 0, 0, TAU); ctx.stroke();
     ctx.setLineDash([12, 10]); ctx.beginPath(); ctx.moveTo(f.x, 0); ctx.lineTo(f.x, gy); ctx.stroke(); ctx.setLineDash([]);
     // 삼지창이 하늘에서 떨어짐
-    const y = lerp(-320, gy - 20, k * k * k);
-    ctx.translate(f.x, y);
+    const y = lerp(-520, gy - 20, k * k * k);
+    ctx.translate(f.x, y); ctx.scale(TD_SC, TD_SC);
     ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 10; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(0, -200); ctx.lineTo(0, 30); ctx.stroke();
     ctx.fillStyle = '#ffd54f';
@@ -376,13 +376,13 @@ function drawTrident(f) {
     ctx.restore();
     // 물기둥 예고
     ctx.save();
-    for (const off of TD_OFF) { const x = clamp(f.x + off, 20, WW - 20), y2 = groundAt(x); ctx.strokeStyle = `rgba(77,208,225,${0.3 * k})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y2, 55 * k, 9 * k, 0, 0, TAU); ctx.stroke(); }
+    for (const off of TD_OFF) { const x = clamp(f.x + off, 20, WW - 20), y2 = groundAt(x); ctx.strokeStyle = `rgba(77,208,225,${0.3 * k})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y2, 75 * k, 12 * k, 0, 0, TAU); ctx.stroke(); }
     ctx.restore(); return;
   }
   // 꽂힌 삼지창
   const fade = clamp((TD_END - f.t) / 0.6, 0, 1);
   ctx.globalAlpha = fade;
-  ctx.translate(f.x, gy - 20);
+  ctx.translate(f.x, gy - 20); ctx.scale(TD_SC, TD_SC);
   ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 10; ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(0, -200); ctx.lineTo(0, 30); ctx.stroke();
   ctx.fillStyle = '#ffd54f';
@@ -394,11 +394,11 @@ function drawTrident(f) {
   for (const [x, sc, T] of pillars) {
     const q = clamp((f.t - T) / 0.35, 0, 1);
     if (q <= 0) continue;
-    const h = 380 * sc * Math.sin(q * Math.PI / 2), y0 = groundAt(x) + 10;
+    const h = 480 * sc * Math.sin(q * Math.PI / 2), y0 = groundAt(x) + 10;
     const g = ctx.createLinearGradient(0, y0 - h, 0, y0);
     g.addColorStop(0, 'rgba(224,247,250,0.9)'); g.addColorStop(1, 'rgba(38,198,218,0.75)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 38 * sc, y0); ctx.quadraticCurveTo(x - 30 * sc, y0 - h * 0.6, x - 18 * sc, y0 - h); ctx.lineTo(x + 18 * sc, y0 - h); ctx.quadraticCurveTo(x + 30 * sc, y0 - h * 0.6, x + 38 * sc, y0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y0 - h, 26 * sc, 0, TAU); ctx.fill();
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 52 * sc, y0); ctx.quadraticCurveTo(x - 42 * sc, y0 - h * 0.6, x - 25 * sc, y0 - h); ctx.lineTo(x + 25 * sc, y0 - h); ctx.quadraticCurveTo(x + 42 * sc, y0 - h * 0.6, x + 52 * sc, y0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y0 - h, 36 * sc, 0, TAU); ctx.fill();
   }
   ctx.restore();
 }
@@ -417,7 +417,7 @@ const NEW_CARDS2 = {
   gamble: newCard('🧨', '도박 폭탄', '도박', '탄환 변형', '#ff5252', ['체력 20%를 걸고 발사 · 맞히면 피해 3배에 체력 반환', '빗나가면 건 체력은 사라짐 · ★중첩: 배율↑ 베팅↑'], 'gamble', { onFire: hookGambleFire, onExplode: hookGambleHit, onTurnStart: hookGambleTurn }),
   smoke: newCard('💨', '연막탄', '연막', '지원 포격', '#b0bec5', ['착탄 지점에 연막을 깔아 지나가는 적 포탄의 피해 감소', '★중첩: 범위·지속·감소량 증가'], 'smoke', { onExplode: hookSmoke }),
   kraken: newCard('🐙', '크라켄', '크라켄', '전설 병기', '#ab47bc', ['땅에서 촉수 5개가 솟구쳐 적을 붙잡아 내리꽂음', '직격 시 적 체력 약 45~50%'], 'kraken', { onExplode: hookKraken }),
-  trident: newCard('🔱', '포세이돈의 삼지창', '삼지창', '전설 병기', '#26c6da', ['착탄 지점에 삼지창이 내리꽂히고 양옆에서 물기둥이 솟음 (범위 좁음)', '맞은 적은 체력 약 30% 피해 + 다음 턴 이동 불가'], 'trident', { onExplode: hookTrident }),
+  trident: newCard('🔱', '포세이돈의 삼지창', '삼지창', '전설 병기', '#26c6da', ['착탄 지점에 삼지창이 내리꽂히고 양옆에서 물기둥이 솟음 (큰 삼지창)', '맞은 적은 체력 약 36% 피해 + 다음 턴 이동 불가'], 'trident', { onExplode: hookTrident }),
   eclipse: newCard('🌑', '일식', '일식', '전설 병기', '#ffb300', ['하늘이 어두워지고 착탄 지점에서 적 쪽으로 빛기둥 4개가 줄지어 내리꽂힘', '기둥마다 체력 약 20% · 착탄 지점이 어긋나면 빗나감'], 'eclipse', { onExplode: hookEclipse }),
   trex: newCard('🦖', '티라노', '티라노', '전설 병기', '#7cb342', ['티라노가 달려와 적을 물어 근처로 던짐', '적 체력 약 46% · 지나간 자리는 쿵쿵 흔들림'], 'trex', { onExplode: hookTrex })
 };
