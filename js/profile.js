@@ -533,7 +533,7 @@ function drawPreview() {
     if (tryOn) cur[tryOn.type] = tryOn.key;
     const color = COSMETICS.color[cur.color].value || PLAYER_DEFS[0].color;
     // 날아가는 포탄과 궤적 미리보기
-    const t = (G.time % 1.6) / 1.6;
+    const T = G.time % 2.3, t = Math.min(1, T / 1.6), boomT = (T - 1.6) / 0.7;
     const at = q => ({ x: 190 + q * 150, y: 112 - Math.sin(q * Math.PI) * 78 });
     for (let i = 14; i >= 1; i--) {
       const q = t - i * 0.028;
@@ -547,10 +547,26 @@ function drawPreview() {
       if (kind === 'bubble') ctx.stroke(); else ctx.fill();
     }
     ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
-    const head = at(t); ctx.beginPath(); ctx.arc(head.x, head.y, 6, 0, TAU); ctx.fill();
+    const head = at(t), shellItem = COSMETICS.shell[cur.shell];
+    if (boomT < 0) {
+      if (shellItem && cur.shell !== cosDefault('shell')) { ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(G.time * 7); emojiAt(shellItem.icon, 0, 0, 20); ctx.restore(); }
+      else { ctx.beginPath(); ctx.arc(head.x, head.y, 6, 0, TAU); ctx.fill(); }
+    } else if (boomT < 1) { // 착탄: 고른 폭발 효과 미리보기
+      const k = cur.boom, ex = 340, ey = 112, q = boomT, emo = BOOM_EMOJI[k];
+      ctx.globalAlpha = 1 - q; ctx.strokeStyle = '#ffcc80'; ctx.lineWidth = 3 * (1 - q) + 1;
+      ctx.beginPath(); ctx.arc(ex, ey, 6 + q * 34, 0, TAU); ctx.stroke();
+      const cols = k === 'confetti' ? COS_CONFETTI : k === 'thunderb' ? ['#80d8ff', '#fff', '#b388ff'] : k === 'rainbowb' ? RAINBOW : ['#ff1744', '#ffea00', '#00e676', '#40c4ff', '#e040fb', '#fff'];
+      for (let n = 0; n < 14; n++) {
+        const a = n * 2.399, d = q * (36 + (n % 4) * 14), px = ex + Math.cos(a) * d, py = ey + Math.sin(a) * d + q * q * 26;
+        ctx.globalAlpha = 1 - q;
+        if (emo) emojiAt(emo[n % emo.length], px, py, 13);
+        else if (k === 'confetti' || k === 'firework' || k === 'thunderb' || k === 'rainbowb') { ctx.fillStyle = cols[n % cols.length]; ctx.fillRect(px - 2, py - 2, 4, 4); }
+      }
+      ctx.globalAlpha = 1;
+    }
     drawTank({
-      preview: true, x: 118, y: 156, tilt: 0, air: false, alive: true, hitFlash: 0, recoil: 0, tread: 0, wheel: 0, side: 1, angle: 42, aimDir: 1,
-      color, cos: cur, stats: { tankScale: 1.5 }, name: ''
+      preview: true, x: 112, y: 156, tilt: 0, air: false, alive: true, hitFlash: 0, recoil: 0, tread: 0, wheel: 0, side: 1, angle: 42, aimDir: 1,
+      color, cos: cur, stats: { tankScale: 1.1 }, name: ''
     });
   } finally {
     ctx = main;
