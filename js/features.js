@@ -590,6 +590,7 @@ function menuClick(x, y) {
   }
   if (G.menuPage === 'codex' && codexClick(x, y)) return;
   if (godButtonAt(x, y)) { openGod(); return; }
+  if (!G.menuPage && xmasChipAt(x, y)) { toggleXmas(); Sfx.cardMove(); return; }
   const tab = hubTabAt(x, y);
   if (tab) { openHub(tab); return; }
   if (G.menuPage) {
@@ -694,17 +695,22 @@ function neonPanel(x, y, w, h, color = '#00e5ff', r = 22, glow = 18) {
   g.addColorStop(0, 'rgba(14,21,56,0.96)'); g.addColorStop(1, 'rgba(6,9,30,0.97)');
   ctx.save();
   ctx.fillStyle = g; rr(x, y, w, h, r); ctx.fill();
-  ctx.shadowColor = color; ctx.shadowBlur = glow; ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.9; ctx.stroke();
+  const xm = typeof xmasOn === 'function' && xmasOn();
+  let edge = color;
+  if (xm) { edge = ctx.createLinearGradient(x, y, x + w, y); edge.addColorStop(0, '#ff5252'); edge.addColorStop(0.5, '#69f0ae'); edge.addColorStop(1, '#ff5252'); color = '#ffb74d'; }
+  ctx.shadowColor = color; ctx.shadowBlur = glow; ctx.strokeStyle = edge; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.9; ctx.stroke();
   ctx.shadowBlur = 0; ctx.globalAlpha = 1;
-  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.globalAlpha = 0.85;
+  ctx.strokeStyle = xm ? '#ffd54f' : '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.globalAlpha = 0.85;
   const L = 26, o = 10;
   for (const [cx, cy, sx, sy] of [[x + o, y + o, 1, 1], [x + w - o, y + o, -1, 1], [x + o, y + h - o, 1, -1], [x + w - o, y + h - o, -1, -1]]) {
     ctx.beginPath(); ctx.moveTo(cx, cy + sy * L); ctx.lineTo(cx, cy); ctx.lineTo(cx + sx * L, cy); ctx.stroke();
   }
+  if (xm) { ctx.globalAlpha = 1; ctx.font = `30px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('🎄', x + 22, y + 4); ctx.fillText('🎁', x + w - 22, y + 4); }
   ctx.restore();
 }
 function neonTitle(text, x, y, size, color = '#00e5ff') {
   ctx.save(); ctx.textAlign = 'center'; ctx.font = `900 ${size}px ${FONT}`;
+  if (typeof xmasOn === 'function' && xmasOn()) color = '#ff8a80';
   ctx.shadowColor = color; ctx.shadowBlur = 24; ctx.fillStyle = color; ctx.fillText(text, x, y);
   ctx.shadowBlur = 8; ctx.fillStyle = '#ffffff'; ctx.fillText(text, x, y);
   ctx.restore();
@@ -854,6 +860,7 @@ function drawBattleChoice(local = false) {
   if (G._bcKey !== G.menuPage) { G._bcKey = G.menuPage; G._bcAt = G.time; } // 페이지가 바뀔 때마다 카드가 다시 올라옴
   const t = G.time - G._bcAt;
   ctx.fillStyle = 'rgba(4,5,16,0.86)'; ctx.fillRect(0, 0, W, H);
+  drawMenuSnow();
   ctx.fillStyle = cards[selected].color;
   for (let i = 0; i < 36; i++) { // 떠오르는 불티
     const y = H - ((G.time * (28 + (i % 7) * 11) + i * 173) % H);
@@ -907,6 +914,7 @@ function drawAiSelect() {
   if (G._bcKey !== 'ai') { G._bcKey = 'ai'; G._bcAt = G.time; }
   const t = G.time - G._bcAt;
   ctx.fillStyle = 'rgba(4,5,16,0.86)'; ctx.fillRect(0, 0, W, H);
+  drawMenuSnow();
   ctx.fillStyle = cards[selected].color;
   for (let i = 0; i < 36; i++) {
     const y = H - ((G.time * (28 + (i % 7) * 11) + i * 173) % H);
@@ -962,6 +970,7 @@ function drawTitle() {
     ctx.fillRect((i * 271 + G.time * (4 + i % 3)) % W, (i * 97) % 420, 2 + (i % 2), 2 + (i % 2));
   }
   ctx.globalAlpha = 1;
+  if (G.menuPage === 'codex' || G.menuPage === 'help') drawMenuSnow();
   if (G.menuPage === 'codex') { drawCodex(); return; }
   if (G.menuPage === 'help') { drawHelp(); return; }
   if (G.menuPage === 'ai') { drawAiSelect(); return; }
@@ -1002,6 +1011,7 @@ function drawTitle() {
   drawHubMenu();
   drawPresenceWidget();
   drawGodButton();
+  drawXmasChip();
   if (xmas) {
     drawSnow(26, 0.5, 52, 500);
     ctx.fillStyle = 'rgba(10,11,36,0.85)'; rr(146, 802, 400, 26, 13); ctx.fill(); // 눈 위에서도 안내 글이 보이게

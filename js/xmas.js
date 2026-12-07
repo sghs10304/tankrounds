@@ -4,7 +4,34 @@
    메인 메뉴 크리스마스 장식 (12월이거나 크리스마스 이벤트 중일 때)
    그리기만 하므로 게임 난수(RNG)는 쓰지 않음
    ============================================================ */
-const xmasOn = () => new Date().getMonth() === 11 || (Live.events || []).some(e => running(e) && /xmas|christmas/i.test(String(e.id)));
+const XMAS_KEY = 'tankrounds.xmas';
+const xmasPrefOff = () => { try { return localStorage.getItem(XMAS_KEY) === '0'; } catch { return false; } };
+const xmasSeason = () => new Date().getMonth() === 11 || (Live.events || []).some(e => running(e) && /xmas|christmas/i.test(String(e.id)));
+const xmasOn = () => xmasSeason() && !xmasPrefOff();
+function applyXmasClass() { if (document.body) document.body.classList.toggle('xmas', xmasOn()); }
+function toggleXmas() { try { localStorage.setItem(XMAS_KEY, xmasPrefOff() ? '1' : '0'); } catch {} applyXmasClass(); }
+applyXmasClass();
+// 크리스마스 켜기/끄기 칩 (메인 화면 오른쪽 위)
+const XMAS_CHIP = { x: 1368, y: 188, w: 212, h: 32 };
+const xmasChipAt = (x, y) => xmasSeason() && x >= XMAS_CHIP.x && x <= XMAS_CHIP.x + XMAS_CHIP.w && y >= XMAS_CHIP.y && y <= XMAS_CHIP.y + XMAS_CHIP.h;
+function drawXmasChip() {
+  if (!xmasSeason()) return;
+  const c = XMAS_CHIP, on = xmasOn();
+  ctx.save();
+  ctx.fillStyle = 'rgba(8,10,34,0.8)'; rr(c.x, c.y, c.w, c.h, 16); ctx.fill();
+  ctx.strokeStyle = on ? '#69f0ae' : 'rgba(150,160,210,0.5)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.textAlign = 'center'; ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = on ? '#fff' : '#9aa0c8';
+  ctx.fillText(`🎄 크리스마스 테마 ${on ? 'ON' : 'OFF'}`, c.x + c.w / 2, c.y + 22);
+  ctx.restore();
+}
+// 서브 메뉴(카드 선택 등) 뒤에 내리는 눈
+function drawMenuSnow() {
+  if (!xmasOn()) return;
+  ctx.globalAlpha = 0.4; ctx.drawImage(getSnowGround(), 0, 0); ctx.globalAlpha = 1; // 아래쪽 눈 쌓인 언덕
+  drawSnow(80, 0.8, 40, 900);
+  drawStringLights();
+}
+
 
 // 배경의 앞쪽·가운데 언덕과 같은 높이
 const hillY = (x, base, amp, ph) => base + Math.sin(x / 170 + ph) * amp + Math.sin(x / 61 + ph * 2) * amp * 0.3;
