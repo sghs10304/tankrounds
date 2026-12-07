@@ -173,7 +173,7 @@ function drawPrism(f) {
 /* ---------------------------- 시간 정지: 칼날이 멈춘 뒤 한꺼번에 ---------------------------- */
 const STOP_KNIVES = 12, STOP_RESUME = 1.15;
 function hookTimeStop(ctx_, owner) {
-  if (ctx_.shell.child) return;
+  if (ctx_.shell.child || (ctx_.shell.synSkip && ctx_.shell.synSkip.timestop)) return;
   if (ctx_.shell.volley) { if (ctx_.shell.volley.stopped) return; ctx_.shell.volley.stopped = true; }
   const e = nearestFoe(owner, ctx_.x, ctx_.y, 230);
   G.fields.push({ type: 'timestop', x: e ? e.x : ctx_.x, y: e ? e.y - 16 : ctx_.y - 16, t: 0, lv: owner.stats.timestop, owner, focus: true, done: {} });

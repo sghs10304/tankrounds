@@ -30,6 +30,7 @@ function legendHit(owner, e, frac, lv, color) {
 function legendOnce(ctx_, key) {
   const sh = ctx_.shell;
   if (sh.child) return false;
+  if (sh.synSkip && sh.synSkip[key]) return false;
   if (!sh.volley) return true;
   const done = sh.volley.procs || (sh.volley.procs = {});
   if (done[key]) return false;
@@ -872,8 +873,8 @@ function drawCutin() {
   ctx.fillStyle = 'rgba(255,255,255,0.18)';
   for (let i = 0; i < 14; i++) ctx.fillRect((i * 331 + c.t * 2600) % (W + 300) - 300, 205 + (i * 41) % 80, 150 + (i % 3) * 60, 2);
   ctx.textAlign = 'center';
-  ctx.font = `92px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(d.icon, W / 2 - 380, 278);
-  ctx.font = `900 24px ${FONT}`; ctx.fillStyle = c.color; ctx.fillText(star >= 3 ? `✦✦✦ 3성 각성 · ${c.name}` : star === 2 ? `✦✦ 2성 강화 · ${c.name}` : `★★★★  ${c.name}의 전설 발동`, W / 2 + 60, 222);
+  ctx.font = `92px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(c.icon || d.icon, W / 2 - 380, 278);
+  ctx.font = `900 24px ${FONT}`; ctx.fillStyle = c.color; ctx.fillText(star >= 3 ? `✦✦✦ 3성 각성 · ${c.name}` : star === 2 ? `✦✦ 2성 강화 · ${c.name}` : c.sub || `★★★★  ${c.name}의 전설 발동`, W / 2 + 60, 222);
   bigText(title, W / 2 + 60, 268, 64, star >= 3 ? `hsl(${(c.t * 300) % 360},100%,68%)` : star === 2 ? '#ff80ab' : '#ffd54f');
   ctx.restore();
 }
