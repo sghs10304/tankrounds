@@ -359,7 +359,7 @@ function updateBeastKing(f) {
     crater(f.x, y, 120); ringAt(f.x, y, 340, '255,152,0', 0.7); ringAt(f.x, y, 200, '156,204,101', 0.6);
     burst(f.x, y - 20, 70, { colors: ['#ffcc80', '#ff9800', '#aed581', '#ffffff'], speed: 800, life: 1.0, size: 6, kind: 'spark' });
     G.screenFlash = 0.7; G.shake = Math.max(G.shake, 52); Sfx.nuke();
-    G.floaters.push({ x: f.x, y: f.y - 160, text: '🐅 크아아앙!! 🦖', color: '#ffb74d', t: 0, life: 1.6 });
+    G.floaters.push({ x: f.x, y: f.y - 160, text: '크아아앙!!', color: '#ffb74d', t: 0, life: 1.6 });
   }
   return f.t < BK_END;
 }
@@ -371,13 +371,14 @@ function drawBeastKing(f) {
   for (const side of [-1, 1]) { // -1: 왼쪽에서 오는 티라노, 1: 오른쪽에서 오는 호랑이
     const x = f.x + side * lerp(900, 70, e), bob = Math.abs(Math.sin(f.t * 22 + side)) * 14, sz = 230;
     const yy = groundAt(clamp(x, 0, WW - 1)) - bob;
-    ctx.save(); ctx.translate(clamp(x, -400, WW + 400), yy); ctx.font = `${sz}px ${FONT}`;
+    ctx.save(); ctx.translate(clamp(x, -400, WW + 400), yy);
     ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(0, bob, 90, 14, 0, 0, TAU); ctx.fill();
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = a * 0.35; // 속도선
     ctx.fillStyle = side < 0 ? '#aed581' : '#ffb74d';
     for (let i = 0; i < 5; i++) ctx.fillRect(-side * (110 + i * 30), -sz * 0.6 + i * 22, 140, 4);
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = a;
-    ctx.fillStyle = '#fff'; ctx.fillText(side < 0 ? '🦖' : '🐅', 0, -sz * 0.12);
+    if (side < 0) { ctx.scale(1.15, 1.15); trexBody(f.t * 14, 0.4 + 0.15 * Math.sin(f.t * 9)); }
+    else { ctx.translate(0, -51 * 1.7); ctx.scale(-1.7, 1.7); tigerFigure(ORANGE_TIGER, f.t, run < 1, 1); }
     ctx.restore();
   }
   if (f.t >= BK_RUN) {

@@ -48,10 +48,9 @@ function drawMagmaDragon(f) {
   // 용: 왼쪽 → 오른쪽
   const q = clamp((f.t - 0.5) / (MD_T0 + MD_N * MD_STEP - 0.2), 0, 1), dx = lerp(-250, WW + 250, q), dy = 140 + Math.sin(f.t * 5) * 22;
   if (q > 0 && q < 1) {
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 8; i++) { const tx = dx - 60 - i * 55, ty = dy + 20 + Math.sin(f.t * 8 - i) * 12; ctx.fillStyle = `rgba(255,${120 + i * 10},0,${0.5 - i * 0.05})`; ctx.beginPath(); ctx.arc(tx, ty, 34 - i * 2.5, 0, TAU); ctx.fill(); }
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.font = `210px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('🐉', dx, dy + 60);
+    const pts = [];
+    for (let i = 0; i < 26; i++) pts.push({ x: dx - i * 36, y: dy + Math.sin(f.t * 5 - i * 0.45) * 30 * Math.min(1, i / 4) });
+    dragonSerpent(pts, f.t, f.t < MD_T0 + MD_N * MD_STEP - 0.3);
   }
   ctx.restore();
 }
@@ -86,14 +85,13 @@ function drawTsunami(f) {
     for (let x = -100; x <= fx; x += 20) { const near = clamp(1 - (fx - x) / 420, 0, 1); ctx.lineTo(x, H - 150 - near * near * 560 - Math.sin(x * 0.03 + f.t * 8) * 10); }
     ctx.lineTo(fx + 40, H - 140); ctx.lineTo(fx, H); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 6; ctx.stroke();
-    ctx.font = `190px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-    ctx.fillText('🐋', fx - 230, H - 470 + Math.sin(f.t * 7) * 18);
-    ctx.font = `140px ${FONT}`; ctx.fillText('🦈', fx - 40, H - 640 + Math.sin(f.t * 9 + 1) * 14);
+    ctx.save(); ctx.translate(fx - 260, H - 450 + Math.sin(f.t * 7) * 18); ctx.rotate(-0.12); ctx.scale(0.9, 0.9); whaleBody(f.t); ctx.restore();
+    ctx.save(); ctx.translate(fx - 70, H - 660 + Math.sin(f.t * 9 + 1) * 14); ctx.rotate(-0.3); ctx.scale(0.75, 0.75); sharkBody(f.t, 0.6 + 0.4 * Math.sin(f.t * 8)); ctx.restore();
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,0.7)';
     for (let i = 0; i < 26; i++) { const sx = fx - hash01(i * 3.1) * 520, sy = H - 200 - hash01(i * 7.7) * 620 + Math.sin(f.t * 12 + i) * 20; ctx.beginPath(); ctx.arc(sx, sy, 4 + hash01(i * 1.9) * 7, 0, TAU); ctx.fill(); }
   } else if (f.t < TS_T0) { // 전조: 바닥이 젖음
     ctx.fillStyle = `rgba(79,195,247,${0.25 * f.t / TS_T0})`; ctx.fillRect(0, H - 160, WW, 160);
-    ctx.fillStyle = '#fff'; ctx.font = `900 40px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('🌊  해일이 온다  🌊', WW / 2, 130);
+    ctx.fillStyle = '#fff'; ctx.font = `900 40px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('해일이 온다', WW / 2, 130);
   }
   ctx.restore();
 }
@@ -121,7 +119,7 @@ function drawOrbital(f) {
   ctx.save(); ctx.globalAlpha = a;
   synDark(f, 0.45);
   const sy = 60 + Math.sin(f.t * 3) * 6;
-  ctx.font = `120px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('🛰️', tx, sy + 40);
+  ctx.save(); ctx.translate(tx, sy + 40); satelliteBody(f.t, 1.1); ctx.restore();
   if (f.t < OR_T0) { // 조준: 지상에 붉은 십자 + 위성 레이저
     const gy = groundAt(tx), k = clamp(f.t / 0.5, 0, 1);
     ctx.strokeStyle = `rgba(105,240,174,${0.4 + 0.4 * Math.sin(f.t * 30)})`; ctx.lineWidth = 3;

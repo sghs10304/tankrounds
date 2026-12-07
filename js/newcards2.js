@@ -282,15 +282,7 @@ function updateTrex(f) {
   }
   return f.dir * (x - (f.dir > 0 ? WW : 0)) < 420 && t < 7;
 }
-function drawTrex(f) {
-  if (f.x0 === undefined) return;
-  const t = f.t, x = trexX(f, t);
-  if (x < -380 || x > WW + 380) return;
-  const gy = groundAt(clamp(x, 0, WW)), run = t * 14, bt = f.bitten !== undefined ? t - f.bitten : -1;
-  const jaw = bt >= 0 && bt < TR_BITE ? 0.05 : 0.38 + 0.15 * Math.sin(t * 9);
-  ctx.save();
-  ctx.translate(x, gy + 6); ctx.scale(f.dir * 1.7, 1.7);
-  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, 4, 90, 10, 0, 0, TAU); ctx.fill();
+function trexBody(run, jaw) { // 티라노 몸통 (원점 = 발바닥 중앙, 오른쪽을 봄)
   const dark = '#33691e', mid = '#689f38', light = '#aed581';
   // 먼쪽 다리
   const leg = (ph, col) => {
@@ -323,6 +315,17 @@ function drawTrex(f) {
   // 등 돌기
   ctx.fillStyle = dark; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(-30 + i * 17, -150 + Math.abs(i - 2) * 9); ctx.lineTo(-22 + i * 17, -168 + Math.abs(i - 2) * 9); ctx.lineTo(-14 + i * 17, -150 + Math.abs(i - 2) * 9); ctx.fill(); }
   leg(0, mid);
+}
+function drawTrex(f) {
+  if (f.x0 === undefined) return;
+  const t = f.t, x = trexX(f, t);
+  if (x < -380 || x > WW + 380) return;
+  const gy = groundAt(clamp(x, 0, WW)), run = t * 14, bt = f.bitten !== undefined ? t - f.bitten : -1;
+  const jaw = bt >= 0 && bt < TR_BITE ? 0.05 : 0.38 + 0.15 * Math.sin(t * 9);
+  ctx.save();
+  ctx.translate(x, gy + 6); ctx.scale(f.dir * 1.7, 1.7);
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, 4, 90, 10, 0, 0, TAU); ctx.fill();
+  trexBody(run, jaw);
   ctx.restore();
 }
 
