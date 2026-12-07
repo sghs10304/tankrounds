@@ -688,10 +688,30 @@ function drawShowcase(info) {
   }
 }
 
+// 네온 패널: 어두운 면 + 청록/보라 테두리 글로우 + 모서리 브래킷
+function neonPanel(x, y, w, h, color = '#00e5ff', r = 22, glow = 18) {
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, 'rgba(14,21,56,0.96)'); g.addColorStop(1, 'rgba(6,9,30,0.97)');
+  ctx.save();
+  ctx.fillStyle = g; rr(x, y, w, h, r); ctx.fill();
+  ctx.shadowColor = color; ctx.shadowBlur = glow; ctx.strokeStyle = color; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.9; ctx.stroke();
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.globalAlpha = 0.85;
+  const L = 26, o = 10;
+  for (const [cx, cy, sx, sy] of [[x + o, y + o, 1, 1], [x + w - o, y + o, -1, 1], [x + o, y + h - o, 1, -1], [x + w - o, y + h - o, -1, -1]]) {
+    ctx.beginPath(); ctx.moveTo(cx, cy + sy * L); ctx.lineTo(cx, cy); ctx.lineTo(cx + sx * L, cy); ctx.stroke();
+  }
+  ctx.restore();
+}
+function neonTitle(text, x, y, size, color = '#00e5ff') {
+  ctx.save(); ctx.textAlign = 'center'; ctx.font = `900 ${size}px ${FONT}`;
+  ctx.shadowColor = color; ctx.shadowBlur = 24; ctx.fillStyle = color; ctx.fillText(text, x, y);
+  ctx.shadowBlur = 8; ctx.fillStyle = '#ffffff'; ctx.fillText(text, x, y);
+  ctx.restore();
+}
 function drawMenuPanel(title) {
-  ctx.fillStyle = 'rgba(7,8,26,0.94)'; rr(70, 70, W - 140, H - 100, 26); ctx.fill();
-  ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 3; ctx.stroke();
-  bigText(title, W / 2, 142, 46, '#ffd54f');
+  neonPanel(70, 70, W - 140, H - 100, '#00e5ff', 26, 22);
+  neonTitle(title, W / 2, 142, 46);
 }
 
 function drawHelp() {
@@ -965,7 +985,10 @@ function drawTitle() {
     const x = b.x - (1 - slide) * 620 + (on ? 26 : 0);
     ctx.fillStyle = on ? 'rgba(30,34,84,0.97)' : 'rgba(10,11,36,0.82)';
     ctx.beginPath(); ctx.moveTo(x + 18, b.y); ctx.lineTo(x + b.w, b.y); ctx.lineTo(x + b.w - 18, b.y + b.h); ctx.lineTo(x, b.y + b.h); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = on ? b.color : 'rgba(255,255,255,0.18)'; ctx.lineWidth = on ? 3.5 : 1.5; ctx.stroke();
+    ctx.save();
+    if (on) { ctx.shadowColor = b.color; ctx.shadowBlur = 20; }
+    ctx.strokeStyle = on ? b.color : 'rgba(120,150,255,0.35)'; ctx.lineWidth = on ? 3.5 : 1.5; ctx.stroke();
+    ctx.restore();
     ctx.fillStyle = b.color; ctx.fillRect(x + 8, b.y + 14, 7, b.h - 28);
     ctx.textAlign = 'left';
     ctx.font = `34px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(b.icon, x + 36, b.y + 43);
