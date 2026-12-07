@@ -144,20 +144,32 @@
   }
   /* ---------- 프로필 ---------- */
   /* ---------- 내 탱크 (꾸미기) ---------- */
-  #tank-modal{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(60,40,120,0.55),rgba(4,5,16,0.94) 70%);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;z-index:100;touch-action:pan-y}
-  #tank-modal .pf-box{width:940px;border-color:#b388ff;box-shadow:0 0 40px rgba(179,136,255,0.25)}
-  .tk-stage{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;align-items:flex-start}
-  .tk-stage canvas{flex:0 1 460px;width:460px;min-width:260px;max-width:100%;aspect-ratio:2/1;height:auto;display:block;border-radius:16px;border:2px solid #394075;background:#1b1750;box-shadow:inset 0 0 40px rgba(0,0,0,0.5)}
-  .tk-side{flex:1 1 240px;display:flex;flex-direction:column;gap:8px;justify-content:center}
-  .tk-name{font-size:22px;font-weight:900;color:#fff}
-  .tk-sum{display:flex;flex-direction:column;gap:6px}
-  .tk-sum div{display:flex;justify-content:space-between;gap:8px;background:#0b0d1e;border:1px solid #2b315f;border-radius:10px;padding:7px 12px;font-size:13px;color:#9aa0c8}
-  .tk-sum b{color:#fff;font-weight:800}
-  .tk-tabs{display:flex;gap:8px;margin:16px 0 10px;flex-wrap:wrap}
+  #tank-modal{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(60,40,120,0.55),rgba(4,5,16,0.94) 70%);display:none;align-items:center;justify-content:center;overflow:hidden;z-index:100;padding:12px;box-sizing:border-box}
+  #tank-modal .pf-box{width:min(1180px,100%);height:min(840px,100%);margin:0;display:flex;flex-direction:column;overflow:hidden;border-color:#b388ff;box-shadow:0 0 40px rgba(179,136,255,0.25)}
+  #tank-modal .pf-head{flex:none}
+  .tk-body{flex:1;min-height:0;display:grid;grid-template-columns:350px 78px minmax(0,1fr);gap:14px;margin-top:12px}
+  .tk-left{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding-right:2px}
+  .tk-left canvas{width:100%;aspect-ratio:2/1;height:auto;display:block;flex:none;border-radius:16px;border:2px solid #394075;background:#1b1750;box-shadow:inset 0 0 40px rgba(0,0,0,0.5)}
+  .tk-name{font-size:20px;font-weight:900;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .tk-name small{font-size:12px;color:#9aa0c8;font-weight:700}
+  .tk-sum{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .tk-slot{position:relative;aspect-ratio:1;background:#0b0d1e;border:2px solid #2b315f;border-radius:12px;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;padding:0;font-family:inherit}
+  .tk-slot:hover{border-color:#80deea}
+  .tk-slot.on{border-color:#b388ff;background:linear-gradient(#2a2160,#1a1747);box-shadow:0 0 12px rgba(179,136,255,0.4)}
+  .tk-slot i{width:22px;height:22px;border-radius:50%;display:block;box-shadow:0 0 0 2px rgba(255,255,255,0.2)}
+  .tk-slot em{position:absolute;bottom:1px;left:0;right:0;text-align:center;font-style:normal;font-size:9px;color:#9aa0c8;font-weight:800;line-height:1}
+  .tk-left .btn{width:100%}
+  .tk-tabs{display:flex;flex-direction:column;gap:6px;overflow-y:auto;min-height:0;margin:0;padding-right:2px}
+  .tk-main{display:flex;flex-direction:column;min-height:0;min-width:0}
+  .tk-gridhead{flex:none;display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px}
+  .tk-gridhead b{font-size:18px;color:#fff;font-weight:900}
+  .tk-gridhead span{font-size:13px;color:#9aa0c8;font-weight:800}
+  .tk-grids{flex:1;min-height:0;overflow-y:auto;padding:4px 4px 8px 0;touch-action:pan-y}
   .tk-money{margin-left:auto;margin-right:12px;font-size:20px;font-weight:900;color:#a5d6a7;background:#0b0d1e;border:2px solid #2e5a3c;border-radius:12px;padding:6px 14px}
   .tk-item.shop small{color:#a5d6a7;font-weight:900;font-size:13px}
   .tk-item.pend{border-color:#ffd54f;box-shadow:0 0 14px rgba(255,213,79,0.4)}
-  .tk-tab{flex:1 1 84px;white-space:nowrap;background:#0b0d1e;border:2px solid #394075;border-radius:12px;color:#9aa0c8;font-family:inherit;font-size:14px;font-weight:900;padding:9px 6px;cursor:pointer}
+  .tk-tab{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;background:#0b0d1e;border:2px solid #394075;border-radius:12px;color:#9aa0c8;font-family:inherit;font-size:11px;font-weight:900;padding:7px 2px;cursor:pointer;line-height:1.1;white-space:nowrap}
+  .tk-tab .em{font-size:22px;line-height:1}
   .tk-tab.on{color:#fff;border-color:#b388ff;background:linear-gradient(#2a2160,#1a1747);box-shadow:0 0 14px rgba(179,136,255,0.35)}
   .tk-grid{display:none;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
   .tk-grid.on{display:grid}
@@ -174,7 +186,36 @@
   .tk-item.locked:hover{transform:none;border-color:#394075}
   .tk-item .bar{width:80%;height:5px;background:#000;border-radius:3px;overflow:hidden}
   .tk-item .bar i{display:block;height:100%;background:#ffd54f;border-radius:0;box-shadow:none;width:auto}
-  #tk-status{position:sticky;bottom:0;min-height:20px;margin-top:10px;font-size:13px;font-weight:800;color:#ffd54f;background:#151833;padding:4px 0}
+  #tk-status{flex:none;min-height:20px;margin-top:8px;font-size:13px;font-weight:800;color:#ffd54f}
+  @media (max-width:860px) and (min-height:521px){
+    #tank-modal{padding:0}
+    #tank-modal .pf-box{height:100%;border-radius:0;padding:10px 12px}
+    .tk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);gap:8px;margin-top:8px}
+    .tk-left{overflow:visible;gap:6px}
+    .tk-left canvas{height:min(24dvh,170px);width:auto;max-width:100%;margin:0 auto}
+    .tk-name small{display:none}
+    .tk-sum{display:none}
+    #tank-modal .pf-head h2{font-size:18px;white-space:nowrap}
+    #tank-modal .pf-head .btn{padding:7px 10px;font-size:14px;white-space:nowrap}
+    .tk-money{margin-right:0;font-size:15px;padding:4px 8px}
+    .tk-slot em{font-size:8px}
+    .tk-tabs{flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:0 0 2px}
+    .tk-tab{min-width:60px}
+    .tk-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+  }
+  @media (max-height:520px){
+    #tank-modal{padding:0}
+    #tank-modal .pf-box{height:100%;border-radius:0;padding:8px 12px}
+    #tank-modal .pf-head h2{font-size:18px}
+    #tank-modal .pf-head .btn{padding:6px 10px;font-size:14px}
+    .tk-money{margin-right:0;font-size:15px;padding:3px 8px}
+    .tk-body{grid-template-columns:210px 60px minmax(0,1fr);gap:10px;margin-top:6px}
+    .tk-name small,.tk-sum{display:none}
+    .tk-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+    .tk-item{padding:6px 4px}
+    .tk-item .art{height:34px}
+    .tk-tab{padding:4px 2px}
+  }
   #profile-modal{position:fixed;inset:0;background:rgba(4,5,16,0.9);display:none;align-items:flex-start;justify-content:center;overflow-y:auto;z-index:100;touch-action:pan-y}
   .pf-box{background:#151833;border:2px solid #80deea;border-radius:20px;padding:18px 22px;margin:20px auto;width:760px;max-width:calc(100vw - 32px);box-sizing:border-box;color:#fff}
   .pf-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
@@ -329,30 +370,24 @@
 <!-- 내 탱크: 색상 · 머리 장식 · 포탄 궤적 (앞으로 업그레이드도 여기에) -->
 <div id="tank-modal">
   <div class="pf-box">
-    <div class="pf-head"><h2>🚜 내 탱크</h2><span class="tk-money" id="tk-money"></span><button type="button" class="btn" id="tk-close">완료</button></div>
-    <div class="tk-stage">
-      <canvas id="pf-preview" width="720" height="360" aria-label="탱크 미리보기"></canvas>
-      <div class="tk-side">
-        <div class="tk-name" id="tk-name"></div>
+    <div class="pf-head"><h2>🚜 내 탱크</h2><span class="tk-money" id="tk-money"></span><button type="button" class="btn" id="tk-random">🎲 랜덤</button><button type="button" class="btn" id="tk-close">완료</button></div>
+    <div class="tk-body">
+      <div class="tk-left">
+        <canvas id="pf-preview" width="720" height="360" aria-label="탱크 미리보기"></canvas>
+        <div class="tk-name"><span id="tk-name"></span><small>장착 중 · 누르면 해당 탭으로</small></div>
         <div class="tk-sum" id="tk-sum"></div>
-        <div class="pf-backup"><button type="button" class="btn" id="tk-random">🎲 랜덤 꾸미기</button></div>
+      </div>
+      <div class="tk-tabs" id="tk-tabs">
+        <button type="button" class="tk-tab on" data-tab="upg">🔧 강화</button>
+      </div>
+      <div class="tk-main">
+        <div class="tk-gridhead"><b id="tk-gtitle"></b><span id="tk-gcount"></span></div>
+        <div class="tk-grids">
+          <div class="tk-grid" id="pf-upg"></div>
+        </div>
+        <div id="tk-status" role="status"></div>
       </div>
     </div>
-    <div class="tk-tabs" id="tk-tabs">
-      <button type="button" class="tk-tab on" data-tab="color">🎨 색상</button>
-      <button type="button" class="tk-tab" data-tab="hat">🎩 머리 장식</button>
-      <button type="button" class="tk-tab" data-tab="trail">☄️ 포탄 궤적</button>
-      <button type="button" class="tk-tab" data-tab="wings">🪽 날개</button>
-      <button type="button" class="tk-tab" data-tab="aura">✨ 이펙트</button>
-      <button type="button" class="tk-tab" data-tab="upg">🔧 강화</button>
-    </div>
-    <div class="tk-grid on" id="pf-color"></div>
-    <div class="tk-grid" id="pf-hat"></div>
-    <div class="tk-grid" id="pf-trail"></div>
-    <div class="tk-grid" id="pf-wings"></div>
-    <div class="tk-grid" id="pf-aura"></div>
-    <div class="tk-grid" id="pf-upg"></div>
-    <div id="tk-status" role="status"></div>
   </div>
 </div>
 
@@ -499,42 +534,42 @@
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=58"></script>
-<script src="js/cards.js?v=58"></script>
-<script src="js/extras.js?v=58"></script>
-<script src="js/mobile.js?v=58"></script>
-<script src="js/ai.js?v=58"></script>
-<script src="js/features.js?v=58"></script>
-<script src="js/camera.js?v=58"></script>
-<script src="js/legends.js?v=58"></script>
-<script src="js/newcards.js?v=58"></script>
-<script src="js/newcards2.js?v=58"></script>
-<script src="js/line.js?v=58"></script>
-<script src="js/mythic2.js?v=58"></script>
-<script src="js/chiptip.js?v=58"></script>
-<script src="js/anime.js?v=58"></script>
-<script src="js/action.js?v=58"></script>
-<script src="js/stars.js?v=58"></script>
-<script src="js/easter.js?v=58"></script>
-<script src="js/match.js?v=58"></script>
-<script src="js/progress.js?v=58"></script>
-<script src="js/cosdata.js?v=58"></script>
-<script src="js/profile.js?v=58"></script>
-<script src="js/killcam.js?v=58"></script>
-<script src="js/cosfx.js?v=58"></script>
-<script src="js/expedition.js?v=58"></script>
-<script src="js/adminpanel.js?v=58"></script>
-<script src="js/god.js?v=58"></script>
-<script src="js/patchnotes.js?v=58"></script>
-<script src="js/guard.js?v=58"></script>
-<script src="js/online.js?v=58"></script>
-<script src="js/cloud.js?v=58"></script>
-<script src="js/missions.js?v=58"></script>
-<script src="js/hub.js?v=58"></script>
-<script src="js/network.js?v=58"></script>
-<script src="js/lobby.js?v=58"></script>
+<script src="js/core.js?v=59"></script>
+<script src="js/cards.js?v=59"></script>
+<script src="js/extras.js?v=59"></script>
+<script src="js/mobile.js?v=59"></script>
+<script src="js/ai.js?v=59"></script>
+<script src="js/features.js?v=59"></script>
+<script src="js/camera.js?v=59"></script>
+<script src="js/legends.js?v=59"></script>
+<script src="js/newcards.js?v=59"></script>
+<script src="js/newcards2.js?v=59"></script>
+<script src="js/line.js?v=59"></script>
+<script src="js/mythic2.js?v=59"></script>
+<script src="js/chiptip.js?v=59"></script>
+<script src="js/anime.js?v=59"></script>
+<script src="js/action.js?v=59"></script>
+<script src="js/stars.js?v=59"></script>
+<script src="js/easter.js?v=59"></script>
+<script src="js/match.js?v=59"></script>
+<script src="js/progress.js?v=59"></script>
+<script src="js/cosdata.js?v=59"></script>
+<script src="js/profile.js?v=59"></script>
+<script src="js/killcam.js?v=59"></script>
+<script src="js/cosfx.js?v=59"></script>
+<script src="js/expedition.js?v=59"></script>
+<script src="js/adminpanel.js?v=59"></script>
+<script src="js/god.js?v=59"></script>
+<script src="js/patchnotes.js?v=59"></script>
+<script src="js/guard.js?v=59"></script>
+<script src="js/online.js?v=59"></script>
+<script src="js/cloud.js?v=59"></script>
+<script src="js/missions.js?v=59"></script>
+<script src="js/hub.js?v=59"></script>
+<script src="js/network.js?v=59"></script>
+<script src="js/lobby.js?v=59"></script>
 <script src="js/presence.js?v=2"></script>
-<script src="js/xmas.js?v=58"></script>
-<script src="js/game.js?v=58"></script>
+<script src="js/xmas.js?v=59"></script>
+<script src="js/game.js?v=59"></script>
 </body>
 </html>

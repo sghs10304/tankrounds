@@ -583,11 +583,22 @@ function renderTank() {
   el('tk-name').textContent = Profile.nick || 'P1';
   const sum = el('tk-sum'); sum.textContent = '';
   for (const type of COS_TYPES) {
-    const row = document.createElement('div');
-    const l = document.createElement('span'); l.textContent = names[type];
-    const v = document.createElement('b'); v.textContent = COSMETICS[type][Profile[type]].name;
-    row.append(l, v); sum.appendChild(row);
+    const item = COSMETICS[type][Profile[type]];
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tk-slot' + (tankTab === type ? ' on' : ''); b.title = `${names[type]}: ${item.name}`;
+    if (type === 'color') { const dot = document.createElement('i'); dot.style.background = item.value || 'conic-gradient(#4fc3f7,#ff8a65,#69f0ae,#ffd54f,#4fc3f7)'; b.appendChild(dot); }
+    else b.appendChild(document.createTextNode(item.icon));
+    const lb = document.createElement('em'); lb.textContent = names[type]; b.appendChild(lb);
+    b.addEventListener('click', () => { tankTab = type; pendingBuy = ''; tryOn = null; setTankStatus(''); Sfx.cardMove(); renderTank(); });
+    sum.appendChild(b);
   }
+  // 목록 머리글: 지금 보는 탭과 해금 수
+  if (tankTab === 'upg') { el('tk-gtitle').textContent = '🔧 강화'; el('tk-gcount').textContent = '달러로 능력치를 올려요'; }
+  else {
+    const tab = COS_TABS.find(t => t[0] === tankTab), keys = Object.keys(COSMETICS[tankTab]);
+    el('tk-gtitle').textContent = tab ? tab[1] : '';
+    el('tk-gcount').textContent = `해금 ${keys.filter(k => Profile.dev || cosmeticUnlocked(tankTab, k, Profile.stats)).length} / ${keys.length}`;
+  }
+  const on = document.querySelector('.tk-tab.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   for (const type of Object.keys(COSMETICS)) {
     const box = el('pf-' + type);
     box.textContent = '';
@@ -726,12 +737,18 @@ el('pf-nick').addEventListener('keydown', e => { if (e.key === 'Enter') e.target
 el('pf-close').addEventListener('click', closeProfile);
 el('tk-close').addEventListener('click', closeTank);
 el('pf-open-tank').addEventListener('click', () => { closeProfile(); openTank(); });
+function tabLabel(b, label) { // '🎨 색상' → 위에 큰 이모지, 아래에 짧은 이름
+  const i = label.indexOf(' '), em = document.createElement('span'), tx = document.createElement('span');
+  em.className = 'em'; em.textContent = i > 0 ? label.slice(0, i) : label; tx.textContent = i > 0 ? label.slice(i + 1) : '';
+  b.textContent = ''; b.append(em, tx);
+}
 { // 꾸미기 탭·목록을 데이터에서 만들어 넣음
   const tabs = el('tk-tabs'), upgTab = tabs.querySelector('[data-tab="upg"]'), upgGrid = el('pf-upg');
+  tabLabel(upgTab, upgTab.textContent); upgTab.classList.remove('on');
   for (const old of [...tabs.querySelectorAll('.tk-tab')]) if (old.dataset.tab !== 'upg') old.remove();
   for (const old of document.querySelectorAll('.tk-grid')) if (old.id !== 'pf-upg') old.remove();
   for (const [type, label] of COS_TABS) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'tk-tab'; b.dataset.tab = type; b.textContent = label;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tk-tab'; b.dataset.tab = type; tabLabel(b, label);
     tabs.insertBefore(b, upgTab);
     const g = document.createElement('div'); g.className = 'tk-grid'; g.id = 'pf-' + type;
     upgGrid.parentNode.insertBefore(g, upgGrid);
