@@ -212,9 +212,16 @@ function expEnemyDeck(type, idx) {
       deck.push(id);
     }
   };
-  const bossBonus = type === 'boss' ? 1 : 0;
-  const twoStar = idx >= 8 ? Math.min(4, Math.floor((idx - 5) / 3)) + bossBonus + (type === 'elite' ? 1 : 0) : 0;
-  const threeStar = idx >= 13 ? Math.min(3, Math.floor((idx - 9) / 4)) + (type === 'boss' ? 1 : 0) : 0;
+  // 첫 바퀴: 1성만 / 둘째 바퀴: 2성 약간 / 셋째 바퀴: 3성 아주 조금 / 넷째 바퀴~: 점점 늘어남
+  const boss = type === 'boss', elite = type === 'elite', rnd = (pct) => Math.random() < pct ? 1 : 0;
+  let twoStar = 0, threeStar = 0;
+  if (cyc === 1) twoStar = boss ? 2 : elite ? 1 : rnd(0.5);
+  else if (cyc === 2) { twoStar = boss ? 3 : elite ? 2 : 1; threeStar = boss ? 1 : elite ? rnd(0.3) : 0; }
+  else if (cyc >= 3) {
+    const k = cyc - 2;
+    twoStar = Math.min(5, 1 + k + (boss ? 1 : elite ? 1 : 0));
+    threeStar = Math.min(5, (boss ? k : elite ? Math.floor(k * 0.7) : 0) + rnd(Math.min(0.9, 0.15 * k)));
+  }
   upgrade(twoStar, 2);
   upgrade(threeStar, 3);
   return deck;
