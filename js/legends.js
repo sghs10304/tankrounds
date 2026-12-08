@@ -320,50 +320,108 @@ function updateSweep(f) {
 /* ---------- 하늘 고래: 거대한 고래가 추락하며 해일 ---------- */
 const WHALE_HIT = 1.4;
 function drawWhale(f) {
+  const k = clamp(f.t / WHALE_HIT, 0, 1), post = f.t - WHALE_HIT, start = -480 - (WW - W) * 0.3;
+  const total = WHALE_HIT + 0.9;
   ctx.save();
-  const k = clamp(f.t / WHALE_HIT, 0, 1);
-  if (f.t < WHALE_HIT) {
-    // 바닥 그림자가 점점 커짐
-    ctx.fillStyle = `rgba(0,10,40,${0.15 + k * 0.35})`;
-    ctx.beginPath(); ctx.ellipse(f.x, f.y, 50 + k * 130, 8 + k * 14, 0, 0, TAU); ctx.fill();
+  // 하늘이 깊은 바다빛으로 어두워짐
+  {
+    const a = (f.t < WHALE_HIT ? Math.min(1, f.t / 0.5) : clamp(1 - post / 0.9, 0, 1)) * 0.42;
+    ctx.fillStyle = `rgba(2,22,58,${a})`; ctx.fillRect(-3000, -3000, WW + 6000, H + 6000);
   }
-  const start = -480 - (WW - W) * 0.3;
-  const y = f.t < WHALE_HIT ? lerp(start, f.y - 70, k * k) : f.y - 70 + (f.t - WHALE_HIT) * 130;
-  ctx.globalAlpha = f.t < WHALE_HIT ? 1 : clamp(1 - (f.t - WHALE_HIT) / 0.5, 0, 1);
-  if (ctx.globalAlpha > 0) {
-    ctx.translate(f.x, y);
-    ctx.scale(f.dir, 1);
-    ctx.rotate(lerp(-0.25, 1.05, k));
-    const g = ctx.createLinearGradient(0, -80, 0, 80);
-    g.addColorStop(0, '#0d47a1'); g.addColorStop(0.55, '#1e88e5'); g.addColorStop(1, '#b3e5fc');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.moveTo(150, 8); ctx.bezierCurveTo(140, -86, -30, -90, -110, -24); ctx.quadraticCurveTo(-150, -6, -185, -14);
-    ctx.lineTo(-232, -58 + Math.sin(f.t * 9) * 8); ctx.quadraticCurveTo(-205, -4, -232, 48 + Math.sin(f.t * 9) * 8);
-    ctx.lineTo(-180, 12); ctx.bezierCurveTo(-70, 82, 120, 90, 150, 8);
-    ctx.fill();
-    ctx.strokeStyle = '#e1f5fe'; ctx.lineWidth = 2.5;
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(138 - i * 6, 20 + i * 12); ctx.quadraticCurveTo(60, 38 + i * 15, -30 - i * 4, 34 + i * 9); ctx.stroke(); }
-    ctx.fillStyle = '#1565c0'; ctx.beginPath(); ctx.moveTo(10, 28); ctx.quadraticCurveTo(-30, 112, -72, 108); ctx.quadraticCurveTo(-40, 62, -34, 30); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(88, -14, 9, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#0a1030'; ctx.beginPath(); ctx.arc(91, -13, 5, 0, TAU); ctx.fill();
-  }
-  ctx.restore();
-  if (f.t >= WHALE_HIT) {
-    const w = f.t - WHALE_HIT, reach = w * 520;
-    ctx.save();
-    ctx.globalAlpha = clamp(1 - w / 0.9, 0, 1);
-    for (const side of [-1, 1]) {
-      const x = f.x + side * reach;
-      if (x < 0 || x >= WW) continue;
-      const gy = groundAt(x), h = 130 * clamp(1 - w / 1.1, 0.2, 1);
-      ctx.fillStyle = 'rgba(41,182,246,0.8)';
-      ctx.beginPath(); ctx.moveTo(x - side * 130, gy + 4); ctx.quadraticCurveTo(x - side * 20, gy - h * 0.4, x + side * 6, gy - h);
-      ctx.quadraticCurveTo(x + side * 62, gy - h * 0.7, x + side * 30, gy + 4); ctx.fill();
-      ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke();
+  // 하늘의 물 소용돌이 (고래가 나오는 문)
+  if (f.t < 1.15) {
+    const a = Math.min(1, f.t / 0.3) * clamp((1.15 - f.t) / 0.4, 0, 1), cx = f.x, cy = 70;
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 4;
+    for (let i = 0; i < 5; i++) {
+      ctx.strokeStyle = `rgba(${i % 2 ? '129,212,250' : '225,245,254'},${a * (0.7 - i * 0.1)})`;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 70 + i * 48 + f.t * 20, 18 + i * 12, 0, f.t * (2.4 - i * 0.3) * (i % 2 ? 1 : -1), f.t * (2.4 - i * 0.3) * (i % 2 ? 1 : -1) + Math.PI * 1.5); ctx.stroke();
     }
+    const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, 190); g.addColorStop(0, `rgba(225,245,254,${a * 0.8})`); g.addColorStop(1, 'rgba(79,195,247,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, 190, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // 착지 경고: 바닥 그림자 + 좁혀지는 고리
+  if (f.t < WHALE_HIT) {
+    ctx.fillStyle = `rgba(0,10,40,${0.15 + k * 0.4})`;
+    ctx.beginPath(); ctx.ellipse(f.x, f.y, 50 + k * 170, 9 + k * 18, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = `rgba(129,212,250,${0.35 + 0.4 * Math.sin(f.t * 26) ** 2})`; ctx.lineWidth = 3; ctx.setLineDash([14, 10]);
+    ctx.beginPath(); ctx.ellipse(f.x, f.y, 260 - k * 110, 30 - k * 8, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const wy = q => f.t < WHALE_HIT ? lerp(start, f.y - 70, q * q) : f.y - 70 + post * 130;
+  // 낙하 궤적: 물보라·거품
+  if (f.t < WHALE_HIT + 0.2) {
+    ctx.globalCompositeOperation = 'lighter';
+    for (let j = 1; j <= 16; j++) {
+      const q = k - j * 0.028; if (q <= 0) break;
+      const x = f.x + f.dir * (hash01(j * 3.3) - 0.5) * 140 + Math.sin(f.t * 9 + j) * 14, y = wy(q) - 30 + (hash01(j * 7.1) - 0.5) * 90;
+      ctx.fillStyle = `rgba(179,229,252,${0.55 * (1 - j / 17)})`; ctx.beginPath(); ctx.arc(x, y, 18 - j * 0.8, 0, TAU); ctx.fill();
+      ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - j / 17)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x + 20, y - 18, 6 + (j % 3) * 3, 0, TAU); ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  // 고래
+  const alpha = f.t < WHALE_HIT ? 1 : clamp(1 - post / 0.5, 0, 1);
+  if (alpha > 0) {
+    ctx.save(); ctx.globalAlpha = alpha;
+    ctx.translate(f.x, wy(k)); ctx.scale(f.dir * 1.12, 1.12); ctx.rotate(lerp(-0.25, 1.05, k));
+    ctx.shadowColor = '#4fc3f7'; ctx.shadowBlur = 34;
+    whaleBody(f.t);
+    ctx.shadowBlur = 0;
+    // 몸에서 빛나는 푸른 점무늬
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 9; i++) { const px = 110 - i * 30, py = -42 + Math.sin(i * 1.7) * 12; ctx.fillStyle = `rgba(128,222,255,${0.35 + 0.35 * Math.sin(f.t * 8 + i)})`; ctx.beginPath(); ctx.arc(px, py, 6 - (i % 3), 0, TAU); ctx.fill(); }
     ctx.restore();
   }
+  // 낙하 중 비
+  if (f.t < WHALE_HIT) {
+    ctx.strokeStyle = 'rgba(179,229,252,0.55)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 40; i++) { const x = f.x - 320 + hash01(i * 2.3) * 640, y = ((f.t * 900 + hash01(i * 5.9) * 900) % 900); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 26); ctx.stroke(); }
+  }
+  ctx.restore();
+  if (f.t < WHALE_HIT) return;
+  // ---- 착수 ----
+  ctx.save();
+  const fade = clamp(1 - post / 0.85, 0, 1), gy = f.y;
+  // 물기둥
+  const gk = Math.sin(clamp(post / 0.75, 0, 1) * Math.PI * 0.85);
+  ctx.globalAlpha = fade;
+  const gg = ctx.createLinearGradient(0, gy - 520 * gk, 0, gy);
+  gg.addColorStop(0, 'rgba(225,245,254,0.9)'); gg.addColorStop(1, 'rgba(2,136,209,0.85)');
+  ctx.fillStyle = gg; ctx.beginPath();
+  ctx.moveTo(f.x - 80, gy + 8); ctx.quadraticCurveTo(f.x - 60, gy - 520 * gk * 0.6, f.x - 34, gy - 520 * gk); ctx.lineTo(f.x + 34, gy - 520 * gk);
+  ctx.quadraticCurveTo(f.x + 60, gy - 520 * gk * 0.6, f.x + 80, gy + 8); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(f.x, gy - 520 * gk, 58, 20, 0, 0, TAU); ctx.fill();
+  // 왕관 모양 물보라
+  for (let i = -6; i <= 6; i++) {
+    const h = (210 - Math.abs(i) * 22) * gk, bx = f.x + i * 34;
+    ctx.fillStyle = 'rgba(129,212,250,0.85)'; ctx.beginPath(); ctx.moveTo(bx - 14, gy + 6); ctx.quadraticCurveTo(bx + i * 8, gy - h * 0.7, bx + i * 16, gy - h); ctx.quadraticCurveTo(bx + 6, gy - h * 0.4, bx + 14, gy + 6); ctx.fill();
+  }
+  // 충격파
+  ctx.strokeStyle = `rgba(255,255,255,${0.9 * fade})`; ctx.lineWidth = 8 * fade + 1;
+  ctx.beginPath(); ctx.ellipse(f.x, gy, 40 + post * 620, 12 + post * 80, 0, 0, TAU); ctx.stroke();
+  // 무지개
+  if (post > 0.25) {
+    const ra = clamp((post - 0.25) / 0.2, 0, 1) * clamp((total - f.t) / 0.4, 0, 1) * 0.55;
+    ['#ff5252', '#ffb74d', '#fff176', '#81c784', '#4fc3f7', '#9575cd'].forEach((c, i) => { ctx.globalAlpha = ra; ctx.strokeStyle = c; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(f.x, gy + 30, 340 - i * 12, Math.PI, TAU); ctx.stroke(); });
+  }
+  // 후두둑 떨어지는 물방울
+  ctx.globalAlpha = fade; ctx.fillStyle = 'rgba(179,229,252,0.9)';
+  for (let i = 0; i < 36; i++) { const a = hash01(i * 4.1) * Math.PI, sp = 300 + hash01(i * 8.3) * 420, tt = post, x = f.x + Math.cos(a) * sp * tt * (i % 2 ? 1 : -1), y = gy - Math.sin(a) * sp * tt * 1.4 + 900 * tt * tt; ctx.beginPath(); ctx.arc(x, Math.min(y, gy + 6), 4 + hash01(i) * 4, 0, TAU); ctx.fill(); }
+  // 양옆으로 달리는 해일 (거품 포함)
+  const reach = post * 520;
+  for (const side of [-1, 1]) {
+    const x = f.x + side * reach;
+    if (x < 0 || x >= WW) continue;
+    const wg = groundAt(x), h = 150 * clamp(1 - post / 1.1, 0.2, 1);
+    ctx.globalAlpha = clamp(1 - post / 0.9, 0, 1);
+    ctx.fillStyle = 'rgba(41,182,246,0.82)';
+    ctx.beginPath(); ctx.moveTo(x - side * 150, wg + 4); ctx.quadraticCurveTo(x - side * 30, wg - h * 0.4, x + side * 8, wg - h);
+    ctx.quadraticCurveTo(x + side * 70, wg - h * 0.7, x + side * 34, wg + 4); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(x + side * (28 - i * 6), wg - h + 10 + (i % 3) * 8 + Math.sin(f.t * 14 + i) * 4, 5 + (i % 2) * 3, 0, TAU); ctx.fill(); }
+  }
+  ctx.restore();
 }
 function updateWhale(f) {
   if (once(f, 'call')) Sfx.ufo();
