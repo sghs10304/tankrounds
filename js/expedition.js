@@ -200,6 +200,23 @@ function expEnemyDeck(type, idx) {
     const id = expRoll(expCardPool(w, deck));
     deck.push(id);
   }
+  // 후반 단계: 같은 카드를 겹쳐서 AI도 2성(2장)·3성(3장) 카드를 가짐
+  const pickable = () => deck.filter(id => id !== 'giant' && id !== 'thief' && rarityOf(id) !== 'mythic');
+  const upgrade = (times, target) => {
+    for (let i = 0; i < times; i++) {
+      const cnt = id => deck.filter(d => d === id).length;
+      const cand = pickable().filter(id => cnt(id) === target - 1);
+      if (!cand.length) break;
+      const best = cand.filter(id => ['legend', 'epic'].includes(rarityOf(id)));
+      const pool = best.length && Math.random() < 0.7 ? best : cand, id = pool[Math.floor(Math.random() * pool.length)];
+      deck.push(id);
+    }
+  };
+  const bossBonus = type === 'boss' ? 1 : 0;
+  const twoStar = idx >= 8 ? Math.min(4, Math.floor((idx - 5) / 3)) + bossBonus + (type === 'elite' ? 1 : 0) : 0;
+  const threeStar = idx >= 13 ? Math.min(3, Math.floor((idx - 9) / 4)) + (type === 'boss' ? 1 : 0) : 0;
+  upgrade(twoStar, 2);
+  upgrade(threeStar, 3);
   return deck;
 }
 

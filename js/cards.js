@@ -346,7 +346,7 @@ function hookFirework(ctx_, owner) {
 }
 
 function hookRepair(p) {
-  const heal = Math.min(p.roundMaxHp - p.hp, Math.round(p.roundMaxHp * 0.07 * p.stats.repair));
+  const heal = Math.min(p.roundMaxHp - p.hp, Math.round(p.roundMaxHp * 0.05 * Math.min(3, p.stats.angel || 1)));
   if (heal <= 0) return;
   p.hp += heal;
   G.floaters.push({ x: p.x, y: p.y - 70, text: `👼 +${heal}`, color: '#fff59d', t: 0, life: 1.2 });
@@ -547,8 +547,8 @@ const CARD_DEFS = {
   },
   angel: {
     icon: '👼', name: '수호 천사', short: '천사', cat: '전설 수호', color: '#fff59d',
-    desc: ['착탄 시 빛기둥 폭격 (체력 약 40%)', '부활 1회 · 피해 감소 · 매 턴 회복'],
-    apply(s) { s.angel += 1; s.maxHp *= 1.2; s.phoenix += 1; s.armor += 1; s.repair += 1; addHook(s, 'onTurnStart', hookRepair); addHook(s, 'onExplode', hookAngel); }
+    desc: ['착탄 시 빛기둥 폭격 (체력 약 40%)', '체력 +10% · 부활 1회 · 피해 감소 · 매 턴 체력 5% 회복'],
+    apply(s) { s.angel += 1; s.maxHp *= 1.1; s.phoenix += 1; s.armor += 1; addHook(s, 'onTurnStart', hookRepair); addHook(s, 'onExplode', hookAngel); }
   },
   starfall: {
     icon: '🌠', name: '별의 심판', short: '별심판', cat: '전설 병기', color: '#fff176',
