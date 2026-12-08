@@ -99,7 +99,7 @@ STAR_ART.dragon = {
       if (t <= 0) continue;
       const k = 1 - clamp(t / DRAGON_HIT, 0, 1);
       ctx.save(); ctx.translate(f.x + dx * (0.35 + 0.65 * k), f.y + dy * (0.35 + 0.65 * k)); ctx.scale(0.48, 0.48); ctx.translate(-f.x, -f.y);
-      drawDragon({ x: f.x, y: f.y, dir: f.dir, lv: 1, owner: f.owner, star: 2, t: Math.min(t, DRAGON_HIT + 0.3) });
+      drawDragonCore({ x: f.x, y: f.y, dir: f.dir, lv: 1, owner: f.owner, star: 2, t: Math.min(t, DRAGON_HIT + 0.3) });
       ctx.restore();
     }
   }

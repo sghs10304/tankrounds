@@ -78,7 +78,7 @@ function dragonPoint(f, t) {
   return { x: a * sx + b * cx + c * f.x + wig * 0.3, y: a * sy + b * cy + c * (f.y - 12) + wig };
 }
 
-function drawDragon(f) {
+function drawDragonCore(f) {
   const fade = f.t < DRAGON_HIT ? 1 : clamp(1 - (f.t - DRAGON_HIT) / 0.35, 0, 1);
   // 별이 오를수록 비늘색이 바뀌고 뿔이 늘어남: 홍룡 → 황금룡 → 흑룡
   const star = f.star || cardStar(f.owner, 'dragon');
@@ -166,6 +166,55 @@ function drawDragon(f) {
       ctx.beginPath(); ctx.moveTo(gx - 17, gy + 3); ctx.lineTo(gx + Math.sin(f.t * 12 + i) * 8, gy - hh); ctx.lineTo(gx + 17, gy + 3); ctx.fill();
     }
   }
+  ctx.restore();
+}
+
+/* 용의 강림 연출 보강: 하늘 노을·화염 꼬리·착탄 경고/균열/불티 (몸통은 drawDragonCore) */
+function drawDragon(f) {
+  const post = f.t - DRAGON_HIT, reach = 250 + f.lv * 30;
+  ctx.save();
+  // 하늘이 붉게 물듦
+  const dk = f.t < DRAGON_HIT ? Math.min(1, f.t / 0.5) : clamp(1 - post / 1.0, 0, 1);
+  ctx.fillStyle = `rgba(40,6,0,${0.36 * dk})`; ctx.fillRect(-3000, -3000, WW + 6000, H + 6000);
+  // 착탄 경고: 불길이 번질 범위와 중심
+  if (f.t < DRAGON_HIT) {
+    const k = f.t / DRAGON_HIT, gy = f.y;
+    ctx.strokeStyle = `rgba(255,109,0,${0.4 + 0.4 * Math.sin(f.t * 22) ** 2})`; ctx.lineWidth = 3; ctx.setLineDash([16, 10]);
+    ctx.beginPath(); ctx.ellipse(f.x, gy, reach, 24, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = `rgba(255,61,0,${0.08 + 0.2 * k})`; ctx.beginPath(); ctx.ellipse(f.x, gy, reach * (0.4 + 0.6 * k), 20, 0, 0, TAU); ctx.fill();
+    // 용 지나간 하늘의 화염 꼬리
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 1; i <= 30; i++) {
+      const tt = f.t - i * 0.03; if (tt < 0) break;
+      const q = dragonPoint(f, tt), r = 36 - i * 0.9 + hash01(i * 3.7) * 8;
+      if (r <= 0) continue;
+      ctx.fillStyle = `rgba(255,${90 + i * 4},0,${0.34 * (1 - i / 32)})`; ctx.beginPath(); ctx.arc(q.x + (hash01(i * 1.3) - 0.5) * 30, q.y + 28 + (hash01(i * 2.1) - 0.5) * 30, r, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.restore();
+  drawDragonCore(f);
+  if (f.t < DRAGON_HIT) return;
+  ctx.save();
+  const fade = clamp(1 - post / 1.1, 0, 1);
+  // 균열: 중심에서 용암 줄기가 퍼짐
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (let i = -5; i <= 5; i++) {
+    const len = Math.min(1, post * 2.2) * reach * (0.55 + 0.45 * hash01(i * 5.3 + 2)), ex = f.x + (i / 5) * len, ey = groundAt(clamp(ex, 0, WW - 1));
+    ctx.globalAlpha = fade; ctx.strokeStyle = 'rgba(255,90,0,0.7)'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + (ex - f.x) * 0.5, groundAt(clamp(f.x + (ex - f.x) * 0.5, 0, WW - 1)) - 3); ctx.lineTo(ex, ey - 3); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,240,170,0.95)'; ctx.lineWidth = 3; ctx.stroke();
+  }
+  // 열기 충격파
+  ctx.globalAlpha = fade * 0.9; ctx.strokeStyle = 'rgba(255,170,70,0.8)'; ctx.lineWidth = 7 * fade + 1;
+  ctx.beginPath(); ctx.ellipse(f.x, f.y, 60 + post * 700, 16 + post * 90, 0, 0, TAU); ctx.stroke();
+  // 불기둥을 감아 오르는 소용돌이
+  for (let j = 0; j < 3; j++) {
+    ctx.strokeStyle = j ? 'rgba(255,145,0,0.6)' : 'rgba(255,245,180,0.8)'; ctx.lineWidth = 5 - j; ctx.beginPath();
+    for (let y = 0; y <= 20; y++) { const q = y / 20, yy = f.y - q * 500 * Math.min(1, post * 3), xx = f.x + Math.sin(q * 11 + f.t * 12 + j * 2.1) * (70 - q * 40); if (y) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy); }
+    ctx.stroke();
+  }
+  // 위로 솟는 불티
+  ctx.fillStyle = '#ffcc80';
+  for (let i = 0; i < 44; i++) { const a = hash01(i * 4.7), x = f.x + (a - 0.5) * reach * 1.6, y = f.y - ((post * (160 + hash01(i * 9.1) * 260) + hash01(i * 2.9) * 80) % 520); ctx.globalAlpha = fade * (0.9 - (f.y - y) / 700); ctx.beginPath(); ctx.arc(x + Math.sin(post * 8 + i) * 14, y, 2 + hash01(i) * 3.5, 0, TAU); ctx.fill(); }
   ctx.restore();
 }
 
