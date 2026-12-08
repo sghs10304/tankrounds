@@ -275,24 +275,56 @@ function sweepX(f, k) {
 }
 function drawSweep(f) {
   ctx.save();
-  const top = -900;
+  const k = clamp((f.t - SWEEP_START) / SWEEP_TIME, 0, 1), top = -900;
+  const a0 = sweepX(f, 0), b0 = sweepX(f, 1), firing = f.t >= SWEEP_START;
+  // 하늘이 어두워지고 붉은 경고 조명
+  const dk = (firing ? clamp(1 - (f.t - SWEEP_START - SWEEP_TIME) / 0.25, 0, 1) : Math.min(1, f.t / 0.4)) * 0.45;
+  ctx.fillStyle = `rgba(14,2,10,${dk})`; ctx.fillRect(-3000, -3000, WW + 6000, H + 6000);
+  // 위성: 위에서 내려와 빔을 따라 이동
+  const sx = firing ? sweepX(f, k) : a0, sy = firing ? 84 : lerp(-160, 84, 1 - (1 - clamp(f.t / 0.55, 0, 1)) ** 3);
+  const on = f.t > 0.55;
   if (f.t < SWEEP_START) {
-    const a = sweepX(f, 0), b = sweepX(f, 1);
-    ctx.strokeStyle = '#ff1744'; ctx.lineWidth = 3; ctx.globalAlpha = 0.45 + 0.4 * Math.sin(f.t * 34);
-    ctx.beginPath(); ctx.moveTo(sweepX(f, 0), top); ctx.lineTo(a, groundAt(a)); ctx.stroke();
-    ctx.setLineDash([12, 8]); ctx.beginPath(); ctx.moveTo(a, f.y); ctx.lineTo(b, f.y); ctx.stroke(); ctx.setLineDash([]);
-    for (const x of [a, b]) { ctx.beginPath(); ctx.arc(x, groundAt(x), 26, 0, TAU); ctx.stroke(); }
-  } else {
-    const k = (f.t - SWEEP_START) / SWEEP_TIME;
-    const x = sweepX(f, clamp(k, 0, 1)), y = groundAt(x);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha = k <= 1 ? 1 : clamp(1 - (k - 1) * 4, 0, 1);
-    const flick = 1 + Math.sin(f.t * 60) * 0.14;
-    for (const [w, col] of [[92, 'rgba(255,23,68,0.3)'], [54, 'rgba(255,64,129,0.55)'], [28, 'rgba(255,170,200,0.85)'], [10, '#ffffff']]) {
-      ctx.fillStyle = col; ctx.fillRect(x - w * flick / 2, top, w * flick, y - top);
+    // 조준: 지형을 따라 훑는 스캔선 + 양 끝 회전 조준 고리
+    const scan = clamp((f.t - 0.45) / 0.4, 0, 1);
+    ctx.strokeStyle = '#ff1744'; ctx.lineWidth = 3; ctx.globalAlpha = 0.5 + 0.4 * Math.sin(f.t * 34);
+    ctx.beginPath(); ctx.moveTo(sx, sy + 30); ctx.lineTo(a0, groundAt(a0)); ctx.stroke();
+    ctx.globalAlpha = 0.9; ctx.lineWidth = 4; ctx.beginPath();
+    const steps = 24;
+    for (let i = 0; i <= steps * scan; i++) { const x = lerp(a0, b0, i / steps); const y = groundAt(x) - 8; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+    ctx.stroke();
+    for (const x of [a0, b0]) {
+      const y = groundAt(x), r = 48 - 14 * Math.min(1, f.t / SWEEP_START);
+      ctx.globalAlpha = 0.9; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(x, y, r, f.t * 3, f.t * 3 + Math.PI * 1.5); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - r - 16, y); ctx.lineTo(x - r + 10, y); ctx.moveTo(x + r - 10, y); ctx.lineTo(x + r + 16, y); ctx.moveTo(x, y - r - 16); ctx.lineTo(x, y - r + 10); ctx.moveTo(x, y + r - 10); ctx.lineTo(x, y + r + 16); ctx.stroke();
     }
-    ctx.beginPath(); ctx.fillStyle = 'rgba(255,230,240,0.9)'; ctx.arc(x, y, 34 * flick, 0, TAU); ctx.fill();
+  } else {
+    const x = sweepX(f, k), y = groundAt(x), over = k >= 1 ? clamp(1 - (f.t - SWEEP_START - SWEEP_TIME) / 0.25, 0, 1) : 1;
+    // 지나간 자리: 녹아내린 붉은 흔적
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (const [w, col] of [[16, 'rgba(255,60,20,0.45)'], [6, 'rgba(255,214,120,0.9)']]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.globalAlpha = Math.min(1, over * 1.1); ctx.beginPath();
+      const n = Math.max(2, Math.floor(40 * k));
+      for (let i = 0; i <= n; i++) { const xx = sweepX(f, k * i / n); const yy = groundAt(xx) - 2; if (i) ctx.lineTo(xx, yy); else ctx.moveTo(xx, yy); }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = over;
+    const flick = 1 + Math.sin(f.t * 60) * 0.14;
+    for (const [w, col] of [[110, 'rgba(255,23,68,0.22)'], [64, 'rgba(255,64,129,0.5)'], [30, 'rgba(255,170,200,0.85)'], [11, '#ffffff']]) {
+      ctx.fillStyle = col; ctx.fillRect(x - w * flick / 2, sy, w * flick, y - sy);
+    }
+    // 빔을 타고 내려가는 에너지 고리
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 3;
+    for (let i = 0; i < 6; i++) { const ry = sy + ((f.t * 1400 + i * 160) % (y - sy)); ctx.beginPath(); ctx.ellipse(x, ry, 30 + 10 * Math.sin(i), 7, 0, 0, TAU); ctx.stroke(); }
+    // 착탄 불덩이와 충격파
+    ctx.fillStyle = 'rgba(255,240,230,0.95)'; ctx.beginPath(); ctx.arc(x, y, 36 * flick, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,180,120,0.7)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(x, y, 70 + (f.t * 300) % 60, 18, 0, 0, TAU); ctx.stroke();
+    // 위성 렌즈 충전 섬광
+    const g = ctx.createRadialGradient(x, sy + 10, 4, x, sy + 10, 120); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(1, 'rgba(255,23,68,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, sy + 10, 120, 0, TAU); ctx.fill();
   }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = firing && k >= 1 ? clamp(1 - (f.t - SWEEP_START - SWEEP_TIME) / 0.25, 0, 1) : 1; ctx.lineCap = 'butt';
+  if (on || f.t >= 0.1) { ctx.save(); ctx.translate(sx, sy); satelliteBody(f.t, 1.0); ctx.restore(); }
   ctx.restore();
 }
 function updateSweep(f) {
