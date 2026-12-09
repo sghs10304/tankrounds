@@ -189,32 +189,85 @@ function updateJets(f) {
   }
   return f.t < JET_FINAL + 0.6;
 }
-function drawJetShape(x, y, dir) {
-  ctx.save(); ctx.translate(x, y); ctx.scale(dir, 1);
-  const g = ctx.createLinearGradient(-110, 0, -30, 0);
-  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,193,7,0.9)');
-  ctx.fillStyle = g; ctx.fillRect(-130, -4, 100, 8);
-  const poly = (pts, col) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); ctx.fill(); };
-  poly([[-12, -2], [-34, -34], [-20, -34], [18, -4]], '#546e7a');
-  poly([[-34, -6], [-48, -26], [-36, -26], [-18, -6]], '#607d8b');
-  poly([[62, 2], [30, -10], [-40, -9], [-44, 8], [26, 11]], '#b0bec5');
-  poly([[-8, 4], [-40, 34], [-24, 34], [22, 7]], '#78909c');
-  ctx.fillStyle = '#18ffff'; ctx.beginPath(); ctx.ellipse(28, -6, 14, 5, 0.12, 0, TAU); ctx.fill();
+function drawJetShape(x, y, dir, scale = 1) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(dir * scale, scale);
+  const fl = 1 + Math.sin(G.time * 70 + x * 0.03) * 0.18;
+  // 애프터버너 불꽃
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [len, h, col] of [[110, 9, 'rgba(255,111,0,0.55)'], [70, 6, 'rgba(255,214,64,0.8)'], [38, 3.4, 'rgba(255,255,255,0.95)']]) {
+    const g = ctx.createLinearGradient(-46, 0, -46 - len * fl, 0); g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,60,0,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-46, -h); ctx.lineTo(-46 - len * fl, 0); ctx.lineTo(-46, h); ctx.closePath(); ctx.fill();
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  const poly = (pts, col, stroke) => { ctx.fillStyle = col; ctx.beginPath(); pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)); ctx.closePath(); ctx.fill(); if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke(); } };
+  // 먼 쪽 날개 · 먼 쪽 수직꼬리
+  poly([[-4, -3], [-40, -40], [-24, -40], [22, -6]], '#455a64');
+  poly([[-26, -6], [-50, -40], [-36, -40], [-12, -8]], '#546e7a');
+  // 꼬리 수평날개
+  poly([[-34, 3], [-56, 20], [-44, 20], [-20, 6]], '#607d8b');
+  // 동체
+  const fg = ctx.createLinearGradient(0, -14, 0, 14); fg.addColorStop(0, '#eceff1'); fg.addColorStop(0.5, '#b0bec5'); fg.addColorStop(1, '#78909c');
+  ctx.fillStyle = fg; ctx.beginPath();
+  ctx.moveTo(84, 2); ctx.quadraticCurveTo(52, -10, 20, -12); ctx.lineTo(-40, -10); ctx.lineTo(-48, -6); ctx.lineTo(-48, 6); ctx.lineTo(-38, 11); ctx.lineTo(24, 12); ctx.quadraticCurveTo(56, 10, 84, 2); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#546e7a'; ctx.lineWidth = 1.5; ctx.stroke();
+  // 노즐
+  poly([[-44, -7], [-52, -5], [-52, 5], [-44, 7]], '#263238');
+  // 가까운 쪽 날개 (델타) + 표식
+  poly([[10, 4], [-34, 44], [-18, 44], [32, 8]], '#78909c', '#37474f');
+  poly([[6, 6], [-24, 34], [-16, 34], [20, 8]], '#90a4ae');
+  ctx.fillStyle = '#ff5252'; ctx.fillRect(-22, 36, 6, 4);
+  // 공기흡입구 · 미사일
+  poly([[34, 8], [18, 14], [34, 14]], '#37474f');
+  poly([[4, 24], [-14, 24], [-16, 27], [6, 27]], '#eceff1'); poly([[4, 24], [10, 25.5], [4, 27]], '#ff5252');
+  // 가까운 쪽 수직꼬리
+  poly([[-14, -8], [-40, -46], [-26, -46], [6, -10]], '#78909c', '#37474f');
+  ctx.fillStyle = '#ffca28'; ctx.fillRect(-34, -38, 9, 4);
+  // 캐노피
+  const cg = ctx.createLinearGradient(0, -16, 0, -2); cg.addColorStop(0, '#e0f7fa'); cg.addColorStop(1, '#0288d1');
+  ctx.fillStyle = cg; ctx.beginPath(); ctx.moveTo(52, -6); ctx.quadraticCurveTo(38, -20, 14, -12); ctx.lineTo(18, -5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(34, -11, 8, 2, -0.3, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+// 폭탄 모양 (원점 = 몸통 중심, 기본은 오른쪽을 향함)
+function drawBombShape(x, y, ang, sc) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(sc, sc);
+  ctx.fillStyle = '#546e7a'; ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(-26, -11); ctx.lineTo(-18, -11); ctx.lineTo(-8, 0); ctx.lineTo(-18, 11); ctx.lineTo(-26, 11); ctx.closePath(); ctx.fill();
+  const g = ctx.createLinearGradient(0, -9, 0, 9); g.addColorStop(0, '#78909c'); g.addColorStop(0.45, '#37474f'); g.addColorStop(1, '#1c262b');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(22, 0); ctx.quadraticCurveTo(16, -9, 0, -9); ctx.lineTo(-16, -6); ctx.lineTo(-16, 6); ctx.lineTo(0, 9); ctx.quadraticCurveTo(16, 9, 22, 0); ctx.fill();
+  ctx.fillStyle = '#ffd54f'; ctx.fillRect(-2, -9, 4, 18); ctx.fillStyle = '#ff5252'; ctx.beginPath(); ctx.arc(18, 0, 2.5, 0, TAU); ctx.fill();
   ctx.restore();
 }
 function drawJets(f) {
   ctx.save();
-  for (let i = 0; i < 3; i++) drawJetShape(jetX(f, i), jetY(f, i), f.dir);
-  ctx.font = `30px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+  // 폭격 경로 경고선 + 비행운
+  if (f.t < 0.9) {
+    ctx.strokeStyle = `rgba(255,171,64,${0.35 + 0.35 * Math.sin(f.t * 22) ** 2})`; ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.beginPath();
+    for (let k = 0; k < JET_BOMBS; k++) { const bx = bombX(f, k); ctx.lineTo(bx, groundAt(bx) - 10); }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (let i = 0; i < 3; i++) {
+    const jx = jetX(f, i), jy = jetY(f, i);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    for (let c = 1; c <= 16; c++) { const tx = jx - f.dir * (c * 34 + 40), r = 5 + c * 1.5; ctx.globalAlpha = 0.5 * (1 - c / 17); ctx.beginPath(); ctx.arc(tx, jy + Math.sin(c * 1.7 + i) * 3, r, 0, TAU); ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+  for (let i = 0; i < 3; i++) drawJetShape(jetX(f, i), jetY(f, i), f.dir, 1.25);
   for (let k = 0; k < JET_BOMBS; k++) {
-    const q = (f.t - bombStart(f, k)) / BOMB_FALL;
-    if (q < 0 || q >= 1) continue;
-    const x = bombX(f, k) - f.dir * 90 * (1 - q), y = lerp(jetY(f, k % 3), groundAt(bombX(f, k)), q * q);
-    ctx.fillText('💣', x, y);
+    const t0 = bombStart(f, k), q = (f.t - t0) / BOMB_FALL;
+    const bx = bombX(f, k), by = groundAt(bx);
+    if (q >= 0 && q < 1) {
+      const x = bx - f.dir * 90 * (1 - q), y = lerp(jetY(f, k % 3), by, q * q);
+      drawBombShape(x, y, Math.atan2(2 * q * (by - jetY(f, k % 3)), f.dir * 90 * 1) * 0 + f.dir * (0.5 + q * 0.9), 1);
+    } else if (q >= 1 && q < 1.8) { // 착탄 불덩이
+      const w = (q - 1) / 0.8; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1 - w;
+      const g = ctx.createRadialGradient(bx, by - 10, 2, bx, by - 10, 46 + w * 34); g.addColorStop(0, '#fffde7'); g.addColorStop(0.4, '#ffab00'); g.addColorStop(1, 'rgba(255,61,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by - 10, 46 + w * 34, 0, TAU); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    }
   }
   if (f.t < JET_FINAL) {
     const q = clamp((f.t - JET_FINAL + 0.6) / 0.6, 0, 1);
-    if (q > 0) { ctx.font = `70px ${FONT}`; ctx.fillText('💣', f.x, lerp(Math.max(80, f.y - 520), groundAt(f.x), q * q)); }
+    if (q > 0) drawBombShape(f.x, lerp(Math.max(80, f.y - 520), groundAt(f.x), q * q), Math.PI / 2, 2.4);
   }
   ctx.restore();
 }
@@ -245,23 +298,41 @@ function updateThor(f) {
   return f.t < HAMMER_HIT + 1.25;
 }
 function drawThor(f) {
-  ctx.save();
   const out = clamp((f.t - HAMMER_HIT - 0.55) / 0.5, 0, 1);
   const q = clamp((f.t - 0.45) / (HAMMER_HIT - 0.45), 0, 1);
   const y = lerp(Math.max(40, f.y - 560), f.y - 62, q * q * q);
+  const post = f.t - HAMMER_HIT, sky = (f.t < HAMMER_HIT ? Math.min(1, f.t / 0.4) : clamp(1 - post / 1.2, 0, 1));
+  ctx.save();
+  // 먹구름과 어두워진 하늘
+  ctx.fillStyle = `rgba(8,14,40,${0.5 * sky})`; ctx.fillRect(-3000, -3000, WW + 6000, H + 6000);
+  ctx.fillStyle = `rgba(38,50,82,${0.85 * sky})`;
+  for (let i = 0; i < 16; i++) { const cx = f.x - 640 + i * 85, cy = 34 + Math.sin(f.t * 1.6 + i) * 10 + (i % 3) * 16; ctx.beginPath(); ctx.arc(cx, cy, 70 + (i % 4) * 14, 0, TAU); ctx.fill(); }
+  // 구름 속 번쩍임
+  if (Math.sin(f.t * 17) > 0.6) { ctx.fillStyle = `rgba(160,220,255,${0.22 * sky})`; ctx.fillRect(f.x - 600, 0, 1200, 150); }
+  // 낙하 궤적의 전기
   ctx.globalAlpha = (1 - out) * clamp(f.t / 0.3, 0, 1);
+  if (f.t < HAMMER_HIT && q > 0) {
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(128,216,255,0.6)'; ctx.lineWidth = 3;
+    for (let i = 0; i < 4; i++) { ctx.beginPath(); let px = f.x, py = y - 240; ctx.moveTo(px, py); for (let j = 1; j <= 6; j++) { px = f.x + (hash01(i * 11 + j + Math.floor(f.t * 30)) - 0.5) * 120; py -= 70; ctx.lineTo(px, py); } ctx.stroke(); }
+    ctx.globalCompositeOperation = 'source-over';
+  }
   ctx.translate(f.x, y);
-  ctx.shadowColor = '#40c4ff'; ctx.shadowBlur = 34;
-  ctx.fillStyle = '#6d4c41'; ctx.fillRect(-13, -230, 26, 190);
-  ctx.fillStyle = '#ffd54f'; ctx.fillRect(-17, -238, 34, 16);
-  const g = ctx.createLinearGradient(0, -60, 0, 58);
-  g.addColorStop(0, '#eceff1'); g.addColorStop(0.5, '#90a4ae'); g.addColorStop(1, '#455a64');
-  ctx.fillStyle = g; rr(-105, -60, 210, 118, 20); ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = '#18ffff'; ctx.lineWidth = 6; rr(-105, -60, 210, 118, 20); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(8, -44); ctx.lineTo(-24, 6); ctx.lineTo(2, 4); ctx.lineTo(-10, 44); ctx.lineTo(28, -10); ctx.lineTo(4, -8); ctx.closePath();
-  ctx.fillStyle = '#fff59d'; ctx.fill();
+  mjolnirShape(1.0, f.t);
+  // 번개 호
+  ctx.globalCompositeOperation = 'lighter'; ctx.lineWidth = 3;
+  for (let i = 0; i < 6; i++) {
+    const a0 = hash01(i * 5 + Math.floor(f.t * 22)) * TAU, a1 = a0 + 0.9, r = 120;
+    ctx.strokeStyle = i % 2 ? '#e1f5fe' : '#40c4ff'; ctx.beginPath(); ctx.moveTo(Math.cos(a0) * 100, Math.sin(a0) * 60);
+    ctx.lineTo(Math.cos((a0 + a1) / 2) * (r + 24), Math.sin((a0 + a1) / 2) * (r * 0.62 + 14)); ctx.lineTo(Math.cos(a1) * 100, Math.sin(a1) * 60); ctx.stroke();
+  }
   ctx.restore();
+  // 내리친 뒤 번지는 충격 고리
+  if (post > 0 && post < 0.9) {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; const k = 1 - post / 0.9;
+    ctx.strokeStyle = `rgba(128,216,255,${k})`; ctx.lineWidth = 8 * k + 1; ctx.beginPath(); ctx.ellipse(f.x, f.y, 50 + post * 650, 14 + post * 90, 0, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,255,255,${k})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, f.y, 30 + post * 480, 8 + post * 60, 0, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
 }
 
 /* ---------------------------- 대분화: 적 쪽으로 불기둥이 연달아 솟음 ---------------------------- */

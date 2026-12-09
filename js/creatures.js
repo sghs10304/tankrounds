@@ -126,3 +126,34 @@ function satelliteBody(t, sc) {
   ctx.fillStyle = '#eceff1'; ctx.beginPath(); ctx.ellipse(0, -66, 22, 8, 0, Math.PI, TAU); ctx.fill();
   ctx.restore();
 }
+
+/* ---------- 묠니르 (원점 = 망치 머리 중심, 자루가 위로) ---------- */
+function mjolnirShape(glow, t) {
+  ctx.save();
+  ctx.shadowColor = '#40c4ff'; ctx.shadowBlur = 34 * glow;
+  // 자루: 가죽 감싼 막대
+  const hg = ctx.createLinearGradient(-14, 0, 14, 0); hg.addColorStop(0, '#3e2723'); hg.addColorStop(0.5, '#8d6e63'); hg.addColorStop(1, '#3e2723');
+  ctx.fillStyle = hg; ctx.fillRect(-13, -240, 26, 190);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(30,15,10,0.7)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 12; i++) { ctx.beginPath(); ctx.moveTo(-13, -62 - i * 14); ctx.lineTo(13, -76 - i * 14); ctx.stroke(); }
+  ctx.fillStyle = '#ffd54f'; ctx.fillRect(-16, -248, 32, 14); ctx.fillRect(-16, -62, 32, 10);
+  ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(0, -262, 12, 0, TAU); ctx.stroke(); // 끈 고리
+  // 머리: 금속 + 모따기 테두리
+  ctx.shadowColor = '#40c4ff'; ctx.shadowBlur = 24 * glow;
+  const g = ctx.createLinearGradient(0, -60, 0, 58); g.addColorStop(0, '#eceff1'); g.addColorStop(0.45, '#9fb2bd'); g.addColorStop(1, '#37474f');
+  ctx.fillStyle = g; rr(-105, -60, 210, 118, 16); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(-105, -60, 30, 118); ctx.fillRect(75, -60, 30, 118); // 양 끝 마구리
+  ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 4; ctx.strokeRect(-76, -50, 152, 98);
+  ctx.strokeStyle = '#18ffff'; ctx.lineWidth = 5; rr(-105, -60, 210, 118, 16); ctx.stroke();
+  // 마구리 장식과 룬 문양
+  ctx.fillStyle = '#ffd54f'; for (const sx of [-90, 90]) { ctx.beginPath(); ctx.arc(sx, -36, 4, 0, TAU); ctx.arc(sx, 34, 4, 0, TAU); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(40,60,80,0.8)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 4; i++) { const rx = -54 + i * 36; ctx.beginPath(); ctx.moveTo(rx, -30); ctx.lineTo(rx + 8, -6); ctx.lineTo(rx - 4, -6); ctx.lineTo(rx + 8, 26); ctx.stroke(); }
+  // 번개 문양(빛남)
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = `rgba(255,245,157,${0.55 + 0.35 * Math.sin((t || 0) * 12)})`;
+  ctx.beginPath(); ctx.moveTo(10, -42); ctx.lineTo(-22, 4); ctx.lineTo(0, 2); ctx.lineTo(-10, 42); ctx.lineTo(26, -10); ctx.lineTo(4, -8); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}

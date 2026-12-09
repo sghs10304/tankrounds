@@ -202,15 +202,7 @@ function updateThunderHammer(f) {
   return f.t < TH_END;
 }
 function drawMjolnir(x, y, sc, glow) { // 철퇴 머리 바닥 중앙이 (x,y)
-  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
-  ctx.shadowColor = '#fff176'; ctx.shadowBlur = 30 * glow;
-  const g = ctx.createLinearGradient(-90, 0, 90, 0); g.addColorStop(0, '#546e7a'); g.addColorStop(0.5, '#eceff1'); g.addColorStop(1, '#455a64');
-  ctx.fillStyle = g; ctx.fillRect(-90, -120, 180, 120);
-  ctx.shadowBlur = 0; ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 6; ctx.strokeRect(-90, -120, 180, 120);
-  ctx.fillStyle = '#ffd54f'; for (let i = -2; i <= 2; i++) ctx.fillRect(i * 32 - 4, -112, 8, 104);
-  ctx.fillStyle = '#6d4c41'; ctx.fillRect(-12, -520, 24, 400);
-  ctx.fillStyle = '#ffd54f'; for (let i = 0; i < 6; i++) ctx.fillRect(-14, -500 + i * 60, 28, 8);
-  ctx.restore();
+  ctx.save(); ctx.translate(x, y - 60 * sc); ctx.scale(sc, sc); mjolnirShape(glow, G.time); ctx.restore();
 }
 function drawThunderHammer(f) {
   const a = clamp((TH_END - f.t) / 0.6, 0, 1), tx = f.tx == null ? f.x : f.tx, gy = groundAt(tx);
