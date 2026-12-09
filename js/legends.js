@@ -253,7 +253,7 @@ function starShape(x, y, r, spin) {
   }
   ctx.closePath(); ctx.fill();
 }
-function drawJudgement(f) {
+function drawJudgementCore(f) {
   const c = judgeCenter(f);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -297,6 +297,60 @@ function drawJudgement(f) {
   }
   ctx.restore();
 }
+/* 별의 심판 연출 보강: 밤하늘·바닥 마법진·유성우·십자 섬광·떠오르는 빛 */
+function drawJudgement(f) {
+  const c = judgeCenter(f), post = f.t - JUDGE_HIT, pre = f.t < JUDGE_HIT;
+  const nightA = (pre ? Math.min(1, f.t / 0.5) : clamp(1 - post / 0.9, 0, 1)) * 0.5;
+  ctx.save();
+  ctx.fillStyle = `rgba(6,8,34,${nightA})`; ctx.fillRect(-3000, -3000, WW + 6000, H + 6000);
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 90; i++) { // 반짝이는 별들
+    const x = hash01(i * 3.7) * WW, y = hash01(i * 7.1) * (H * 0.62), tw = 0.5 + 0.5 * Math.sin(f.t * (2 + hash01(i) * 5) + i);
+    ctx.globalAlpha = nightA * 1.6 * tw; ctx.beginPath(); ctx.arc(x, y, 0.8 + hash01(i * 2.2) * 2, 0, TAU); ctx.fill();
+  }
+  // 바닥 마법진: 천천히 돌며 점점 밝아짐
+  const gather = clamp((f.t - 0.3) / 1.5, 0, 1), gy = f.y;
+  if (pre || post < 0.5) {
+    const ga = (pre ? gather : clamp(1 - post / 0.5, 0, 1)) * 0.85;
+    ctx.globalAlpha = ga; ctx.globalCompositeOperation = 'lighter';
+    for (const [rx, ry, sp] of [[150, 26, 1], [105, 18, -1.4]]) {
+      ctx.strokeStyle = 'rgba(179,229,252,0.9)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(f.x, gy, rx, ry, 0, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#e1f5fe';
+      for (let i = 0; i < 7; i++) { const a = f.t * sp + i * TAU / 7; ctx.beginPath(); ctx.arc(f.x + Math.cos(a) * rx, gy + Math.sin(a) * ry, 4, 0, TAU); ctx.fill(); }
+    }
+    ctx.beginPath(); // 칠각별 문양 (납작하게)
+    for (let i = 0; i < 7; i++) { const a = f.t * 0.8 + ((i * 3) % 7) * TAU / 7; const px = f.x + Math.cos(a) * 125, py = gy + Math.sin(a) * 22; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }
+    ctx.closePath(); ctx.strokeStyle = 'rgba(255,236,140,0.8)'; ctx.stroke();
+    // 마법진에서 솟는 빛줄기
+    const g = ctx.createLinearGradient(0, gy - 360 * gather, 0, gy); g.addColorStop(0, 'rgba(179,229,252,0)'); g.addColorStop(1, 'rgba(179,229,252,0.35)');
+    ctx.fillStyle = g; ctx.fillRect(f.x - 90 * gather, gy - 360 * gather, 180 * gather, 360 * gather);
+  }
+  ctx.restore();
+  drawJudgementCore(f);
+  if (pre) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const fade = clamp(1 - post / 0.9, 0, 1);
+  // 십자 섬광 (렌즈 플레어)
+  ctx.globalAlpha = fade; ctx.fillStyle = '#fffde7';
+  const L = 520 * Math.min(1, post * 6) * fade + 40;
+  ctx.beginPath(); ctx.moveTo(c.x - L, c.y); ctx.lineTo(c.x, c.y - 8); ctx.lineTo(c.x + L, c.y); ctx.lineTo(c.x, c.y + 8); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(c.x, c.y - L * 0.9); ctx.lineTo(c.x + 7, c.y); ctx.lineTo(c.x, c.y + L * 0.9); ctx.lineTo(c.x - 7, c.y); ctx.closePath(); ctx.fill();
+  // 유성우: 사선으로 줄줄이 떨어지는 별
+  for (let i = 0; i < 18; i++) {
+    const w = (post - hash01(i * 4.4) * 0.5) / 0.4; if (w < 0 || w > 1) continue;
+    const sx = hash01(i * 8.3) * WW * 0.9 - 100, x = sx + w * 480, y = -60 + w * (H * 0.9);
+    const tg = ctx.createLinearGradient(x, y, x - 150, y - 195); tg.addColorStop(0, 'rgba(255,255,255,0.95)'); tg.addColorStop(1, 'rgba(128,216,255,0)');
+    ctx.strokeStyle = tg; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 150, y - 195); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill();
+  }
+  // 바닥에서 번지는 심판의 고리와 떠오르는 빛 입자
+  ctx.strokeStyle = `rgba(255,241,118,${fade})`; ctx.lineWidth = 6 * fade + 1;
+  ctx.beginPath(); ctx.ellipse(f.x, f.y, 60 + post * 680, 14 + post * 90, 0, 0, TAU); ctx.stroke();
+  ctx.fillStyle = '#fff59d';
+  for (let i = 0; i < 36; i++) { const x = f.x + (hash01(i * 3.1) - 0.5) * 420, y = f.y - ((post * (120 + hash01(i * 6.7) * 240) + hash01(i) * 60) % 480); ctx.globalAlpha = fade * 0.8; ctx.beginPath(); ctx.arc(x, y, 2 + hash01(i * 2.3) * 3, 0, TAU); ctx.fill(); }
+  ctx.restore();
+}
+
 function updateJudgement(f) {
   for (let i = 0; i < JUDGE_STARS; i++) if (f.t >= i * 0.07 && once(f, 'ding' + i)) Sfx.pop();
   if (f.t >= 1.5 && once(f, 'charge')) Sfx.siren();
@@ -663,7 +717,7 @@ function updateExcalibur(f) {
 
 /* ---------- 대지의 거신: 땅속에서 거대한 주먹이 솟구침 ---------- */
 const TITAN_HIT = 1.0;
-function drawTitan(f) {
+function drawTitanCore(f) {
   ctx.save();
   const base = f.base;
   if (f.t < TITAN_HIT) {
@@ -696,6 +750,46 @@ function drawTitan(f) {
   }
   ctx.restore();
 }
+/* 대지의 거신 연출 보강: 떠오르는 바위·먼지·낙석·충격파 */
+function drawTitan(f) {
+  const base = f.base, w = f.t - TITAN_HIT;
+  ctx.save();
+  // 땅 울림 전: 어두운 노을빛, 떠오르는 바위 조각, 먼지
+  if (f.t < TITAN_HIT) {
+    const k = f.t / TITAN_HIT;
+    ctx.fillStyle = `rgba(25,10,0,${0.28 * k})`; ctx.fillRect(-3000, -3000, WW + 6000, H + 6000);
+    for (let i = 0; i < 16; i++) {
+      const rx = f.x + (hash01(i * 5.1) - 0.5) * 230, ry = base - k * (30 + hash01(i * 2.7) * 120) - hash01(i) * 20, sz = 6 + hash01(i * 8.8) * 10;
+      ctx.save(); ctx.translate(rx, ry); ctx.rotate(f.t * 3 + i); ctx.fillStyle = i % 3 ? '#6d4c41' : '#8d6e63';
+      ctx.beginPath(); ctx.moveTo(-sz, sz * 0.3); ctx.lineTo(-sz * 0.2, -sz); ctx.lineTo(sz, -sz * 0.2); ctx.lineTo(sz * 0.6, sz); ctx.closePath(); ctx.fill(); ctx.restore();
+    }
+    ctx.fillStyle = `rgba(160,130,100,${0.35 * k})`;
+    for (let i = 0; i < 10; i++) { const dx = (hash01(i * 3.3) - 0.5) * 300; ctx.beginPath(); ctx.arc(f.x + dx, base + 6, 22 + 14 * Math.sin(f.t * 6 + i), 0, TAU); ctx.fill(); }
+  }
+  ctx.restore();
+  drawTitanCore(f);
+  if (w < 0) return;
+  ctx.save();
+  const fade = clamp(1 - w / 1.0, 0, 1);
+  // 거대한 먼지 기둥과 충격파
+  ctx.fillStyle = `rgba(150,120,90,${0.55 * fade})`;
+  for (let i = 0; i < 14; i++) { const side = i % 2 ? 1 : -1, d = Math.min(1, w * 3) * (30 + i * 16) * side; ctx.beginPath(); ctx.arc(f.x + d, base - Math.min(1, w * 2.5) * (10 + (i % 5) * 18), 24 + (i % 4) * 8 + w * 28, 0, TAU); ctx.fill(); }
+  ctx.strokeStyle = `rgba(255,213,150,${0.8 * fade})`; ctx.lineWidth = 7 * fade + 1;
+  ctx.beginPath(); ctx.ellipse(f.x, base, 40 + w * 620, 12 + w * 80, 0, 0, TAU); ctx.stroke();
+  // 날아올랐다 떨어지는 낙석
+  for (let i = 0; i < 22; i++) {
+    const vx = (hash01(i * 4.9) - 0.5) * 760, vy = -(380 + hash01(i * 6.3) * 520), x = f.x + vx * w, y = base + vy * w + 1300 * w * w;
+    if (y > base + 6 || w > 1.15) continue;
+    const sz = 7 + hash01(i * 2.9) * 12;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(w * 8 + i); ctx.fillStyle = i % 2 ? '#5d4037' : '#a1887f'; ctx.strokeStyle = '#2b1b14'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-sz, sz * 0.4); ctx.lineTo(-sz * 0.3, -sz); ctx.lineTo(sz, -sz * 0.3); ctx.lineTo(sz * 0.5, sz); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+  }
+  // 용암빛 균열
+  ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,145,0,${0.8 * fade})`; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  for (let i = -3; i <= 3; i++) { const ex = f.x + i * 52 * Math.min(1, w * 3); ctx.beginPath(); ctx.moveTo(f.x + i * 6, base); ctx.lineTo(ex, base + 4 + (i % 2) * 6); ctx.stroke(); }
+  ctx.restore();
+}
+
 function updateTitan(f) {
   if (f.t < TITAN_HIT) {
     G.shake = Math.max(G.shake, 3 + f.t * 9);

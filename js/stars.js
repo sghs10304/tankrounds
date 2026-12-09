@@ -157,7 +157,7 @@ STAR_ART.titan = {
     for (const side of star === 3 ? [-1, 1] : [1]) {
       const x = f.x + side * 205;
       ctx.save(); ctx.translate(x, f.base); ctx.scale(0.62 * side, 0.62); ctx.translate(-f.x, -f.base);
-      drawTitan({ x: f.x, base: f.base, t: TITAN_HIT + w });
+      drawTitanCore({ x: f.x, base: f.base, t: TITAN_HIT + w });
       ctx.restore();
     }
   }
