@@ -352,7 +352,8 @@ function P(x, y, vx, vy, o) {
 }
 function burst(x, y, n, o) {
   const { colors, speed = 300, life = 0.8, size = 3, grav = 1, spread = TAU, dir = -Math.PI / 2, ground = false, kind = 'dot', grow = 0, drag = 0 } = o;
-  for (let i = 0; i < n; i++) {
+  const cnt = fxN(n);
+  for (let i = 0; i < cnt; i++) {
     const a = dir + fxRand(-spread / 2, spread / 2), sp = fxRand(0.25, 1) * speed;
     P(x, y, Math.cos(a) * sp, Math.sin(a) * sp, {
       life: fxRand(life * 0.6, life), size: fxRand(size * 0.6, size * 1.4),
@@ -367,7 +368,7 @@ function blastFX(x, y, radius, raise) {
   burst(x, y, 10, { colors: FIRE_COLORS, speed: 300, life: 0.45, size: 4, grav: 0.3 });
   burst(x, y, 10 + radius * 0.25, { colors: ['#ffe082', '#ffb300', '#ff7043', '#ffffff'], speed: 330 + radius * 5, life: 0.9, size: 2.4, grav: 1, ground: true, kind: 'spark' });
   burst(x, y, 10 + radius * 0.3, { colors: getDirtColors(), speed: 260 + radius * 3, life: 1.0, size: 3.6, grav: 1, ground: true, spread: 2.8, kind: 'debris' });
-  for (let i = 0; i < 5 + radius / 10; i++)
+  for (let i = 0, nd = fxN(5 + radius / 10); i < nd; i++)
     P(x + fxRand(-radius, radius) * 0.5, y + fxRand(-radius, radius) * 0.3, fxRand(-100, 100), fxRand(-140, -20),
       { life: fxRand(1.1, 1.7), size: fxRand(10, 18), grow: fxRand(16, 26), color: Math.random() < 0.5 ? '#8b6b4a' : '#6e5238', grav: -0.05, drag: 1.4, kind: 'dust' });
   G.shake = Math.max(G.shake, 7 + radius * 0.3);
@@ -2427,12 +2428,12 @@ function drawCards() {
 function draw() {
   ctx.clearRect(0, 0, W, H);
   ctx.save();
-  if (G.shake > 0) ctx.translate(fxRand(-1, 1) * G.shake, fxRand(-1, 1) * G.shake);
+  if (G.shake > 0) ctx.translate(fxRand(-1, 1) * G.shake * FX_SHAKE[fxLv], fxRand(-1, 1) * G.shake * FX_SHAKE[fxLv]);
   drawWorld();
   ctx.restore();
   drawNukeWarning();
   drawNukeFx();
-  if (G.screenFlash > 0.01) { ctx.fillStyle = `rgba(255,250,235,${G.screenFlash})`; ctx.fillRect(0, 0, W, H); }
+  if (G.screenFlash > 0.01) { ctx.fillStyle = `rgba(255,250,235,${G.screenFlash * FX_FLASH[fxLv]})`; ctx.fillRect(0, 0, W, H); }
   drawCameraUI();
   if (G.round > 0) { drawHUD(); drawChipTip(); }
   if (G.state !== 'title') drawEmotes();

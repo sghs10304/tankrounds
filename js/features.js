@@ -590,6 +590,7 @@ function menuClick(x, y) {
   }
   if (G.menuPage === 'codex' && codexClick(x, y)) return;
   if (godButtonAt(x, y)) { openGod(); return; }
+  if (!G.menuPage && fxChipAt(x, y)) { cycleFx(); Sfx.cardMove(); return; }
   if (!G.menuPage && xmasChipAt(x, y)) { toggleXmas(); Sfx.cardMove(); return; }
   const tab = hubTabAt(x, y);
   if (tab) { openHub(tab); return; }
@@ -1012,6 +1013,7 @@ function drawTitle() {
   drawPresenceWidget();
   drawGodButton();
   drawXmasChip();
+  drawFxChip();
   if (xmas) {
     drawSnow(26, 0.5, 52, 500);
     ctx.fillStyle = 'rgba(10,11,36,0.85)'; rr(146, 802, 400, 26, 13); ctx.fill(); // 눈 위에서도 안내 글이 보이게

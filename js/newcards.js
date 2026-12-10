@@ -248,7 +248,7 @@ function drawJets(f) {
   for (let i = 0; i < 3; i++) {
     const jx = jetX(f, i), jy = jetY(f, i);
     ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    for (let c = 1; c <= 16; c++) { const tx = jx - f.dir * (c * 34 + 40), r = 5 + c * 1.5; ctx.globalAlpha = 0.5 * (1 - c / 17); ctx.beginPath(); ctx.arc(tx, jy + Math.sin(c * 1.7 + i) * 3, r, 0, TAU); ctx.fill(); }
+    for (let c = 1; c <= fxN(16); c++) { const tx = jx - f.dir * (c * 34 + 40), r = 5 + c * 1.5; ctx.globalAlpha = 0.5 * (1 - c / 17); ctx.beginPath(); ctx.arc(tx, jy + Math.sin(c * 1.7 + i) * 3, r, 0, TAU); ctx.fill(); }
     ctx.globalAlpha = 1;
   }
   for (let i = 0; i < 3; i++) drawJetShape(jetX(f, i), jetY(f, i), f.dir, 1.25);
@@ -306,7 +306,7 @@ function drawThor(f) {
   // 먹구름과 어두워진 하늘
   ctx.fillStyle = `rgba(8,14,40,${0.5 * sky})`; ctx.fillRect(-3000, -3000, WW + 6000, H + 6000);
   ctx.fillStyle = `rgba(38,50,82,${0.85 * sky})`;
-  for (let i = 0; i < 16; i++) { const cx = f.x - 640 + i * 85, cy = 34 + Math.sin(f.t * 1.6 + i) * 10 + (i % 3) * 16; ctx.beginPath(); ctx.arc(cx, cy, 70 + (i % 4) * 14, 0, TAU); ctx.fill(); }
+  for (let i = 0; i < fxN(16); i++) { const cx = f.x - 640 + i * 85, cy = 34 + Math.sin(f.t * 1.6 + i) * 10 + (i % 3) * 16; ctx.beginPath(); ctx.arc(cx, cy, 70 + (i % 4) * 14, 0, TAU); ctx.fill(); }
   // 구름 속 번쩍임
   if (Math.sin(f.t * 17) > 0.6) { ctx.fillStyle = `rgba(160,220,255,${0.22 * sky})`; ctx.fillRect(f.x - 600, 0, 1200, 150); }
   // 낙하 궤적의 전기

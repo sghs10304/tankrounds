@@ -184,7 +184,7 @@ function drawDragon(f) {
     ctx.fillStyle = `rgba(255,61,0,${0.08 + 0.2 * k})`; ctx.beginPath(); ctx.ellipse(f.x, gy, reach * (0.4 + 0.6 * k), 20, 0, 0, TAU); ctx.fill();
     // 용 지나간 하늘의 화염 꼬리
     ctx.globalCompositeOperation = 'lighter';
-    for (let i = 1; i <= 30; i++) {
+    for (let i = 1; i <= fxN(30); i++) {
       const tt = f.t - i * 0.03; if (tt < 0) break;
       const q = dragonPoint(f, tt), r = 36 - i * 0.9 + hash01(i * 3.7) * 8;
       if (r <= 0) continue;
@@ -214,7 +214,7 @@ function drawDragon(f) {
   }
   // 위로 솟는 불티
   ctx.fillStyle = '#ffcc80';
-  for (let i = 0; i < 44; i++) { const a = hash01(i * 4.7), x = f.x + (a - 0.5) * reach * 1.6, y = f.y - ((post * (160 + hash01(i * 9.1) * 260) + hash01(i * 2.9) * 80) % 520); ctx.globalAlpha = fade * (0.9 - (f.y - y) / 700); ctx.beginPath(); ctx.arc(x + Math.sin(post * 8 + i) * 14, y, 2 + hash01(i) * 3.5, 0, TAU); ctx.fill(); }
+  for (let i = 0; i < fxN(44); i++) { const a = hash01(i * 4.7), x = f.x + (a - 0.5) * reach * 1.6, y = f.y - ((post * (160 + hash01(i * 9.1) * 260) + hash01(i * 2.9) * 80) % 520); ctx.globalAlpha = fade * (0.9 - (f.y - y) / 700); ctx.beginPath(); ctx.arc(x + Math.sin(post * 8 + i) * 14, y, 2 + hash01(i) * 3.5, 0, TAU); ctx.fill(); }
   ctx.restore();
 }
 
@@ -304,7 +304,7 @@ function drawJudgement(f) {
   ctx.save();
   ctx.fillStyle = `rgba(6,8,34,${nightA})`; ctx.fillRect(-3000, -3000, WW + 6000, H + 6000);
   ctx.fillStyle = '#fff';
-  for (let i = 0; i < 90; i++) { // 반짝이는 별들
+  for (let i = 0; i < fxN(90); i++) { // 반짝이는 별들
     const x = hash01(i * 3.7) * WW, y = hash01(i * 7.1) * (H * 0.62), tw = 0.5 + 0.5 * Math.sin(f.t * (2 + hash01(i) * 5) + i);
     ctx.globalAlpha = nightA * 1.6 * tw; ctx.beginPath(); ctx.arc(x, y, 0.8 + hash01(i * 2.2) * 2, 0, TAU); ctx.fill();
   }
@@ -347,7 +347,7 @@ function drawJudgement(f) {
   ctx.strokeStyle = `rgba(255,241,118,${fade})`; ctx.lineWidth = 6 * fade + 1;
   ctx.beginPath(); ctx.ellipse(f.x, f.y, 60 + post * 680, 14 + post * 90, 0, 0, TAU); ctx.stroke();
   ctx.fillStyle = '#fff59d';
-  for (let i = 0; i < 36; i++) { const x = f.x + (hash01(i * 3.1) - 0.5) * 420, y = f.y - ((post * (120 + hash01(i * 6.7) * 240) + hash01(i) * 60) % 480); ctx.globalAlpha = fade * 0.8; ctx.beginPath(); ctx.arc(x, y, 2 + hash01(i * 2.3) * 3, 0, TAU); ctx.fill(); }
+  for (let i = 0; i < fxN(36); i++) { const x = f.x + (hash01(i * 3.1) - 0.5) * 420, y = f.y - ((post * (120 + hash01(i * 6.7) * 240) + hash01(i) * 60) % 480); ctx.globalAlpha = fade * 0.8; ctx.beginPath(); ctx.arc(x, y, 2 + hash01(i * 2.3) * 3, 0, TAU); ctx.fill(); }
   ctx.restore();
 }
 
@@ -486,7 +486,7 @@ function drawWhale(f) {
   // 낙하 궤적: 물보라·거품
   if (f.t < WHALE_HIT + 0.2) {
     ctx.globalCompositeOperation = 'lighter';
-    for (let j = 1; j <= 16; j++) {
+    for (let j = 1; j <= fxN(16); j++) {
       const q = k - j * 0.028; if (q <= 0) break;
       const x = f.x + f.dir * (hash01(j * 3.3) - 0.5) * 140 + Math.sin(f.t * 9 + j) * 14, y = wy(q) - 30 + (hash01(j * 7.1) - 0.5) * 90;
       ctx.fillStyle = `rgba(179,229,252,${0.55 * (1 - j / 17)})`; ctx.beginPath(); ctx.arc(x, y, 18 - j * 0.8, 0, TAU); ctx.fill();
@@ -510,7 +510,7 @@ function drawWhale(f) {
   // 낙하 중 비
   if (f.t < WHALE_HIT) {
     ctx.strokeStyle = 'rgba(179,229,252,0.55)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 40; i++) { const x = f.x - 320 + hash01(i * 2.3) * 640, y = ((f.t * 900 + hash01(i * 5.9) * 900) % 900); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 26); ctx.stroke(); }
+    for (let i = 0; i < fxN(40); i++) { const x = f.x - 320 + hash01(i * 2.3) * 640, y = ((f.t * 900 + hash01(i * 5.9) * 900) % 900); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 26); ctx.stroke(); }
   }
   ctx.restore();
   if (f.t < WHALE_HIT) return;
@@ -541,7 +541,7 @@ function drawWhale(f) {
   }
   // 후두둑 떨어지는 물방울
   ctx.globalAlpha = fade; ctx.fillStyle = 'rgba(179,229,252,0.9)';
-  for (let i = 0; i < 36; i++) { const a = hash01(i * 4.1) * Math.PI, sp = 300 + hash01(i * 8.3) * 420, tt = post, x = f.x + Math.cos(a) * sp * tt * (i % 2 ? 1 : -1), y = gy - Math.sin(a) * sp * tt * 1.4 + 900 * tt * tt; ctx.beginPath(); ctx.arc(x, Math.min(y, gy + 6), 4 + hash01(i) * 4, 0, TAU); ctx.fill(); }
+  for (let i = 0; i < fxN(36); i++) { const a = hash01(i * 4.1) * Math.PI, sp = 300 + hash01(i * 8.3) * 420, tt = post, x = f.x + Math.cos(a) * sp * tt * (i % 2 ? 1 : -1), y = gy - Math.sin(a) * sp * tt * 1.4 + 900 * tt * tt; ctx.beginPath(); ctx.arc(x, Math.min(y, gy + 6), 4 + hash01(i) * 4, 0, TAU); ctx.fill(); }
   // 양옆으로 달리는 해일 (거품 포함)
   const reach = post * 520;
   for (const side of [-1, 1]) {
@@ -758,7 +758,7 @@ function drawTitan(f) {
   if (f.t < TITAN_HIT) {
     const k = f.t / TITAN_HIT;
     ctx.fillStyle = `rgba(25,10,0,${0.28 * k})`; ctx.fillRect(-3000, -3000, WW + 6000, H + 6000);
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < fxN(16); i++) {
       const rx = f.x + (hash01(i * 5.1) - 0.5) * 230, ry = base - k * (30 + hash01(i * 2.7) * 120) - hash01(i) * 20, sz = 6 + hash01(i * 8.8) * 10;
       ctx.save(); ctx.translate(rx, ry); ctx.rotate(f.t * 3 + i); ctx.fillStyle = i % 3 ? '#6d4c41' : '#8d6e63';
       ctx.beginPath(); ctx.moveTo(-sz, sz * 0.3); ctx.lineTo(-sz * 0.2, -sz); ctx.lineTo(sz, -sz * 0.2); ctx.lineTo(sz * 0.6, sz); ctx.closePath(); ctx.fill(); ctx.restore();
@@ -777,7 +777,7 @@ function drawTitan(f) {
   ctx.strokeStyle = `rgba(255,213,150,${0.8 * fade})`; ctx.lineWidth = 7 * fade + 1;
   ctx.beginPath(); ctx.ellipse(f.x, base, 40 + w * 620, 12 + w * 80, 0, 0, TAU); ctx.stroke();
   // 날아올랐다 떨어지는 낙석
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < fxN(22); i++) {
     const vx = (hash01(i * 4.9) - 0.5) * 760, vy = -(380 + hash01(i * 6.3) * 520), x = f.x + vx * w, y = base + vy * w + 1300 * w * w;
     if (y > base + 6 || w > 1.15) continue;
     const sz = 7 + hash01(i * 2.9) * 12;

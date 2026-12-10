@@ -59,7 +59,7 @@ function getSnowGround() {
 
 function drawSnow(count, alpha, speed, seed) {
   ctx.fillStyle = '#fff';
-  for (let i = 0; i < count; i++) {
+  for (let i = 0, nc = fxN(count); i < nc; i++) {
     const n = i + seed, size = 1.2 + hash01(n + 3) * 2.8;
     const y = (hash01(n * 7) * H + G.time * speed * (0.5 + size * 0.28)) % (H + 20) - 10;
     const x = (hash01(n * 13) * W + Math.sin(G.time * 0.8 + i) * 22 + W) % W;
