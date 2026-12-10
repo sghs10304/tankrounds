@@ -176,7 +176,7 @@ const CORES = {
   gambler: { lv: 30, icon: '🎲', name: '승부사', desc: '퍼펙트 피해 +45% (기본 +25%) · 퍼펙트가 아니면 -7%', apply() {} }
 };
 const coreUnlocked = id => !!CORES[id] && (godOn() || myLevel() >= CORES[id].lv);
-const coresActive = p => G.coresOn && p.core && p.core !== 'none';
+const coresActive = p => G.coresOn && !G.classic && p.core && p.core !== 'none';
 function applyCore(s, p) { if (coresActive(p)) CORES[p.core].apply(s, p); }
 // 승부사 코어의 발사 배율
 function perfectBonus(p, perfect) {
@@ -504,11 +504,11 @@ function setupLoadouts() {
 function openLoadout() {
   refreshLive();
   sendLoadout();
-  if (Net.active && Net.isHost) Net.send({ type: 'coreOpt', on: G.coresOn, cards: disabledCards }, 1);
+  if (Net.active && Net.isHost) Net.send({ type: 'coreOpt', on: G.coresOn, classic: !!G.classic, cards: disabledCards }, 1);
 }
 
 function cycleCore(id) {
-  if (G.state !== 'vote' || G.vote.started || !G.coresOn) return;
+  if (G.state !== 'vote' || G.vote.started || !G.coresOn || G.classic) return;
   const list = coreChoices(id), p = players[id];
   p.core = list[(list.indexOf(p.core) + 1) % list.length];
   if (!Net.active && id !== 0) localCores[id] = p.core;
@@ -519,16 +519,25 @@ function toggleCores() {
   if (G.state !== 'vote' || G.vote.started || (Net.active && !Net.isHost)) return;
   G.coresOn = !G.coresOn;
   Profile.coresOn = G.coresOn; saveProfile();
-  if (Net.active) Net.send({ type: 'coreOpt', on: G.coresOn, cards: disabledCards }, 1);
+  if (Net.active) Net.send({ type: 'coreOpt', on: G.coresOn, classic: !!G.classic, cards: disabledCards }, 1);
   Sfx.cardPick();
 }
 
+function toggleClassic() {
+  if (G.state !== 'vote' || G.vote.started || (Net.active && !Net.isHost) || G.exp) return;
+  G.classic = !G.classic;
+  if (Net.active) Net.send({ type: 'coreOpt', on: G.coresOn, classic: !!G.classic, cards: disabledCards }, 1);
+  Sfx.cardPick();
+}
+const CLASSIC_TOGGLE = { x: W / 2 + 20, y: 818, w: 380, h: 50 };
 const CORE_CHIP = { y: 686, w: 350, h: 62, step: 370 };
-const CORE_TOGGLE = { x: W / 2 - 190, y: 818, w: 380, h: 50 };
+const CORE_TOGGLE = { x: W / 2 - 400, y: 818, w: 380, h: 50 };
 function coreChipX(i, n) { return W / 2 + (i - (n - 1) / 2) * CORE_CHIP.step - CORE_CHIP.w / 2; }
 function coreClick(x, y) {
   const b = CORE_TOGGLE;
   if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) { toggleCores(); return true; }
+  const cb = CLASSIC_TOGGLE;
+  if (x >= cb.x && x <= cb.x + cb.w && y >= cb.y && y <= cb.y + cb.h) { toggleClassic(); return true; }
   const ids = corePickers();
   for (let i = 0; i < ids.length; i++) {
     const cx = coreChipX(i, ids.length);
@@ -540,7 +549,7 @@ function drawCoreSelect() {
   const ids = corePickers();
   ctx.save();
   ctx.textAlign = 'center';
-  if (G.coresOn) {
+  if (G.coresOn && !G.classic) {
     ids.forEach((id, i) => {
       const p = players[id], c = CORES[p.core || 'none'], x = coreChipX(i, ids.length);
       ctx.fillStyle = '#171b45'; rr(x, CORE_CHIP.y, CORE_CHIP.w, CORE_CHIP.h, 16); ctx.fill();
@@ -551,7 +560,7 @@ function drawCoreSelect() {
       ctx.fillText(c.desc, x + CORE_CHIP.w / 2, CORE_CHIP.y + 49, CORE_CHIP.w - 16);
     });
     // AI 의 코어도 공개
-    if (aiOn()) {
+    if (aiOn() && !G.classic) {
       const c = CORES[players[AI_ID].core];
       ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = '#9aa0c8';
       ctx.fillText(`AI 코어: ${c.icon} ${c.name}`, W / 2, CORE_CHIP.y + CORE_CHIP.h + 22);
@@ -561,9 +570,15 @@ function drawCoreSelect() {
   ctx.fillStyle = G.coresOn ? '#12513a' : '#3a2230'; rr(b.x, b.y, b.w, b.h, 25); ctx.fill();
   ctx.strokeStyle = G.coresOn ? '#69f0ae' : '#ff8a80'; ctx.lineWidth = 2.5; ctx.stroke();
   ctx.font = `900 20px ${FONT}`; ctx.fillStyle = '#fff';
-  ctx.fillText(`🧩 전술 코어: ${G.coresOn ? '켜짐' : '꺼짐'}${canToggle ? ' (눌러서 변경)' : ' (방장 설정)'}`, W / 2, b.y + 32);
+  ctx.fillText(`🧩 전술 코어: ${G.coresOn ? '켜짐' : '꺼짐'}${canToggle ? ' (눌러서 변경)' : ' (방장 설정)'}`, b.x + b.w / 2, b.y + 32, b.w - 16);
   ctx.font = `15px ${FONT}`; ctx.fillStyle = '#9aa0c8';
-  ctx.fillText(G.coresOn ? '투표하기 전에 코어를 골라 주세요 · 코어 칸 클릭(또는 C 키)으로 바꾸기 · K: 켜기/끄기' : 'K 키로도 켜고 끌 수 있어요', W / 2, 892);
+  const k = CLASSIC_TOGGLE;
+  ctx.fillStyle = G.classic ? '#4a3a12' : '#232850'; rr(k.x, k.y, k.w, k.h, 25); ctx.fill();
+  ctx.strokeStyle = G.classic ? '#ffd54f' : '#6f78b8'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.font = `900 20px ${FONT}`; ctx.fillStyle = '#fff';
+  ctx.fillText(`🎯 클래식(카드 없음): ${G.classic ? '켜짐' : '꺼짐'}${canToggle ? '' : ' (방장 설정)'}`, W / 2 + 210, k.y + 32, k.w - 16);
+  ctx.font = `15px ${FONT}`; ctx.fillStyle = '#9aa0c8';
+  ctx.fillText(G.classic ? '카드·코어·상자 없이 순수 포격전 · L 키로도 변경' : G.coresOn ? '투표하기 전에 코어를 골라 주세요 · 코어 칸 클릭(또는 C 키)으로 바꾸기 · K: 켜기/끄기' : 'K 키로 코어 켜기 · L 키로 클래식', W / 2, 892);
   ctx.restore();
 }
 // 전투 화면에서 장착한 코어 표시

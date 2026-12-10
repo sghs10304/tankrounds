@@ -173,6 +173,7 @@ function drawChoices(p, boost = false) {
 }
 
 function buildStats(p) {
+  if (G.classic) return computeStats([]);
   const s = computeStats(p.cards);
   applyAwaken(s, p.cards);
   applyCore(s, p);
@@ -194,6 +195,7 @@ const RULE_DEFS = {
 };
 
 function pickRule(round) {
+  if (G.classic) return null;
   if (round % 2 !== 0) return null;
   const ids = Object.keys(RULE_DEFS);
   return ids[(RNG.next() * ids.length) | 0];

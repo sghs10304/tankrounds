@@ -26,7 +26,7 @@ function makePlayer(i) {
 let players = [makePlayer(0), makePlayer(1)];
 
 const G = {
-  coresOn: true,
+  coresOn: true, classic: false,
   mode: '1v1', // '1v1', '2v2', 'ffa4'
   state: 'title', stateT: 0, time: 0, timeScale: 1,
   round: 0, turn: 0, turnCount: 0, nextFirst: 0, wind: 0,
@@ -182,12 +182,13 @@ function setupField() {
   players.forEach((p, idx) => { p.x = spawnXs[idx]; });
   resetPlayersForRound();
   const gimmicks = generateSkyGimmicksData();
-  G.crates = gimmicks.crates; G.portals = gimmicks.portals;
+  G.crates = G.classic ? [] : gimmicks.crates; G.portals = G.classic ? [] : gimmicks.portals;
   updateCamera(0, true);
 }
 
 function startMatch(mode = '1v1') {
   G.exp = null; // 원정 모드는 expStart 가 다시 켬
+  G.classic = false; // 클래식 모드는 투표 화면에서 켠다
   syncCards();
   G.challenge = takeChallenge();
   G.mode = mode;
@@ -226,7 +227,7 @@ function startRound() {
   const wind = Math.round(rand(-MAX_WIND, MAX_WIND) * 10) / 10;
   if (Net.active && Net.isHost) {
     Net.send({
-      type: 'roundSetup', coresOn: G.coresOn, mode: G.mode, rule: G.rule, seed, biome: G.biome, round: G.round, nextFirst: G.nextFirst, turn: G.nextFirst, wind,
+      type: 'roundSetup', coresOn: G.coresOn, classic: !!G.classic, mode: G.mode, rule: G.rule, seed, biome: G.biome, round: G.round, nextFirst: G.nextFirst, turn: G.nextFirst, wind,
       steel: Terrain.steel, terrainTop: Array.from(Terrain.top), px: players.map(p => p.x), crates: G.crates, portals: G.portals
     }, 1);
   }
@@ -326,10 +327,10 @@ function beginTurn(i, forcedWind = null, forcedSeed = null) {
     if (pz.turnsLeft <= 0) G.poisons.splice(idx, 1);
   }
 
-  dropBarrels();
+  if (!G.classic) dropBarrels();
   applySuddenDeath();
 
-  if (G.crates.length === 0) {
+  if (G.crates.length === 0 && !G.classic) {
     const g = generateSkyGimmicksData();
     G.crates = g.crates;
   }
@@ -1415,6 +1416,8 @@ function update(raw) {
             break;
           }
         }
+        // 클래식 모드: 카드 없이 바로 다음 라운드 (참가자는 호스트 신호 대기)
+        if (G.classic) { G.cardQueue = []; if (!Net.active || Net.isHost) startRound(); break; }
         // 무승부(G.winner === -1)이거나 매치가 아직 안 끝났으면 카드 선택창 오픈!
         openCards();
       }

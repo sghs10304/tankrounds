@@ -424,6 +424,7 @@ const Net = {
         G.turnCount = 0;
         G.nextFirst = msg.nextFirst;
         if (typeof msg.coresOn === 'boolean') G.coresOn = msg.coresOn;
+        G.classic = !!msg.classic;
         applyRule(msg.rule);
         setWorld(worldWidthFor(G.mode, G.round));
         if (msg.biome) setBiome(msg.biome);
@@ -529,7 +530,7 @@ const Net = {
       }
       case 'coreOpt': {
         if (!this.isHost && msg.sender === this.hostId) {
-          G.coresOn = !!msg.on;
+          G.coresOn = !!msg.on; G.classic = !!msg.classic;
           if (Array.isArray(msg.cards)) { this.hostCards = msg.cards; syncCards(); }
         }
         break;

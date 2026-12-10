@@ -109,6 +109,7 @@ function startOpeningDraft() {
 function voteKey(code) {
   if (code === 'Escape' && !Net.active) { backToMenu(); return; }
   if (code === 'KeyK') { toggleCores(); return; }
+  if (code === 'KeyL') { toggleClassic(); return; }
   if (code === 'KeyC') { cycleCore(Net.active ? Net.myId : currentVoter() ?? 0); return; }
   const num = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[code];
   if (num !== undefined) { castVote(num); return; }
