@@ -358,24 +358,73 @@ function updateEruption(f) {
   return f.t < ERUPT_START + ERUPT_N * ERUPT_GAP + 0.5;
 }
 function drawEruption(f) {
+  const END = ERUPT_START + ERUPT_N * ERUPT_GAP + 0.5;
+  const nb = fxN(6);
   ctx.save();
+  // 1) 지면 균열·용암 웅덩이 (예고 + 여운)
+  ctx.globalCompositeOperation = 'lighter';
+  const prep = clamp(f.t / ERUPT_START, 0, 1);
+  for (let i = 0; i < ERUPT_N; i++) {
+    const age = f.t - ERUPT_START - i * ERUPT_GAP;
+    const x = pillarX(f, i), gy = (f.ys && f.ys[i]) || groundAt(x);
+    const pulse = 0.55 + 0.45 * Math.sin(f.t * 26 + i * 1.7);
+    if (age < 0) {
+      ctx.strokeStyle = `rgba(255,${110 + (pulse * 90) | 0},20,${0.75 * prep})`; ctx.lineWidth = 3 + prep * 2; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(x - 46, gy + 2);
+      for (let k = 1; k <= 6; k++) ctx.lineTo(x - 46 + k * 15.3, gy + 2 + (hash01(i * 11 + k) - 0.5) * 12);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255,90,20,${(0.18 + 0.22 * pulse) * prep})`;
+      ctx.beginPath(); ctx.ellipse(x, gy, 40, 9, 0, 0, TAU); ctx.fill();
+    } else {
+      const pool = clamp((END - f.t) / 0.7, 0, 1) * (0.55 + 0.25 * pulse);
+      const g = ctx.createRadialGradient(x, gy, 4, x, gy, 74);
+      g.addColorStop(0, `rgba(255,230,140,${pool})`); g.addColorStop(0.45, `rgba(255,110,20,${pool * 0.7})`); g.addColorStop(1, 'rgba(255,60,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, gy, 74, 17, 0, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // 2) 기둥 위쪽에 퍼지는 검은 연기
+  for (let i = 0; i < ERUPT_N; i++) {
+    const age = f.t - ERUPT_START - i * ERUPT_GAP;
+    if (age < 0.1 || age > 1.1) continue;
+    const x = pillarX(f, i), gy = (f.ys && f.ys[i]) || groundAt(x), tall = 330 + (i % 3) * 70;
+    for (let k = 0; k < 4; k++) {
+      const u = age - 0.1 + k * 0.04, r = 26 + u * 70 + k * 7;
+      ctx.fillStyle = `rgba(${48 + k * 6},${28 + k * 4},${22},${clamp(0.5 - age * 0.38, 0, 0.5)})`;
+      ctx.beginPath(); ctx.arc(x + (hash01(i * 5 + k) - 0.5) * 60 + f.dir * age * 36, gy - tall * 0.8 - u * 90 - k * 14, r, 0, TAU); ctx.fill();
+    }
+  }
+  // 3) 불기둥 본체 + 화산탄
   ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < ERUPT_N; i++) {
     const age = f.t - ERUPT_START - i * ERUPT_GAP;
-    const x = pillarX(f, i);
-    if (age < 0) {
-      ctx.fillStyle = `rgba(255,87,34,${0.25 + 0.2 * Math.sin(f.t * 28 + i)})`;
-      ctx.beginPath(); ctx.ellipse(x, groundAt(x), 34, 8, 0, 0, TAU); ctx.fill();
-      continue;
-    }
-    if (age > 0.6) continue;
-    const y = (f.ys && f.ys[i]) || groundAt(x), rise = Math.min(1, age / 0.12), tall = (330 + (i % 3) * 70) * rise;
-    ctx.globalAlpha = clamp((0.6 - age) / 0.3, 0, 1);
-    for (const [w, col] of [[96, 'rgba(255,61,0,0.45)'], [56, 'rgba(255,145,0,0.7)'], [22, 'rgba(255,245,180,0.95)']]) {
+    if (age < 0 || age > 0.6) continue;
+    const x = pillarX(f, i), y = (f.ys && f.ys[i]) || groundAt(x);
+    const rise = 1 - (1 - Math.min(1, age / 0.14)) ** 2, tall = (330 + (i % 3) * 70) * rise;
+    const fade = clamp((0.6 - age) / 0.3, 0, 1);
+    ctx.globalAlpha = fade;
+    for (const [w, col] of [[104, 'rgba(255,61,0,0.42)'], [62, 'rgba(255,128,0,0.7)'], [28, 'rgba(255,240,170,0.95)']]) {
+      const sway = k => Math.sin(f.t * (31 + k * 3) + i * 2 + k) * w * 0.14;
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w / 2, y + 20);
-      ctx.quadraticCurveTo(x - w * 0.25 + Math.sin(f.t * 33 + i) * 12, y - tall * 0.6, x, y - tall);
-      ctx.quadraticCurveTo(x + w * 0.25 + Math.sin(f.t * 29 + i) * 12, y - tall * 0.6, x + w / 2, y + 20);
-      ctx.fill();
+      for (let k = 1; k <= 6; k++) { const u = k / 6; ctx.lineTo(x - (w / 2) * (1 - u * u * 0.85) + sway(k), y + 20 - (tall + 20) * u); }
+      ctx.lineTo(x + sway(7), y - tall - 24 - Math.sin(f.t * 40 + i) * 12);
+      for (let k = 6; k >= 1; k--) { const u = k / 6; ctx.lineTo(x + (w / 2) * (1 - u * u * 0.85) + sway(k + 3), y + 20 - (tall + 20) * u); }
+      ctx.lineTo(x + w / 2, y + 20); ctx.fill();
+    }
+    // 밑동 충격 번쩍
+    if (age < 0.18) {
+      ctx.fillStyle = `rgba(255,236,170,${(1 - age / 0.18) * 0.8})`;
+      ctx.beginPath(); ctx.ellipse(x, y, 40 + age * 260, 12 + age * 60, 0, 0, TAU); ctx.fill();
+    }
+    // 화산탄: 포물선으로 튀어 오르며 꼬리를 남긴다
+    for (let j = 0; j < nb; j++) {
+      const sd = i * 13 + j, vx = (hash01(sd) - 0.5) * 420, vy = -(520 + hash01(sd + 3) * 420);
+      for (let k = 4; k >= 0; k--) {
+        const q = Math.max(0, age - k * 0.025);
+        const bx = x + vx * q, by = y - 10 + vy * q + 1100 * q * q;
+        ctx.fillStyle = k ? `rgba(255,${100 + k * 18},20,${0.5 - k * 0.09})` : '#fff2a8';
+        ctx.beginPath(); ctx.arc(bx, by, (k ? 6 - k : 7), 0, TAU); ctx.fill();
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -409,27 +458,83 @@ function updateMissiles(f) {
   }
   return f.t < (MISSILE_N - 1) * MISSILE_GAP + MISSILE_FLY + 0.35;
 }
+function missileShape(x, y, ang, sc, col, flick) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(sc, sc);
+  // 배기 불꽃
+  ctx.globalCompositeOperation = 'lighter';
+  const fl = 20 + flick * 10;
+  ctx.fillStyle = 'rgba(255,120,20,0.8)'; ctx.beginPath(); ctx.moveTo(-14, -4.5); ctx.lineTo(-14 - fl, 0); ctx.lineTo(-14, 4.5); ctx.fill();
+  ctx.fillStyle = 'rgba(255,245,180,0.95)'; ctx.beginPath(); ctx.moveTo(-14, -2.4); ctx.lineTo(-14 - fl * 0.55, 0); ctx.lineTo(-14, 2.4); ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  // 꼬리 날개
+  ctx.fillStyle = '#455a64';
+  ctx.beginPath(); ctx.moveTo(-14, -4.5); ctx.lineTo(-22, -12); ctx.lineTo(-6, -4.5); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-14, 4.5); ctx.lineTo(-22, 12); ctx.lineTo(-6, 4.5); ctx.fill();
+  // 동체
+  const g = ctx.createLinearGradient(0, -6, 0, 6);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, '#cfd8dc'); g.addColorStop(1, '#78909c');
+  ctx.fillStyle = g; rr(-15, -5.5, 28, 11, 4); ctx.fill();
+  ctx.fillStyle = col; ctx.fillRect(-6, -5.5, 5, 11); ctx.fillRect(2, -5.5, 2.5, 11);
+  // 탄두
+  ctx.fillStyle = '#e53935'; ctx.beginPath(); ctx.moveTo(12, -5.5); ctx.quadraticCurveTo(24, -3, 26, 0); ctx.quadraticCurveTo(24, 3, 12, 5.5); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(-12, -4, 22, 1.6);
+  ctx.restore();
+}
 function drawMissiles(f) {
   const cols = ['#ff4081', '#18ffff', '#ffea00', '#76ff03'];
   ctx.save();
   ctx.lineCap = 'round';
   for (let i = 0; i < MISSILE_N; i++) {
     const q = (f.t - i * MISSILE_GAP) / MISSILE_FLY;
-    if (q <= 0 || q >= 1) continue;
-    ctx.strokeStyle = cols[i % 4];
-    let prev = missileAt(f, i, q);
-    for (let k = 1; k <= 9; k++) {
-      const p = missileAt(f, i, Math.max(0, q - k * 0.028));
-      ctx.globalAlpha = 1 - k / 10; ctx.lineWidth = 9 - k * 0.8;
-      ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke();
-      prev = p;
+    const end = (f.ends && f.ends[i]) || missileEnd(f, i);
+    // 조준선: 날아오는 동안 목표에 표시
+    if (q > 0.15 && q < 1) {
+      const r = 34 - q * 14, a = 0.35 + 0.5 * q, rot = f.t * 4 + i;
+      ctx.strokeStyle = `rgba(255,61,80,${a})`; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(end.x, end.y, r, 0, TAU); ctx.stroke();
+      for (let k = 0; k < 4; k++) {
+        const an = rot + k * TAU / 4;
+        ctx.beginPath(); ctx.moveTo(end.x + Math.cos(an) * (r - 6), end.y + Math.sin(an) * (r - 6)); ctx.lineTo(end.x + Math.cos(an) * (r + 8), end.y + Math.sin(an) * (r + 8)); ctx.stroke();
+      }
     }
-    ctx.globalAlpha = 1;
-    const head = missileAt(f, i, q), tail = missileAt(f, i, Math.max(0, q - 0.02));
-    ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(Math.atan2(head.y - tail.y, head.x - tail.x));
-    ctx.fillStyle = '#eceff1'; rr(-14, -5, 24, 10, 5); ctx.fill();
-    ctx.fillStyle = '#ff1744'; ctx.beginPath(); ctx.moveTo(8, -5); ctx.lineTo(19, 0); ctx.lineTo(8, 5); ctx.fill();
-    ctx.restore();
+    if (q > 0 && q < 1) {
+      // 연기 꼬리
+      ctx.globalCompositeOperation = 'source-over';
+      for (let k = 14; k >= 2; k--) {
+        const p = missileAt(f, i, Math.max(0, q - k * 0.02));
+        ctx.fillStyle = `rgba(215,215,225,${(1 - k / 15) * 0.42})`;
+        ctx.beginPath(); ctx.arc(p.x + Math.sin(k + i) * 2, p.y + Math.cos(k * 1.3 + i) * 2, 3 + k * 0.7, 0, TAU); ctx.fill();
+      }
+      // 불꽃 꼬리
+      ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = cols[i % 4];
+      let prev = missileAt(f, i, q);
+      for (let k = 1; k <= 6; k++) {
+        const p = missileAt(f, i, Math.max(0, q - k * 0.02));
+        ctx.globalAlpha = 0.7 * (1 - k / 7); ctx.lineWidth = 7 - k * 0.9;
+        ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke(); prev = p;
+      }
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      const head = missileAt(f, i, q), tail = missileAt(f, i, Math.max(0, q - 0.02));
+      missileShape(head.x, head.y, Math.atan2(head.y - tail.y, head.x - tail.x), 1.15, cols[i % 4], 0.5 + 0.5 * Math.sin(f.t * 70 + i * 3));
+    } else if (q >= 1 && q < 1.5) {
+      // 착탄 폭발: 불덩이 + 충격 고리 + 파편 줄기
+      const age = (q - 1) * MISSILE_FLY, k = 1 - age / 0.38;
+      if (k > 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        const r = 16 + age * 190;
+        const g = ctx.createRadialGradient(end.x, end.y, 2, end.x, end.y, r);
+        g.addColorStop(0, `rgba(255,255,230,${k})`); g.addColorStop(0.4, `rgba(255,170,40,${k * 0.85})`); g.addColorStop(1, 'rgba(255,60,20,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(end.x, end.y, r, 0, TAU); ctx.fill();
+        ctx.strokeStyle = `rgba(255,255,255,${k * 0.8})`; ctx.lineWidth = 3 * k + 0.5;
+        ctx.beginPath(); ctx.ellipse(end.x, end.y, 14 + age * 220, 5 + age * 70, 0, 0, TAU); ctx.stroke();
+        ctx.strokeStyle = cols[i % 4]; ctx.lineWidth = 3;
+        for (let j = 0; j < fxN(7); j++) {
+          const an = -Math.PI * (0.1 + 0.8 * hash01(i * 9 + j)), d0 = 14 + age * 90, d1 = d0 + 16 + 40 * k;
+          ctx.globalAlpha = k; ctx.beginPath(); ctx.moveTo(end.x + Math.cos(an) * d0, end.y + Math.sin(an) * d0); ctx.lineTo(end.x + Math.cos(an) * d1, end.y + Math.sin(an) * d1); ctx.stroke();
+        }
+        ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+      }
+    }
   }
   ctx.restore();
 }
