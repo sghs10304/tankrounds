@@ -335,6 +335,17 @@ function chrysanthemum(x, y, R, age, color, spokes, spin) {
       ctx.stroke();
     }
     ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x + Math.cos(a) * R * k, y + Math.sin(a) * R * k + drip * 1.4, 3, 0, TAU); ctx.fill();
+    // 꼬리를 따라 반짝이며 떨어지는 금가루
+    if (age > 0.25) for (let m = 0; m < 3; m++) {
+      const u = clamp(0.45 + hash01(j * 7 + m) * 0.55, 0, 1), gx = x + Math.cos(a) * R * k * u, gy = y + Math.sin(a) * R * k * u + drip * u + (age - 0.25) * (60 + hash01(m + j) * 80);
+      ctx.fillStyle = `rgba(255,236,160,${0.4 + 0.6 * Math.abs(Math.sin(age * 40 + j + m))})`; ctx.fillRect(gx - 1.2, gy - 1.2, 2.4, 2.4);
+    }
+  }
+  // 터지는 순간의 중심 광채
+  if (age < 0.22) {
+    const gk = 1 - age / 0.22, g = ctx.createRadialGradient(x, y, 2, x, y, R * 0.55);
+    g.addColorStop(0, `rgba(255,255,255,${0.9 * gk})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R * 0.55, 0, TAU); ctx.fill();
   }
 }
 function drawFinale(f) {
@@ -342,6 +353,9 @@ function drawFinale(f) {
   const t = f.t - f.markAt, after = t - FINALE_MARK, n = f.marks.length;
   const star = cardStar(f.owner, 'finale');
   ctx.save();
+  // 불꽃이 돋보이도록 하늘을 살짝 어둡게
+  ctx.fillStyle = `rgba(12,6,34,${0.3 * clamp(t / 0.6, 0, 1) * clamp((FINALE_MARK + FINALE_TAIL - t) / 0.6, 0, 1)})`;
+  ctx.fillRect(-3000, -3000, WW + 6000, H + 6000);
   ctx.globalCompositeOperation = 'lighter';
   if (after < 0) {
     // 객석 조명: 하늘에서 흔들리는 스포트라이트
@@ -369,6 +383,11 @@ function drawFinale(f) {
         const x = lerp(q.x, p.x, e), y = lerp(q.y, p.y, e);
         const tx = lerp(q.x, p.x, Math.max(0, e - 0.2)), ty = lerp(q.y, p.y, Math.max(0, e - 0.2));
         ctx.strokeStyle = PRISM_COLORS[i % 7]; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
+        for (let m = 0; m < 7; m++) { // 꼬리에 흩날리는 불꽃 가루
+          const u = Math.max(0, e - m * 0.035);
+          ctx.fillStyle = `rgba(255,224,130,${0.9 - m * 0.12})`;
+          ctx.fillRect(lerp(q.x, p.x, u) + (hash01(i * 5 + m) - 0.5) * 16 - 1.5, lerp(q.y, p.y, u) + (hash01(i * 3 + m) - 0.5) * 16 - 1.5, 3, 3);
+        }
         ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill();
       }
     });
@@ -381,6 +400,8 @@ function drawFinale(f) {
       for (const [mul, col, al] of [[1.7, PRISM_COLORS[i % 7], 0.35], [0.8, PRISM_COLORS[i % 7], 0.75], [0.28, '#ffffff', 0.95]]) {
         ctx.globalAlpha = al * (1 - k); ctx.fillStyle = col; ctx.fillRect(q.x - w * mul / 2, q.y - 640, w * mul, 660);
       }
+      ctx.globalAlpha = 0.8 * (1 - k); ctx.strokeStyle = PRISM_COLORS[i % 7]; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(q.x, q.y, 20 + after * 280, 6 + after * 60, 0, 0, TAU); ctx.stroke();
     });
   }
   // 하늘에 연달아 피는 불꽃
