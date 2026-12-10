@@ -575,8 +575,24 @@ function drawTiger(f) {
   const x = tigerX(f), gy = groundAt(clamp(x, 0, WW - 1));
   const run = f.t < CLAWS[0];
   const lift = run ? Math.abs(Math.sin(f.t * 9)) * 40 : 8;
+  const fade = clamp((ROAR_AT + 0.75 - f.t) / 0.4, 0, 1);
+  // 질주하는 동안: 뒤로 눈보라 먼지 + 잔상
+  if (run && fade > 0) {
+    ctx.save();
+    for (let k = 0; k < fxN(10); k++) {
+      const u = (f.t * 2.4 + hash01(k)) % 1, px = x - f.dir * (30 + u * 280), py = groundAt(clamp(px, 0, WW - 1)) - 6 - u * 60, r = 12 + u * 34;
+      ctx.fillStyle = `rgba(225,245,254,${(1 - u) * 0.45})`; ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    if (fxLevel() >= 1) for (let k = 3; k >= 1; k--) {
+      ctx.save(); ctx.globalAlpha = fade * (0.2 - k * 0.04);
+      ctx.translate(x - f.dir * 46 * k, gy - 78 - lift + k * 4); ctx.scale(f.dir * 1.35, 1.35);
+      tigerFigure(WHITE_TIGER, f.t - 0.03 * k, true, 0.3);
+      ctx.restore();
+    }
+  }
   ctx.save();
-  ctx.globalAlpha = clamp((ROAR_AT + 0.75 - f.t) / 0.4, 0, 1);
+  ctx.globalAlpha = fade;
   ctx.translate(x, gy - 78 - lift); ctx.scale(f.dir * 1.35, 1.35);
   // 푸른 영기
   const aura = ctx.createRadialGradient(10, -10, 10, 10, -10, 150);
@@ -584,20 +600,37 @@ function drawTiger(f) {
   ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(10, -10, 150, 0, TAU); ctx.fill();
   tigerFigure(WHITE_TIGER, f.t, run, f.t >= ROAR_AT ? 1 : 0.3);
   ctx.restore();
-  // 발톱 자국
+  // 발톱 자국: 끝이 가늘어지는 초승달 세 줄 + 얼음 파편
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
   CLAWS.forEach((at, i) => {
     const age = f.t - at;
-    if (age < 0 || age > 0.35) return;
+    if (age < 0 || age > 0.4) return;
+    const k = 1 - age / 0.4, sweep = Math.min(1, age / 0.1);
     const cx = f.x + f.dir * (i - 1) * 55, cy = groundAt(cx) - 70, flip = i % 2 ? -1 : 1;
-    ctx.globalAlpha = 1 - age / 0.35;
-    for (let k = -1; k <= 1; k++) {
-      for (const [w, col] of [[17, 'rgba(128,222,234,0.6)'], [5, '#ffffff']]) {
-        ctx.strokeStyle = col; ctx.lineWidth = w;
-        ctx.beginPath(); ctx.moveTo(cx - 90 * flip + k * 30, cy - 90); ctx.quadraticCurveTo(cx + k * 30 + 20, cy, cx + 70 * flip + k * 30, cy + 90); ctx.stroke();
+    for (let l = -1; l <= 1; l++) {
+      const ox = l * 30, p0 = [cx - 90 * flip + ox, cy - 90], p1 = [cx + l * 30 + 20, cy], p2 = [cx + 70 * flip + ox, cy + 90];
+      for (const [w, col] of [[22, `rgba(128,222,234,${0.5 * k})`], [8, `rgba(255,255,255,${k})`]]) {
+        ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(p0[0], p0[1]);
+        const ex = lerp(p0[0], p2[0], sweep), ey = lerp(p0[1], p2[1], sweep);
+        ctx.quadraticCurveTo(p1[0] - w * 0.6, p1[1], ex, ey); ctx.quadraticCurveTo(p1[0] + w * 0.6, p1[1], p0[0], p0[1]); ctx.fill();
       }
     }
+    ctx.fillStyle = `rgba(225,250,255,${k})`;
+    for (let m = 0; m < fxN(8); m++) {
+      const an = hash01(i * 11 + m) * TAU, d = 20 + age * 260 * (0.4 + hash01(m + i));
+      ctx.beginPath(); ctx.moveTo(cx + Math.cos(an) * d, cy + Math.sin(an) * d - 8); ctx.lineTo(cx + Math.cos(an) * d + 5, cy + Math.sin(an) * d); ctx.lineTo(cx + Math.cos(an) * d, cy + Math.sin(an) * d + 8); ctx.lineTo(cx + Math.cos(an) * d - 5, cy + Math.sin(an) * d); ctx.fill();
+    }
   });
+  // 포효: 입에서 퍼지는 음파 고리
+  const rt = f.t - ROAR_AT;
+  if (rt >= 0 && rt < 0.6) {
+    const mx = x + f.dir * 190, my = gy - 78 - lift - 40;
+    for (let r = 0; r < 3; r++) {
+      const u = rt - r * 0.1; if (u < 0) continue;
+      ctx.strokeStyle = `rgba(160,235,250,${(1 - u / 0.6) * 0.8})`; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(mx, my, 20 + u * 420, f.dir > 0 ? -0.9 : Math.PI - 0.9, f.dir > 0 ? 0.9 : Math.PI + 0.9); ctx.stroke();
+    }
+  }
   ctx.restore();
 }
 
@@ -629,6 +662,10 @@ function updateShark(f) {
   }
   return f.t < SHARK_SPIT + 0.7;
 }
+function sharkFin(x, y, d, sc) { // 수면을 가르는 등지느러미
+  ctx.fillStyle = '#37474f'; ctx.strokeStyle = '#1c2a31'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x - 22 * d * sc, y + 8); ctx.quadraticCurveTo(x - 4 * d * sc, y - 40 * sc, x + 20 * d * sc, y - 34 * sc); ctx.quadraticCurveTo(x + 6 * d * sc, y - 10 * sc, x + 24 * d * sc, y + 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+}
 function drawShark(f) {
   if (f.t < 0) return;
   ctx.save();
@@ -644,35 +681,54 @@ function drawShark(f) {
     for (let dx = 320; dx >= -320; dx -= 16) { const x = clamp(f.x + dx, 0, WW - 1); ctx.lineTo(x, groundAt(x) + 18); }
     ctx.closePath(); ctx.fill();
   }
+  // 수면 거품 줄
+  ctx.strokeStyle = `rgba(255,255,255,${0.5 * sea})`; ctx.lineWidth = 3; ctx.beginPath();
+  for (let dx = -300; dx <= 300; dx += 14) {
+    const x = clamp(f.x + dx, 0, WW - 1), edge = 1 - Math.abs(dx) / 340;
+    const y = groundAt(x) - sea * edge * (26 + Math.sin(dx / 30 + f.t * 9 + 26) * 10) - 2;
+    if (dx === -300) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
   if (f.t < SHARK_UP) {
-    ctx.fillStyle = '#37474f';
+    // 맴도는 상어 떼: 지느러미 + 갈라지는 물결 꼬리
     for (let i = 0; i < 4; i++) {
       const ang = f.t * (3.4 + f.t * 2.5) + i * TAU / 4, rad = 240 - 170 * (f.t / SHARK_UP);
       const x = clamp(f.x + Math.cos(ang) * rad, 8, WW - 8), y = groundAt(x) - 22 * sea;
       const d = Math.sin(ang) > 0 ? -1 : 1;
-      ctx.beginPath(); ctx.moveTo(x - 20 * d, y + 8); ctx.quadraticCurveTo(x - 2 * d, y - 36, x + 18 * d, y - 28); ctx.quadraticCurveTo(x + 6 * d, y - 8, x + 20 * d, y + 8); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = `rgba(225,245,254,${0.6 * sea})`; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x + d * 18, y + 6); ctx.lineTo(x + d * 70, y - 6); ctx.moveTo(x + d * 18, y + 10); ctx.lineTo(x + d * 62, y + 20); ctx.stroke();
+      sharkFin(x, y, d, 1);
     }
   } else {
-    // 초대형 상어가 솟아올라 삼키고 뱉음
     const q = (f.t - SHARK_UP) / (SHARK_SPIT + 0.7 - SHARK_UP);
     const rise = Math.sin(clamp(q, 0, 1) * Math.PI) ** 0.55 * 290;
-    ctx.translate(f.x, f.base + 150 - rise);
+    const cy = f.base + 150 - rise;
     const open = f.t < SHARK_UP + 0.22 ? 1 : f.t < SHARK_SPIT ? 0.08 : 0.9;
-    for (const side of [-1, 1]) {
-      ctx.save(); ctx.scale(side, 1); ctx.rotate(open * 0.34);
-      ctx.fillStyle = '#546e7a';
-      ctx.beginPath(); ctx.moveTo(4, -170); ctx.quadraticCurveTo(100, -70, 96, 60); ctx.lineTo(52, 210); ctx.lineTo(0, 210); ctx.lineTo(0, -40); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#7f0000'; ctx.beginPath(); ctx.moveTo(4, -168); ctx.lineTo(44, -40); ctx.lineTo(0, 10); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#fff';
-      for (let i = 0; i < 6; i++) {
-        const ty = -150 + i * 25, tx = 8 + i * 6;
-        ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx - 20, ty + 15); ctx.lineTo(tx + 6, ty + 20); ctx.closePath(); ctx.fill();
-      }
-      ctx.fillStyle = '#eceff1'; ctx.beginPath(); ctx.moveTo(96, 55); ctx.lineTo(52, 210); ctx.lineTo(28, 210); ctx.quadraticCurveTo(62, 110, 96, 55); ctx.fill();
-      ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(60, -35, 9, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#ff5252'; ctx.beginPath(); ctx.arc(62, -37, 3, 0, TAU); ctx.fill();
-      ctx.fillStyle = '#455a64'; ctx.beginPath(); ctx.moveTo(88, 50); ctx.lineTo(166, 120); ctx.lineTo(80, 115); ctx.closePath(); ctx.fill();
-      ctx.restore();
+    // 솟구치는 물기둥 (상어 아래)
+    const colTop = cy + 60, colBot = f.base + 40;
+    if (colBot > colTop) {
+      const g = ctx.createLinearGradient(0, colTop, 0, colBot); g.addColorStop(0, 'rgba(225,245,254,0.7)'); g.addColorStop(1, 'rgba(2,119,189,0.55)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(f.x - 70, colBot);
+      for (let k = 0; k <= 8; k++) ctx.lineTo(f.x - 56 + Math.sin(f.t * 14 + k) * 6, lerp(colBot, colTop, k / 8));
+      for (let k = 8; k >= 0; k--) ctx.lineTo(f.x + 56 + Math.sin(f.t * 12 + k * 1.3) * 6, lerp(colBot, colTop, k / 8));
+      ctx.lineTo(f.x + 70, colBot); ctx.closePath(); ctx.fill();
+    }
+    // 상어 본체: 머리를 위로 치켜든 정면 도약
+    ctx.save(); ctx.translate(f.x, cy); ctx.scale(f.dir || 1, 1); ctx.rotate(-Math.PI / 2 + Math.sin(f.t * 6) * 0.03);
+    sharkBody(f.t * 0.6, open);
+    ctx.restore();
+    // 물방울: 포물선으로 튀어 오름
+    ctx.fillStyle = 'rgba(225,245,254,0.9)';
+    for (let k = 0; k < fxN(22); k++) {
+      const u = (f.t - SHARK_UP) * 0.9 + hash01(k) * 0.3, vx = (hash01(k * 3) - 0.5) * 520, vy = -(260 + hash01(k * 5) * 520);
+      const bx = f.x + vx * u, by = f.base + 60 + vy * u + 1100 * u * u;
+      if (u > 0 && by < f.base + 80) { ctx.beginPath(); ctx.arc(bx, by, 3 + hash01(k + 9) * 4, 0, TAU); ctx.fill(); }
+    }
+    // 입을 다무는 순간 충격 고리
+    const bt = f.t - SHARK_UP;
+    if (bt > 0 && bt < 0.5) {
+      ctx.strokeStyle = `rgba(225,245,254,${1 - bt / 0.5})`; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(f.x, f.base + 40, 60 + bt * 520, 14 + bt * 90, 0, 0, TAU); ctx.stroke();
     }
   }
   ctx.restore();
