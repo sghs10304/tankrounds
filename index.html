@@ -85,6 +85,10 @@
   #p2p-modal .modal-box{max-height:calc(100vh - 24px);overflow-y:auto;touch-action:pan-y;box-sizing:border-box}
   .pub-check{display:flex;justify-content:center;align-items:center;gap:8px;font-size:14px;font-weight:800;color:#fff;cursor:pointer;margin:-8px 0 4px}
   .pub-check input{width:18px;height:18px;accent-color:#69f0ae}
+  #invite-list{max-height:150px;overflow-y:auto;touch-action:pan-y}
+  .inv-btn{padding:5px 14px;font-size:13px;min-width:64px}
+  #invite-toast{display:none;position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:99999;gap:10px;align-items:center;background:#0b0d1e;border:2px solid #69f0ae;border-radius:14px;padding:10px 14px;color:#fff;font-weight:800;font-size:15px;box-shadow:0 6px 24px #000a}
+  #invite-toast .btn{padding:6px 14px;font-size:14px;width:auto;margin:0}
   #pub-note{font-size:12px;color:#ffd54f;margin-bottom:10px;min-height:4px}
   .pub-head{display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px;font-size:14px;color:#80deea}
   #pub-list{max-height:176px;overflow-y:auto;touch-action:pan-y}
@@ -376,6 +380,8 @@
 </div>
 <div id="rotate-hint"><span>📱↻</span>휴대폰을 가로로 돌려 주세요</div>
 
+<div id="invite-toast" role="alert"><span id="inv-text"></span><button type="button" class="btn" id="inv-ok">수락</button><button type="button" class="btn btn-gray" id="inv-no">거절</button></div>
+
 <!-- 온라인 멀티플레이 연결 모달 -->
 <div id="p2p-modal">
   <div class="modal-box">
@@ -394,6 +400,10 @@
           <div class="code-display" id="my-room-code">생성 전</div>
           <label class="pub-check"><input type="checkbox" id="pub-toggle"> 🌍 공개 방 목록에 올리기</label>
           <div id="pub-note" role="status"></div>
+          <div id="invite-section" hidden>
+            <div class="pub-head"><b>📨 접속 중인 플레이어 초대</b></div>
+            <div id="invite-list"></div>
+          </div>
         </div>
         <div class="pub-head"><b>친구 방 코드로 입장</b></div>
         <div class="input-row">
@@ -578,46 +588,47 @@
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=75"></script>
-<script src="js/cards.js?v=75"></script>
-<script src="js/extras.js?v=75"></script>
-<script src="js/mobile.js?v=75"></script>
-<script src="js/fxlevel.js?v=75"></script>
-<script src="js/ai.js?v=75"></script>
-<script src="js/features.js?v=75"></script>
-<script src="js/camera.js?v=75"></script>
-<script src="js/legends.js?v=75"></script>
-<script src="js/newcards.js?v=75"></script>
-<script src="js/newcards2.js?v=75"></script>
-<script src="js/line.js?v=75"></script>
-<script src="js/mythic2.js?v=75"></script>
-<script src="js/chiptip.js?v=75"></script>
-<script src="js/anime.js?v=75"></script>
-<script src="js/creatures.js?v=75"></script>
-<script src="js/synergy2.js?v=75"></script>
-<script src="js/synergy3.js?v=75"></script>
-<script src="js/action.js?v=75"></script>
-<script src="js/stars.js?v=75"></script>
-<script src="js/easter.js?v=75"></script>
-<script src="js/match.js?v=75"></script>
-<script src="js/progress.js?v=75"></script>
-<script src="js/cosdata.js?v=75"></script>
-<script src="js/profile.js?v=75"></script>
-<script src="js/killcam.js?v=75"></script>
-<script src="js/cosfx.js?v=75"></script>
-<script src="js/expedition.js?v=75"></script>
-<script src="js/adminpanel.js?v=75"></script>
-<script src="js/god.js?v=75"></script>
-<script src="js/patchnotes.js?v=75"></script>
-<script src="js/guard.js?v=75"></script>
-<script src="js/online.js?v=75"></script>
-<script src="js/cloud.js?v=75"></script>
-<script src="js/missions.js?v=75"></script>
-<script src="js/hub.js?v=75"></script>
-<script src="js/network.js?v=75"></script>
-<script src="js/lobby.js?v=75"></script>
+<script src="js/core.js?v=76"></script>
+<script src="js/cards.js?v=76"></script>
+<script src="js/extras.js?v=76"></script>
+<script src="js/mobile.js?v=76"></script>
+<script src="js/fxlevel.js?v=76"></script>
+<script src="js/ai.js?v=76"></script>
+<script src="js/features.js?v=76"></script>
+<script src="js/camera.js?v=76"></script>
+<script src="js/legends.js?v=76"></script>
+<script src="js/newcards.js?v=76"></script>
+<script src="js/newcards2.js?v=76"></script>
+<script src="js/line.js?v=76"></script>
+<script src="js/mythic2.js?v=76"></script>
+<script src="js/chiptip.js?v=76"></script>
+<script src="js/anime.js?v=76"></script>
+<script src="js/creatures.js?v=76"></script>
+<script src="js/synergy2.js?v=76"></script>
+<script src="js/synergy3.js?v=76"></script>
+<script src="js/action.js?v=76"></script>
+<script src="js/stars.js?v=76"></script>
+<script src="js/easter.js?v=76"></script>
+<script src="js/match.js?v=76"></script>
+<script src="js/progress.js?v=76"></script>
+<script src="js/cosdata.js?v=76"></script>
+<script src="js/profile.js?v=76"></script>
+<script src="js/killcam.js?v=76"></script>
+<script src="js/cosfx.js?v=76"></script>
+<script src="js/expedition.js?v=76"></script>
+<script src="js/adminpanel.js?v=76"></script>
+<script src="js/god.js?v=76"></script>
+<script src="js/patchnotes.js?v=76"></script>
+<script src="js/guard.js?v=76"></script>
+<script src="js/online.js?v=76"></script>
+<script src="js/cloud.js?v=76"></script>
+<script src="js/missions.js?v=76"></script>
+<script src="js/hub.js?v=76"></script>
+<script src="js/network.js?v=76"></script>
+<script src="js/lobby.js?v=76"></script>
 <script src="js/presence.js?v=2"></script>
-<script src="js/xmas.js?v=75"></script>
-<script src="js/game.js?v=75"></script>
+<script src="js/invite.js?v=76"></script>
+<script src="js/xmas.js?v=76"></script>
+<script src="js/game.js?v=76"></script>
 </body>
 </html>
