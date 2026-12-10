@@ -70,6 +70,10 @@ function shade(hex, amt) {
 const Sfx = (() => {
   let ac = null, master = null, nbuf = null, co = null, cg = null;
   const ok = () => !!ac;
+  // 동시 발음 수 제한: 탄이 수십~수백 발이어도 소리 노드가 폭증해 렉이 나지 않도록
+  let voices = 0, lastExp = 0;
+  const VOICE_MAX = 20;
+  const voiceOn = src => { voices++; let done = false; const end = () => { if (!done) { done = true; voices--; } }; src.onended = end; setTimeout(end, 1600); };
 
   function init() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
@@ -85,6 +89,7 @@ const Sfx = (() => {
   function tone(o) {
     if (!ok()) return;
     const { type = 'sine', f0 = 440, f1 = null, dur = 0.2, vol = 0.3, delay = 0, attack = 0.005 } = o;
+    if (voices >= VOICE_MAX) return;
     const t = ac.currentTime + delay;
     const os = ac.createOscillator(), g = ac.createGain();
     os.type = type; os.frequency.setValueAtTime(f0, t);
@@ -93,11 +98,12 @@ const Sfx = (() => {
     g.gain.exponentialRampToValueAtTime(vol, t + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     os.connect(g); g.connect(master);
-    os.start(t); os.stop(t + dur + 0.05);
+    os.start(t); os.stop(t + dur + 0.05); voiceOn(os);
   }
   function noise(o) {
     if (!ok()) return;
     const { dur = 0.3, vol = 0.4, f0 = 1000, f1 = 200, type = 'lowpass', q = 1, delay = 0 } = o;
+    if (voices >= VOICE_MAX) return;
     const t = ac.currentTime + delay;
     const src = ac.createBufferSource(); src.buffer = nbuf; src.loop = true;
     const f = ac.createBiquadFilter(); f.type = type; f.Q.value = q;
@@ -107,7 +113,7 @@ const Sfx = (() => {
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     src.connect(f); f.connect(g); g.connect(master);
-    src.start(t, Math.random() * 0.8); src.stop(t + dur + 0.05);
+    src.start(t, Math.random() * 0.8); src.stop(t + dur + 0.05); voiceOn(src);
   }
   return {
     init,
@@ -122,7 +128,7 @@ const Sfx = (() => {
     },
     chargeUpdate(pct) { if (co) co.frequency.setTargetAtTime(110 + pct * 5, ac.currentTime, 0.03); },
     chargeStop() { if (!co) return; const o = co, g = cg; co = cg = null; g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.03); o.stop(ac.currentTime + 0.15); },
-    explosion(radius) { const d = 0.45 + radius / 90; noise({ dur: d, vol: 0.9, f0: 2200, f1: 70 }); tone({ type: 'sine', f0: 140, f1: 28, dur: d, vol: 0.8 }); },
+    explosion(radius) { const nowT = ac ? ac.currentTime : 0; if (radius < 120 && nowT - lastExp < 0.045) return; lastExp = nowT; const d = 0.45 + radius / 90; noise({ dur: d, vol: 0.9, f0: 2200, f1: 70 }); tone({ type: 'sine', f0: 140, f1: 28, dur: d, vol: 0.8 }); },
     hit() { tone({ type: 'square', f0: 900, f1: 200, dur: 0.12, vol: 0.18 }); },
     bounce() { tone({ type: 'triangle', f0: 380, f1: 760, dur: 0.1, vol: 0.2 }); },
     thud() { tone({ type: 'sine', f0: 90, f1: 40, dur: 0.18, vol: 0.5 }); },

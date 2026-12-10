@@ -322,6 +322,7 @@ function nearEnemy(ctx_, owner, range) {
   return e && Math.hypot(e.x - ctx_.x, (e.y - 15) - ctx_.y) <= range ? e : null;
 }
 function toast(x, y, text, color) {
+  if (G.floaters.length > 18 || G.floaters.some(f => f.text === text && f.t < 0.4)) return; // 같은 문구 연타·과다 방지
   G.floaters.push({ x, y, text, color, t: 0, life: 1.3 });
 }
 function hookBee(ctx_, owner) {

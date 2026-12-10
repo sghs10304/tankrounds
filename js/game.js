@@ -363,8 +363,8 @@ function burst(x, y, n, o) {
   }
 }
 function blastFX(x, y, radius, raise) {
-  G.flashes.push({ x, y, r: radius * 1.9, t: 0, life: 0.22 });
-  G.rings.push({ x, y, max: radius * 1.6, t: 0, life: 0.35, color: '255,170,80' });
+  if (G.flashes.length < 18) G.flashes.push({ x, y, r: radius * 1.9, t: 0, life: 0.22 });
+  if (G.rings.length < 40) G.rings.push({ x, y, max: radius * 1.6, t: 0, life: 0.35, color: '255,170,80' });
   G.screenFlash = Math.max(G.screenFlash, clamp(radius / 160, 0.12, 0.42));
   burst(x, y, 10, { colors: FIRE_COLORS, speed: 300, life: 0.45, size: 4, grav: 0.3 });
   burst(x, y, 10 + radius * 0.25, { colors: ['#ffe082', '#ffb300', '#ff7043', '#ffffff'], speed: 330 + radius * 5, life: 0.9, size: 2.4, grav: 1, ground: true, kind: 'spark' });
@@ -1341,6 +1341,7 @@ function pickCard(i, fromRemote = false) {
 }
 
 function update(raw) {
+  updateFxLoad();
   if (typeof DevGuard !== 'undefined' && DevGuard.locked) return; // 개발자 도구 감지 중에는 게임 정지
   if (G.challenge) challengeTick();
   G.slowmo = Math.max(0, G.slowmo - raw);
