@@ -301,22 +301,44 @@ let mushroomSprite = null;
 function getMushroom() {
   if (mushroomSprite) return mushroomSprite;
   const [cv, x] = makeLayer(600, 640);
+  const rnd = n => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
   const puff = (px, py, r, inner, outer) => {
-    const g = x.createRadialGradient(px, py - r * 0.2, r * 0.1, px, py, r);
-    g.addColorStop(0, inner); g.addColorStop(0.65, outer); g.addColorStop(1, 'rgba(60,20,10,0)');
+    const g = x.createRadialGradient(px - r * 0.15, py - r * 0.25, r * 0.08, px, py, r);
+    g.addColorStop(0, inner); g.addColorStop(0.6, outer); g.addColorStop(1, 'rgba(40,15,8,0)');
     x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
   };
-  // 기둥
-  for (let i = 0; i < 16; i++) puff(300 + Math.sin(i * 2.1) * 12, 610 - i * 24, 52 - Math.sin(i / 15 * Math.PI) * 18, 'rgba(255,190,80,0.95)', 'rgba(150,60,25,0.85)');
-  // 바닥 먼지
-  for (let i = -5; i <= 5; i++) puff(300 + i * 46, 610 - (5 - Math.abs(i)) * 5, 56, 'rgba(210,150,90,0.85)', 'rgba(110,70,45,0.7)');
-  // 버섯 갓
-  for (let i = 0; i < 26; i++) {
-    const a = i / 26 * TAU;
-    puff(300 + Math.cos(a) * 165, 200 + Math.sin(a) * 62, 88, 'rgba(255,170,60,0.95)', 'rgba(130,45,25,0.85)');
+  // 바닥 먼지 고리
+  for (let i = -6; i <= 6; i++) puff(300 + i * 42, 612 - (6 - Math.abs(i)) * 4, 50 + rnd(i + 20) * 14, 'rgba(200,140,85,0.85)', 'rgba(95,60,40,0.7)');
+  // 기둥: 아래는 어둡고 위는 뜨겁게, 소용돌이 퍼프
+  for (let i = 0; i < 24; i++) {
+    const k = i / 23, py = 600 - i * 17;
+    const sway = Math.sin(i * 0.8) * 14 * (1 - k * 0.4);
+    const r = 46 - Math.sin(k * Math.PI) * 14 + rnd(i) * 8;
+    puff(300 + sway - 14, py, r, `rgba(${200 + k * 55 | 0},${110 + k * 90 | 0},${50 + k * 30 | 0},0.95)`, 'rgba(90,35,18,0.85)');
+    puff(300 + sway + 16, py + 6, r * 0.8, `rgba(${180 + k * 60 | 0},${95 + k * 80 | 0},${40 + k * 20 | 0},0.9)`, 'rgba(70,28,14,0.8)');
   }
-  puff(300, 175, 180, 'rgba(255,250,200,1)', 'rgba(255,130,30,0.9)');
-  puff(300, 205, 95, 'rgba(255,255,255,1)', 'rgba(255,200,80,0.7)');
+  // 갓 아래쪽 어두운 그림자 (응결 링)
+  x.save(); x.globalAlpha = 0.55; x.fillStyle = 'rgba(60,25,15,1)';
+  x.beginPath(); x.ellipse(300, 250, 170, 38, 0, 0, TAU); x.fill(); x.restore();
+  // 버섯 갓: 도넛(토러스) 형태로 말려 올라가는 모양
+  for (let i = 0; i < 34; i++) {
+    const a = i / 34 * TAU, rx = 168, ry = 64;
+    const px = 300 + Math.cos(a) * rx, py = 196 + Math.sin(a) * ry;
+    const lit = 0.5 + 0.5 * Math.sin(a - 1.0); // 위쪽이 더 밝음
+    puff(px, py, 70 + rnd(i + 50) * 22, `rgba(255,${150 + lit * 70 | 0},${50 + lit * 40 | 0},0.95)`, `rgba(${120 + lit * 40 | 0},40,22,0.88)`);
+  }
+  // 안쪽 구름 덩어리
+  for (let i = 0; i < 10; i++) puff(300 + (rnd(i + 90) - 0.5) * 170, 176 + (rnd(i + 120) - 0.5) * 40, 62 + rnd(i) * 26, 'rgba(255,225,140,0.95)', 'rgba(255,120,30,0.8)');
+  // 뜨거운 코어
+  puff(300, 180, 150, 'rgba(255,252,215,1)', 'rgba(255,150,40,0.85)');
+  puff(300, 190, 78, 'rgba(255,255,255,1)', 'rgba(255,215,110,0.75)');
+  // 갓 가장자리 하이라이트 (위쪽 호)
+  x.save(); x.strokeStyle = 'rgba(255,235,170,0.35)'; x.lineWidth = 6; x.lineCap = 'round';
+  x.beginPath(); x.ellipse(300, 196, 160, 58, 0, Math.PI * 1.15, Math.PI * 1.85); x.stroke(); x.restore();
+  // 기둥 가장자리 그림자 선
+  x.save(); x.strokeStyle = 'rgba(50,20,10,0.35)'; x.lineWidth = 5;
+  for (const sd of [-1, 1]) { x.beginPath(); x.moveTo(300 + sd * 44, 590); x.bezierCurveTo(300 + sd * 30, 500, 300 + sd * 40, 440, 300 + sd * 36, 340); x.stroke(); }
+  x.restore();
   mushroomSprite = cv;
   return cv;
 }
@@ -343,12 +365,35 @@ function drawNukeFx() {
     ctx.strokeStyle = k ? '#ffb74d' : '#ffffff'; ctx.lineWidth = (28 - rt * 18) * n.scale;
     ctx.beginPath(); ctx.arc(at.x, at.y, rt * 1500 * n.scale, 0, TAU); ctx.stroke();
   }
+  // 초기 화구 + 지면 충격 돔
+  if (t < 0.9) {
+    const ft = t / 0.9, fr = (60 + ft * 230) * n.scale;
+    const fg = ctx.createRadialGradient(at.x, at.y, 0, at.x, at.y, fr);
+    fg.addColorStop(0, 'rgba(255,255,240,1)'); fg.addColorStop(0.45, 'rgba(255,190,70,0.85)'); fg.addColorStop(1, 'rgba(255,80,0,0)');
+    ctx.globalAlpha = (1 - ft) * 0.95; ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(at.x, at.y, fr, 0, TAU); ctx.fill();
+  }
+  if (t < 1.6) { // 지면을 훑는 먼지 충격파
+    const dt = t / 1.6, dw = dt * 900 * n.scale;
+    ctx.globalAlpha = (1 - dt) * 0.5; ctx.fillStyle = '#c9a074';
+    ctx.beginPath(); ctx.ellipse(at.x, at.y + 30 * n.scale, dw, 26 * n.scale * (1 - dt * 0.5), 0, 0, TAU); ctx.fill();
+  }
   // 버섯구름
   const rise = 1 - (1 - clamp(t / 2.2, 0, 1)) ** 3;
   const sw = 600 * n.scale * (0.35 + 0.75 * rise), sh = 640 * n.scale * (0.2 + 0.9 * rise);
   ctx.globalAlpha = clamp((t - 0.12) * 4, 0, 1) * out;
   const base = Math.min(H - 20, at.y + 45 * n.scale);
   ctx.drawImage(getMushroom(), at.x - sw / 2, base - sh, sw, sh);
+  // 떠오르는 불씨
+  if (t > 0.3) {
+    const ne = fxN(big ? 22 : 8);
+    ctx.globalAlpha = 0.85 * out; ctx.fillStyle = '#ffcc66';
+    for (let i = 0; i < ne; i++) {
+      const lf = (t * 0.6 + hash01(i * 7)) % 1, ang = hash01(i * 13 + 1) * TAU;
+      const ex = at.x + Math.cos(ang) * (60 + lf * 260) * n.scale, ey = base - (40 + lf * 520) * n.scale * (0.5 + hash01(i + 5) * 0.6);
+      ctx.fillRect(ex, ey, 3, 3);
+    }
+  }
   // 섬광
   const flash = big ? (t < 0.45 ? 1 : Math.max(0, 1 - (t - 0.45) / 1.1)) : Math.max(0, 0.55 - t * 2);
   if (flash > 0) { ctx.globalAlpha = flash; ctx.fillStyle = '#fffdf2'; ctx.fillRect(0, 0, W, H); }

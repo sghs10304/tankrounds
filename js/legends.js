@@ -1115,17 +1115,51 @@ function drawCutin() {
 // 수호 천사를 가진 탱크는 날개와 광륜이 보임
 function drawAngelAura(p) {
   if (!p.alive || !p.stats.angel) return;
-  const s = p.stats.tankScale, y = p.y - 18 * s, flap = Math.sin(G.time * 4) * 0.18;
+  const s = p.stats.tankScale, y = p.y - 20 * s, flap = Math.sin(G.time * 3.2) * 0.14;
+  const hy = p.y - 54 * s;
   ctx.save();
-  ctx.globalAlpha = 0.82;
+  // 후광 글로우
+  const gl = ctx.createRadialGradient(p.x, y, 4, p.x, y, 58 * s);
+  gl.addColorStop(0, 'rgba(255,250,200,0.30)'); gl.addColorStop(1, 'rgba(255,240,160,0)');
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(p.x, y, 58 * s, 0, TAU); ctx.fill();
+  // 날개: 겹겹의 깃털 (위 큰 깃 → 아래 작은 깃), 흰색→금색 그라데이션
   for (const side of [-1, 1]) {
-    ctx.save(); ctx.translate(p.x + side * 16 * s, y); ctx.scale(side * s, s); ctx.rotate(-0.25 + flap);
-    ctx.fillStyle = '#fffde7';
-    for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.ellipse(17 + i * 4, -13 + i * 7, 22 - i * 3.5, 4.5, -0.55 + i * 0.22, 0, TAU); ctx.fill(); }
+    ctx.save(); ctx.translate(p.x + side * 12 * s, y); ctx.scale(side * s, s); ctx.rotate(-0.2 + flap);
+    for (let row = 0; row < 3; row++) {
+      const n = 6 - row, len = 34 - row * 7;
+      for (let i = 0; i < n; i++) {
+        const a = -1.15 + i * 0.3 + row * 0.1, w = 5.5 - row * 0.8;
+        const g = ctx.createLinearGradient(0, 0, Math.cos(a) * len, Math.sin(a) * len);
+        g.addColorStop(0, '#fff8e1'); g.addColorStop(0.7, row === 0 ? '#ffffff' : '#fffde7'); g.addColorStop(1, row === 0 ? '#ffe082' : '#fff59d');
+        ctx.globalAlpha = 0.9 - row * 0.1; ctx.fillStyle = g;
+        ctx.save(); ctx.rotate(a);
+        ctx.beginPath(); ctx.moveTo(2, 0); ctx.quadraticCurveTo(len * 0.5, -w, len, 0); ctx.quadraticCurveTo(len * 0.5, w, 2, 0); ctx.fill();
+        ctx.strokeStyle = 'rgba(214,170,70,0.45)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(4, 0); ctx.lineTo(len * 0.9, 0); ctx.stroke();
+        ctx.restore();
+      }
+    }
     ctx.restore();
   }
-  ctx.strokeStyle = '#ffee58'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.ellipse(p.x, p.y - 52 * s, 15 * s, 4.5 * s, 0, 0, TAU); ctx.stroke();
+  // 광륜: 이중 링 + 반짝이는 광선
+  ctx.globalAlpha = 0.95;
+  ctx.shadowColor = '#ffd54f'; ctx.shadowBlur = 8;
+  ctx.strokeStyle = '#ffee58'; ctx.lineWidth = 3 * s;
+  ctx.beginPath(); ctx.ellipse(p.x, hy, 15 * s, 4.6 * s, 0, 0, TAU); ctx.stroke();
+  ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1 * s;
+  ctx.beginPath(); ctx.ellipse(p.x, hy, 15 * s, 4.6 * s, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+  const tw = 0.5 + 0.5 * Math.sin(G.time * 5);
+  ctx.globalAlpha = 0.35 + 0.4 * tw; ctx.strokeStyle = '#fff59d'; ctx.lineWidth = 1.2;
+  for (let i = 0; i < 6; i++) { const a = -Math.PI + i * Math.PI / 5; ctx.beginPath(); ctx.moveTo(p.x + Math.cos(a) * 19 * s, hy + Math.sin(a) * 9 * s - 2); ctx.lineTo(p.x + Math.cos(a) * 25 * s, hy + Math.sin(a) * 14 * s - 3); ctx.stroke(); }
+  // 흩날리는 깃털
+  ctx.fillStyle = '#fffde7';
+  const nf = fxN(4);
+  for (let i = 0; i < nf; i++) {
+    const lf = (G.time * 0.35 + hash01(i * 5 + p.x * 0.01)) % 1;
+    const fx = p.x + (hash01(i * 9 + 2) - 0.5) * 70 * s + Math.sin(lf * 9 + i) * 6, fy = y - 10 * s + lf * 46 * s;
+    ctx.globalAlpha = (1 - lf) * 0.8;
+    ctx.save(); ctx.translate(fx, fy); ctx.rotate(Math.sin(lf * 7 + i) * 0.9);
+    ctx.beginPath(); ctx.ellipse(0, 0, 4, 1.4, 0, 0, TAU); ctx.fill(); ctx.restore();
+  }
   ctx.restore();
 }
 
