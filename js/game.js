@@ -1714,15 +1714,35 @@ function drawSkyGimmicks() {
   }
 }
 
+let poisonCache = null, poisonSig = '';
 function drawPoisons() {
-  for (const pz of G.poisons) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(118, 255, 3, 0.22)';
-    ctx.beginPath(); ctx.arc(pz.x, pz.y, pz.r, 0, TAU); ctx.fill();
-    ctx.strokeStyle = 'rgba(118, 255, 3, 0.55)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
-    ctx.beginPath(); ctx.arc(pz.x, pz.y, pz.r, 0, TAU); ctx.stroke();
-    ctx.restore();
+  const n = G.poisons.length;
+  if (!n) return;
+  ctx.save();
+  if (n <= 12) { // 적을 땐 선명하게 그린다
+    for (const pz of G.poisons) {
+      ctx.fillStyle = 'rgba(118, 255, 3, 0.22)';
+      ctx.beginPath(); ctx.arc(pz.x, pz.y, pz.r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(118, 255, 3, 0.55)'; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
+      ctx.beginPath(); ctx.arc(pz.x, pz.y, pz.r, 0, TAU); ctx.stroke();
+    }
+    ctx.restore(); return;
   }
+  // 독구름이 수십~수백 개 쌓이면: 1/4 해상도 캐시 한 장에 합쳐 그리고, 바뀔 때만 다시 만든다
+  let sig = n + ':';
+  for (const pz of G.poisons) sig += (pz.x | 0) + ',' + (pz.y | 0) + ',' + (pz.r | 0) + ';';
+  if (sig !== poisonSig || (poisonCache && poisonCache.width !== Math.ceil(WW / 4))) {
+    poisonSig = sig;
+    if (!poisonCache || poisonCache.width !== Math.ceil(WW / 4)) { poisonCache = document.createElement('canvas'); poisonCache.width = Math.ceil(WW / 4); poisonCache.height = Math.ceil(H / 4); }
+    const pc = poisonCache.getContext('2d');
+    pc.clearRect(0, 0, poisonCache.width, poisonCache.height);
+    pc.beginPath();
+    for (const pz of G.poisons) { pc.moveTo(pz.x / 4 + pz.r / 4, pz.y / 4); pc.arc(pz.x / 4, pz.y / 4, pz.r / 4, 0, TAU); }
+    pc.fillStyle = 'rgba(118, 255, 3, 0.3)'; pc.fill();
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(poisonCache, 0, 0, poisonCache.width * 4, poisonCache.height * 4);
+  ctx.restore();
 }
 
 function drawField(f) {
