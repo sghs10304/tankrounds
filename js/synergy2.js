@@ -89,7 +89,7 @@ function drawLonginus(x, tipY, len, glow) {
   // 창날 (나뭇잎 모양) + 십자 가드
   const bl = ctx.createLinearGradient(-30, 0, 30, 0);
   bl.addColorStop(0, '#e1f5fe'); bl.addColorStop(0.5, '#ffffff'); bl.addColorStop(0.5, '#ffcdd2'); bl.addColorStop(1, '#ff5c8d');
-  ctx.fillStyle = bl; ctx.shadowColor = '#ff4081'; ctx.shadowBlur = 24 * glow;
+  ctx.fillStyle = bl; ctx.shadowColor = '#ff4081'; ctx.shadowBlur = fxLevel() ? 24 * glow : 0;
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(34, -34, 24, -84); ctx.lineTo(-24, -84); ctx.quadraticCurveTo(-34, -34, 0, 0); ctx.closePath(); ctx.fill();
   ctx.shadowBlur = 0;
   ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2; ctx.stroke();
@@ -214,7 +214,7 @@ function drawChrono(f) {
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = k;
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 8 * k + 1;
     ctx.beginPath(); ctx.arc(0, 0, R + w * 520, 0, TAU); ctx.stroke();
-    for (let i = 0; i < 12; i++) { const an = i / 12 * TAU; ctx.beginPath(); ctx.moveTo(Math.cos(an) * 40, Math.sin(an) * 40); ctx.lineTo(Math.cos(an) * (R + w * 700), Math.sin(an) * (R + w * 700)); ctx.stroke(); }
+    for (let i = 0, nn = fxN(12); i < nn; i++) { const an = i / nn * TAU; ctx.beginPath(); ctx.moveTo(Math.cos(an) * 40, Math.sin(an) * 40); ctx.lineTo(Math.cos(an) * (R + w * 700), Math.sin(an) * (R + w * 700)); ctx.stroke(); }
   }
   ctx.restore();
 }
@@ -252,7 +252,7 @@ function drawSolarSword(f) {
   g.addColorStop(0, `rgba(255,224,130,${0.95 * a})`); g.addColorStop(1, 'rgba(255,160,0,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(f.x, my, 300, 0, TAU); ctx.fill();
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,236,179,${0.5 * a})`; ctx.lineWidth = 3;
-  for (let i = 0; i < 18; i++) { const an = i / 18 * TAU + f.t * 0.4, r0 = 96, r1 = 150 + 50 * Math.sin(f.t * 5 + i * 2); ctx.beginPath(); ctx.moveTo(f.x + Math.cos(an) * r0, my + Math.sin(an) * r0); ctx.lineTo(f.x + Math.cos(an) * r1, my + Math.sin(an) * r1); ctx.stroke(); }
+  for (let i = 0, nn = fxN(18); i < nn; i++) { const an = i / nn * TAU + f.t * 0.4, r0 = 96, r1 = 150 + 50 * Math.sin(f.t * 5 + i * 2); ctx.beginPath(); ctx.moveTo(f.x + Math.cos(an) * r0, my + Math.sin(an) * r0); ctx.lineTo(f.x + Math.cos(an) * r1, my + Math.sin(an) * r1); ctx.stroke(); }
   ctx.restore();
   ctx.fillStyle = '#05040f'; ctx.beginPath(); ctx.arc(f.x, my, 92 * Math.min(1, 0.4 + f.t), 0, TAU); ctx.fill();
   ctx.strokeStyle = `rgba(255,236,179,${a})`; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(f.x, my, 96, 0, TAU); ctx.stroke();

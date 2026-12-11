@@ -33,7 +33,7 @@ function drawMagmaDragon(f) {
   ctx.save(); ctx.globalAlpha = a;
   synDark(f, 0.35);
   if (f.t < MD_T0 + MD_N * MD_STEP) { // 갈라지는 땅
-    ctx.strokeStyle = '#ff6d00'; ctx.shadowColor = '#ff3d00'; ctx.shadowBlur = 14; ctx.lineWidth = 5;
+    ctx.strokeStyle = '#ff6d00'; ctx.shadowColor = '#ff3d00'; ctx.shadowBlur = fxLevel() ? 14 : 0; ctx.lineWidth = 5;
     for (let i = 0; i < MD_N; i++) { const x = mdX(f, i), y = groundAt(x), q = clamp(f.t / MD_T0, 0, 1); ctx.beginPath(); ctx.moveTo(x - 50 * q, y); ctx.lineTo(x - 10, y + 8); ctx.lineTo(x + 10, y - 4); ctx.lineTo(x + 50 * q, y + 6); ctx.stroke(); }
     ctx.shadowBlur = 0;
   }
@@ -88,7 +88,7 @@ function drawTsunami(f) {
     ctx.save(); ctx.translate(fx - 260, H - 450 + Math.sin(f.t * 7) * 18); ctx.rotate(-0.12); ctx.scale(0.9, 0.9); whaleBody(f.t); ctx.restore();
     ctx.save(); ctx.translate(fx - 70, H - 660 + Math.sin(f.t * 9 + 1) * 14); ctx.rotate(-0.3); ctx.scale(0.75, 0.75); sharkBody(f.t, 0.6 + 0.4 * Math.sin(f.t * 8)); ctx.restore();
     ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    for (let i = 0; i < 26; i++) { const sx = fx - hash01(i * 3.1) * 520, sy = H - 200 - hash01(i * 7.7) * 620 + Math.sin(f.t * 12 + i) * 20; ctx.beginPath(); ctx.arc(sx, sy, 4 + hash01(i * 1.9) * 7, 0, TAU); ctx.fill(); }
+    for (let i = 0, nn = fxN(26); i < nn; i++) { const sx = fx - hash01(i * 3.1) * 520, sy = H - 200 - hash01(i * 7.7) * 620 + Math.sin(f.t * 12 + i) * 20; ctx.beginPath(); ctx.arc(sx, sy, 4 + hash01(i * 1.9) * 7, 0, TAU); ctx.fill(); }
   } else if (f.t < TS_T0) { // 전조: 바닥이 젖음
     ctx.fillStyle = `rgba(79,195,247,${0.25 * f.t / TS_T0})`; ctx.fillRect(0, H - 160, WW, 160);
     ctx.fillStyle = '#fff'; ctx.font = `900 40px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('해일이 온다', WW / 2, 130);
