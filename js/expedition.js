@@ -224,13 +224,16 @@ function expEnemyDeck(type, idx) {
   }
   upgrade(twoStar, 2);
   upgrade(threeStar, 3);
+  if (type === 'elite' || type === 'boss') expThemeDeck(deck, type, idx); // 테마 지정 카드는 항상 3성
   return deck;
 }
 
 // 엘리트·보스의 꾸미기 (일반 적은 기본 모습)
-function expEnemyCos(type) {
+function expEnemyCos(type, idx = 0) {
   const c = Object.fromEntries(COS_TYPES.map(t => [t, cosDefault(t)]));
-  if (type === 'boss') Object.assign(c, { paint: 'gold', hat: 'royal', eyes: 'glow', emblem: 'crownem', barrel: 'flameb', wheel: 'goldw', cape: 'royalcape', wings: 'dragonw', aura: 'inferno', pet: 'dragon', trail: 'ember', boom: 'firework' });
+  const themed = expThemeCos(type, idx);
+  if (themed) Object.assign(c, themed);
+  else if (type === 'boss') Object.assign(c, { paint: 'gold', hat: 'royal', eyes: 'glow', emblem: 'crownem', barrel: 'flameb', wheel: 'goldw', cape: 'royalcape', wings: 'dragonw', aura: 'inferno', pet: 'dragon', trail: 'ember', boom: 'firework' });
   else if (type === 'elite') Object.assign(c, { paint: 'flamep', hat: 'horns', eyes: 'angry', emblem: 'skull', barrel: 'rubyb', wheel: 'redw', cape: 'blackcape', wings: 'demon', aura: 'flame', trail: 'flame' });
   return c;
 }
@@ -246,9 +249,11 @@ function expFight(type) {
   e.cards = expEnemyDeck(type, idx);
   e.deals = [];
   e.expHpMul = (type === 'boss' ? 1.8 + expCycle(idx) * 0.3 : type === 'elite' ? 1.25 : 1) * scale;
-  e.name = type === 'boss' ? '👑 보스' : type === 'elite' ? '🔥 엘리트' : `AI (${AI_LEVELS[lvl].name})`;
-  e.cos = expEnemyCos(type);
-  if (type === 'boss') e.color = '#ffc400'; else if (type === 'elite') e.color = '#e53935';
+  const th = expTheme(idx);
+  e.name = th ? (type === 'battle' ? `${th.foe.battle} (${AI_LEVELS[lvl].name})` : th.foe[type]) : type === 'boss' ? '👑 보스' : type === 'elite' ? '🔥 엘리트' : `AI (${AI_LEVELS[lvl].name})`;
+  e.cos = expEnemyCos(type, idx);
+  if (th) e.color = th.foeColor[type];
+  else if (type === 'boss') e.color = '#ffc400'; else if (type === 'elite') e.color = '#e53935';
   e.stats = buildStats(e);
   players[0].stats = buildStats(players[0]);
   for (const p of players) p.score = 0;
@@ -256,7 +261,7 @@ function expFight(type) {
   closeExp();
   startRound();
   const rw = expReward(type, idx, x.fork);
-  showBanner(`${EXP_TYPE[type].icon} 원정 ${idx + 1}단계 · ${EXP_TYPE[type].name}${x.fork ? ' (선택 전투)' : ''}`, `❤️ ${x.lives} · 적 카드 ${e.cards.length}장 · 승리 시 ${rw.lines.slice(0, 2).join(' · ')}`, '#ff7043', 2.6);
+  showBanner(`${EXP_TYPE[type].icon} 원정 ${idx + 1}단계 · ${expPlaceName(type, idx)}${x.fork ? ' (선택 전투)' : ''}`, `❤️ ${x.lives} · 적 카드 ${e.cards.length}장 · 승리 시 ${rw.lines.slice(0, 2).join(' · ')}`, '#ff7043', 2.6);
 }
 
 // 라운드가 끝나고 승리 화면이 지나면 호출 (game.js roundEnd)
@@ -378,6 +383,8 @@ function expHud(box) {
 }
 function expTrack(box) {
   const x = G.exp, tr = exEl('div', 'ex-track'), pos = expPos(x.node), base = expCycle(x.node) * EXP_LEN;
+  const th = expTheme(x.node);
+  if (th) { const lb = exEl('div', 'ex-sub', `${th.icon} ${expCycle(x.node) + 1}바퀴 · ${th.name} (${th.place.battle} → ${th.place.elite} → ${th.place.boss})`); lb.style.color = th.color; box.append(lb); }
   EXP_NODES.forEach((opts, i) => {
     const n = exEl('div', 'ex-node' + (i < pos ? ' done' : i === pos ? ' now' : '') + (opts[0] === 'boss' ? ' boss' : ''));
     n.append(exEl('i', '', i < pos ? '✔' : opts.length > 1 ? '❓' : EXP_TYPE[opts[0]].icon), exEl('small', '', i === pos ? '지금' : String(base + i + 1)));
@@ -511,7 +518,7 @@ function expView(view) {
       const info = EXP_TYPE[t], battle = t === 'battle';
       const rw = battle ? expReward('battle', x.node, true) : null;
       const lines = battle ? rw.lines : t === 'event' ? ['🎲 도박', '📦 보급', '🧙 거래', '🌠 행운'] : t === 'shop' ? ['🃏 카드 구매', '🎁 팩', '💊 체력'] : ['💚 체력 +45%', '🔼 카드 강화', '🗑️ 정리'];
-      grid.append(exPick(i, { c: info.c, icon: info.icon, name: info.name, desc: battle ? '위험하지만 보상이 가장 좋아요' : info.sub, lines, tag: battle ? '🔥 선택 전투 보너스' : '', fn: () => { Sfx.cardMove(); expPick(t, true); } }));
+      grid.append(exPick(i, { c: info.c, icon: info.icon, name: battle ? expPlaceName('battle', x.node) : info.name, desc: battle ? '위험하지만 보상이 가장 좋아요' : info.sub, lines, tag: battle ? '🔥 선택 전투 보너스' : '', fn: () => { Sfx.cardMove(); expPick(t, true); } }));
     });
     box.append(grid);
     expDeckChips(box);

@@ -151,8 +151,8 @@ function resetPlayersForRound() {
 
 function setupField() {
   setWorld(worldWidthFor(G.mode, Math.max(1, G.round)));
-  const biomeKeys = Object.keys(BIOME_DEFS).filter(k => k !== G.biome);
-  const pickedBiome = biomeKeys[(RNG.next() * biomeKeys.length) | 0];
+  const biomeKeys = Object.keys(BIOME_DEFS).filter(k => k !== G.biome && !BIOME_DEFS[k].themed);
+  const pickedBiome = expThemeBiome() || biomeKeys[(RNG.next() * biomeKeys.length) | 0]; // 원정 테마 전투는 테마 배경
   setBiome(pickedBiome);
 
   let spawnXs = [];
@@ -1489,7 +1489,7 @@ function makeBackground(biomeKey = 'grass') {
       x.fillStyle = `rgba(178,255,89,${fxRand(0.25, 0.85)})`;
       x.beginPath(); x.arc(fxRand(0, W), fxRand(220, H * 0.72), fxRand(1.5, 3.2), 0, TAU); x.fill();
     }
-  }
+  } else if (EXP_ART[biomeKey]) EXP_ART[biomeKey](x, b);
 
   const layer = (base, amp, col, sharp = false) => {
     x.fillStyle = col; x.beginPath(); x.moveTo(0, H);
@@ -1502,8 +1502,8 @@ function makeBackground(biomeKey = 'grass') {
     }
     x.lineTo(W, H); x.closePath(); x.fill();
   };
-  layer(H * 0.62, 46, b.mtn[0], biomeKey === 'tundra');
-  layer(H * 0.70, 34, b.mtn[1], biomeKey === 'tundra');
+  layer(H * 0.62, 46, b.mtn[0], biomeKey === 'tundra' || !!b.sharp);
+  layer(H * 0.70, 34, b.mtn[1], biomeKey === 'tundra' || !!b.sharp);
   return c;
 }
 let BG = null;
@@ -1850,7 +1850,7 @@ function drawWorld() {
   } else if (G.biome === 'swamp') {
     ctx.fillStyle = 'rgba(118,255,3,0.08)';
     ctx.fillRect(0, H * 0.55, W, H * 0.45);
-  }
+  } else if (EXP_FG[G.biome]) EXP_FG[G.biome]();
   drawLegendDim();
   drawDoomClock();
   ctx.save();

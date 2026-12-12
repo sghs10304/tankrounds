@@ -223,6 +223,16 @@ function makeBiomeDirt(biomeKey) {
     x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.08)';
     x.fillRect(fxRand(0, WW), fxRand(300, H), fxRand(2, 5), fxRand(2, 5));
   }
+  if (b.veins) { // 흙 속을 가르는 빛나는 균열 (마계 등)
+    x.lineCap = 'round';
+    for (let i = 0; i < 46; i++) {
+      let px = fxRand(0, WW), py = fxRand(340, H - 60);
+      x.strokeStyle = b.veins; x.lineWidth = fxRand(1.2, 3);
+      x.beginPath(); x.moveTo(px, py);
+      for (let k = 0; k < 6; k++) { px += fxRand(-34, 34); py += fxRand(-8, 30); x.lineTo(px, py); }
+      x.stroke();
+    }
+  }
   return c;
 }
 
