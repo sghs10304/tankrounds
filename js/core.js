@@ -235,14 +235,33 @@ const Terrain = {
   isSteel(x, y) {
     return this.steel.some(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h);
   },
-  applySteel(x0 = 0, x1 = WW - 1) {
+  applySteel(x0 = 0, x1 = WW - 1, draw = true) {
     for (const b of this.steel) {
       if (b.x > x1 || b.x + b.w < x0) continue;
       for (let y = b.y; y < b.y + b.h && y < H; y++) this.mask.fill(1, y * WW + b.x, y * WW + b.x + b.w);
-      drawSteelBlock(this.c, b);
+      if (draw) drawSteelBlock(this.c, b);
     }
   },
+  // 구덩이 그림은 모아뒀다가 한 번에 그린다 (판정용 mask는 즉시 갱신되므로 결과는 동일, 폭발이 몰릴 때만 빨라짐)
+  cuts: [],
+  flushCuts() {
+    const cuts = this.cuts;
+    if (!cuts.length) return;
+    const c = this.c, yLim = H - BEDROCK;
+    let x0 = WW, x1 = 0;
+    c.save();
+    c.beginPath(); c.rect(0, 0, WW, yLim); c.clip();
+    c.globalCompositeOperation = 'destination-out';
+    c.fillStyle = '#000';
+    c.beginPath();
+    for (const k of cuts) { c.moveTo(k.cx + k.r, k.cy); c.arc(k.cx, k.cy, k.r, 0, TAU); x0 = Math.min(x0, k.x0); x1 = Math.max(x1, k.x1); }
+    c.fill();
+    c.restore();
+    cuts.length = 0;
+    this.applySteel(x0, x1);
+  },
   resize(w) {
+    this.cuts.length = 0;
     this.top = new Float32Array(w);
     this.mask = new Uint8Array(w * H);
     if (this.cv) { this.cv.width = w; this.cv.height = H; }
@@ -259,6 +278,7 @@ const Terrain = {
     this.dirtPat = this.c.createPattern(this.dirt, 'no-repeat');
   },
   generate(spawnXs) {
+    this.cuts.length = 0;
     const amps = [88, 46, 24, 11], wls = [1250, 560, 260, 105];
     const waves = amps.map((a, i) => ({ a: a * rand(0.7, 1.2), wl: wls[i] * rand(0.85, 1.2), ph: rand(0, TAU) }));
     const hill = rand(10, 115), base = H * 0.67;
@@ -317,9 +337,9 @@ const Terrain = {
     const h1 = (this.top[i] + this.top[i + 1] + this.top[Math.min(WW - 1, i + 2)]) / 3;
     return lerp(h0, h1, x - i);
   },
-  recompute(x0, x1) {
+  recompute(x0, x1, down = false) { // down: 땅이 깎이기만 한 경우 — 이전 지표면 아래부터 찾으면 되므로 결과는 같고 훨씬 빠름
     for (let x = x0; x <= x1; x++) {
-      let y = 0;
+      let y = down ? Math.min(H, this.top[x] | 0) : 0;
       while (y < H && !this.mask[y * WW + x]) y++;
       this.top[x] = y;
     }
@@ -341,17 +361,13 @@ const Terrain = {
       const row = y * WW;
       for (let x = xa; x <= xb; x++) this.mask[row + x] = 0;
     }
-    const c = this.c;
-    c.save();
-    c.beginPath(); c.rect(0, 0, WW, yLim); c.clip();
-    c.globalCompositeOperation = 'destination-out';
-    c.fillStyle = '#000';
-    c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fill();
-    c.restore();
-    this.applySteel(x0, x1);
-    this.recompute(x0, x1);
+    this.cuts.push({ cx, cy, r, x0, x1 });
+    this.applySteel(x0, x1, false);
+    this.recompute(x0, x1, true);
+    if (this.cuts.length > 300) this.flushCuts();
   },
   raise(cx, cy, r) {
+    this.flushCuts();
     const yLim = H - BEDROCK;
     const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(WW - 1, Math.ceil(cx + r));
     const base = Math.max(cy, this.top[clamp(Math.round(cx), 0, WW - 1)]);

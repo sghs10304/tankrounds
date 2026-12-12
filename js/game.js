@@ -345,6 +345,7 @@ const getDirtColors = () => (BIOME_DEFS[G.biome] || BIOME_DEFS.grass).debris;
 const FIRE_COLORS = ['#ffd54f', '#ff9800', '#ff5722', '#ffffff'];
 
 function addParticle(o) {
+  if (fxLv === 0) return; // 이펙트 꺼짐: 장식 입자는 아예 만들지 않음
   if (G.particles.length > 450) G.particles.splice(0, 40);
   o.max = o.life; G.particles.push(o);
 }
@@ -363,8 +364,8 @@ function burst(x, y, n, o) {
   }
 }
 function blastFX(x, y, radius, raise) {
-  if (G.flashes.length < 18) G.flashes.push({ x, y, r: radius * 1.9, t: 0, life: 0.22 });
-  if (G.rings.length < 40) G.rings.push({ x, y, max: radius * 1.6, t: 0, life: 0.35, color: '255,170,80' });
+  if (!fxOff() && G.flashes.length < 18) G.flashes.push({ x, y, r: radius * 1.9, t: 0, life: 0.22 });
+  if (!fxOff() && G.rings.length < 40) G.rings.push({ x, y, max: radius * 1.6, t: 0, life: 0.35, color: '255,170,80' });
   G.screenFlash = Math.max(G.screenFlash, clamp(radius / 160, 0.12, 0.42));
   burst(x, y, 10, { colors: FIRE_COLORS, speed: 300, life: 0.45, size: 4, grav: 0.3 });
   burst(x, y, 10 + radius * 0.25, { colors: ['#ffe082', '#ffb300', '#ff7043', '#ffffff'], speed: 330 + radius * 5, life: 0.9, size: 2.4, grav: 1, ground: true, kind: 'spark' });
@@ -661,8 +662,10 @@ function stepShell(s, dt) {
   s.x += s.vx * dt; s.y += s.vy * dt;
   if (!s.child || s.path) { const pa = s.path || (s.path = []); if (pa.length < 2400) pa.push(s.x, s.y); } // 킬캠용 궤적 기록
   s.trailT += dt;
-  while (s.trailT > 0.022) {
-    s.trailT -= 0.022;
+  const trailStep = 0.022 / Math.max(0.12, FX_PART[fxLv] * fxLoad); // 연기 꼬리 간격: 품질이 낮거나 탄이 많을수록 듬성듬성
+  if (fxLv === 0) s.trailT = 0;
+  while (s.trailT > trailStep) {
+    s.trailT -= trailStep;
     if (!customTrail(s)) P(s.x + fxRand(-1.5, 1.5), s.y + fxRand(-1.5, 1.5), fxRand(-10, 10), fxRand(-12, 6),
       { life: fxRand(0.6, 0.9), size: s.r * fxRand(0.9, 1.3), grow: 10, color: s.isLava ? '#ff7043' : '#bdbdbd', grav: -0.03, kind: 'smoke', drag: 0.8 });
   }
@@ -1858,6 +1861,7 @@ function drawWorld() {
   ctx.stroke();
 
   drawSkyGimmicks();
+  Terrain.flushCuts();
   ctx.drawImage(Terrain.cv, 0, 0);
   drawArena();
   drawPoisons();
@@ -2459,7 +2463,7 @@ function draw() {
   drawNukeFx();
   if (G.screenFlash > 0.01) { ctx.fillStyle = `rgba(255,250,235,${G.screenFlash * FX_FLASH[fxLv]})`; ctx.fillRect(0, 0, W, H); }
   drawCameraUI();
-  if (G.round > 0) { drawHUD(); drawChipTip(); }
+  if (G.round > 0) { drawHUD(); drawChipTip(); drawFxMini(); }
   if (G.state !== 'title') drawEmotes();
   drawCutin();
   drawVoidFx();
