@@ -139,6 +139,93 @@ EXP_FG.heaven = function () {
   ctx.globalAlpha = 1;
 };
 
+/* ---- ⚡ 올림포스 ---- */
+BIOME_DEFS.olympus = {
+  themed: true, veins: 'rgba(255,224,102,0.5)',
+  name: '올림포스', icon: '⚡',
+  sky: ['#090d26', '#1a2760', '#3a4fa0', '#8d9fe3'],
+  mtn: ['#27316a', '#182052'],
+  dirt: ['#4c578c', '#333c6c', '#1e2445'],
+  crust: ['#3a2f08', '#ffd54f', '#fff59d'],
+  debris: ['#4c578c', '#ffd54f', '#333c6c', '#fff59d'],
+  speedMult: 1.0, fuelMult: 1.0, slide: 0
+};
+
+function zeusBolt(x, x0, y0, x1, y1, rnd, lw) { // 갈라지는 번개 (rnd: 0~1 난수 함수)
+  const pts = [[x0, y0]], n = 9;
+  for (let i = 1; i < n; i++) { const k = i / n; pts.push([x0 + (x1 - x0) * k + (rnd() - 0.5) * 70, y0 + (y1 - y0) * k]); }
+  pts.push([x1, y1]);
+  const path = () => { x.beginPath(); x.moveTo(pts[0][0], pts[0][1]); for (const p of pts) x.lineTo(p[0], p[1]); };
+  x.save(); x.lineJoin = 'round'; x.lineCap = 'round';
+  x.strokeStyle = 'rgba(120,190,255,0.35)'; x.lineWidth = lw * 5; path(); x.stroke();
+  x.strokeStyle = 'rgba(190,225,255,0.8)'; x.lineWidth = lw * 2; path(); x.stroke();
+  x.strokeStyle = '#fff'; x.lineWidth = lw; path(); x.stroke();
+  const b = pts[3]; x.strokeStyle = 'rgba(200,230,255,0.8)'; x.lineWidth = lw; // 곁가지
+  x.beginPath(); x.moveTo(b[0], b[1]); x.lineTo(b[0] + (rnd() - 0.3) * 120, b[1] + 80 + rnd() * 70); x.stroke();
+  x.restore();
+}
+
+function olympusGate(x, cx, base, s) { // 번개구름 위에 뜬 황금 신전
+  x.save(); x.translate(cx, base); x.scale(s, s);
+  x.fillStyle = '#1a2250'; x.beginPath(); x.ellipse(0, 18, 230, 34, 0, 0, TAU); x.fill();
+  x.fillStyle = '#2a356e'; x.beginPath(); x.ellipse(0, 6, 220, 26, 0, 0, TAU); x.fill();
+  x.fillStyle = '#c9a63c'; x.fillRect(-180, -22, 360, 26); x.fillRect(-170, -40, 340, 20); // 계단
+  const col = cxx => {
+    x.fillStyle = '#e6c658'; x.fillRect(cxx - 15, -230, 30, 192);
+    x.fillStyle = 'rgba(255,248,200,0.5)'; x.fillRect(cxx - 9, -228, 5, 188);
+    x.fillStyle = 'rgba(120,90,10,0.45)'; x.fillRect(cxx + 6, -228, 6, 188);
+    x.fillStyle = '#f5de7c'; x.fillRect(cxx - 22, -242, 44, 14); x.fillRect(cxx - 22, -46, 44, 10);
+  };
+  for (const px of [-140, -70, 0, 70, 140]) col(px);
+  x.fillStyle = '#e6c658'; x.fillRect(-170, -272, 340, 30);
+  x.fillStyle = '#f5de7c'; x.beginPath(); x.moveTo(-190, -272); x.lineTo(0, -372); x.lineTo(190, -272); x.closePath(); x.fill();
+  x.fillStyle = '#7fc4ff'; x.beginPath(); x.moveTo(-18, -340); x.lineTo(12, -340); x.lineTo(2, -318); x.lineTo(20, -318); x.lineTo(-14, -286); x.lineTo(-4, -310); x.lineTo(-22, -310); x.closePath(); x.fill(); // 박공의 번개 문장
+  x.fillStyle = 'rgba(255,214,90,0.32)'; x.beginPath(); x.arc(0, -150, 130, 0, TAU); x.fill(); // 신전 안쪽 빛
+  x.restore();
+}
+
+EXP_ART.olympus = function (x) {
+  let g = x.createRadialGradient(1220, 120, 20, 1220, 120, 520);
+  g.addColorStop(0, 'rgba(160,190,255,0.5)'); g.addColorStop(1, 'rgba(120,150,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, W, H); // 구름 사이로 번지는 푸른 빛
+  for (const [cx, cy, s, a] of [[200, 130, 1.8, 0.9], [640, 70, 2.0, 0.85], [1060, 150, 2.1, 0.9], [1480, 90, 1.9, 0.85], [420, 300, 1.4, 0.55], [1250, 330, 1.5, 0.55]]) { // 먹구름
+    x.save(); x.globalAlpha = a; x.fillStyle = '#10163b';
+    for (const [dx, dy, r] of [[-90, 6, 44], [-40, -12, 56], [20, -20, 64], [80, -4, 52], [120, 10, 38], [0, 14, 56]]) { x.beginPath(); x.arc(cx + dx * s * 0.6, cy + dy * s * 0.6, r * s * 0.6, 0, TAU); x.fill(); }
+    x.restore();
+  }
+  const r = (() => { let v = 7; return () => (v = (v * 16807) % 2147483647) / 2147483647; })();
+  zeusBolt(x, 300, 0, 360, 420, r, 3); zeusBolt(x, 900, 0, 860, 470, r, 3.4); zeusBolt(x, 1380, 0, 1310, 380, r, 2.6);
+  olympusGate(x, 470, H * 0.6, 0.92);
+  olympusGate(x, 1060, H * 0.64, 0.4);
+  for (const [cx, cy, s] of [[150, H * 0.66, 1.5], [640, H * 0.7, 1.7], [1180, H * 0.68, 1.6], [1530, H * 0.72, 1.5]]) { // 발밑 구름
+    x.save(); x.globalAlpha = 0.9; x.fillStyle = '#232d66';
+    for (const [dx, dy, rr] of [[-70, 8, 34], [-30, -8, 44], [18, -16, 50], [64, -2, 40], [96, 10, 28], [0, 14, 46]]) { x.beginPath(); x.arc(cx + dx * s, cy + dy * s, rr * s, 0, TAU); x.fill(); }
+    x.restore();
+  }
+};
+
+EXP_FG.olympus = function () {
+  if (fxN(1) > 0) {
+    ctx.strokeStyle = 'rgba(180,210,255,0.45)'; ctx.lineWidth = 1.4; // 빗줄기
+    ctx.beginPath();
+    for (let i = 0, n = fxN(46); i < n; i++) {
+      const lf = (G.time * 1.6 + hash01(i * 3.7)) % 1, rx = hash01(i * 1.3) * (W + 200) - 100 - lf * 120, ry = lf * (H + 80) - 40;
+      ctx.moveTo(rx, ry); ctx.lineTo(rx - 9, ry + 24);
+    }
+    ctx.stroke();
+    const cyc = Math.floor(G.time / 3.4), ph = G.time - cyc * 3.4; // 가끔 번쩍이는 번개 (약하게, 3초 남짓마다)
+    if (hash01(cyc * 5.3 + 1) > 0.3 && ph < 0.2) {
+      const a = 1 - ph / 0.2, bx = 120 + hash01(cyc * 2.1) * (W - 240);
+      ctx.globalAlpha = 0.1 * a; ctx.fillStyle = '#cfe4ff'; ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = a; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      let px = bx, py = 0;
+      const seg = []; for (let k = 1; k <= 8; k++) { px += (hash01(cyc * 7 + k) - 0.5) * 80; py = k * H * 0.095; seg.push([px, py]); }
+      for (const [col, w] of [['rgba(120,190,255,0.5)', 9], ['#fff', 2.6]]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(bx, 0); for (const p of seg) ctx.lineTo(p[0], p[1]); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+  }
+};
+
 /* ---------------------------- 테마 정의 ---------------------------- */
 const EXP_THEMES = {
   demon: {
@@ -170,6 +257,21 @@ EXP_THEMES.angel = {
     ],
     elite: [{ paint: 'glitter', hat: 'halo', eyes: 'starey', emblem: 'sword', barrel: 'goldb', wheel: 'goldw', cape: 'royalcape', wings: 'angel', aura: 'rays', trail: 'stardust', pet: 'angel' }],
     boss: [{ paint: 'gold', hat: 'royal', eyes: 'starey', emblem: 'sun', barrel: 'goldb', wheel: 'goldw', cape: 'starcape', wings: 'crystal', aura: 'holy', pet: 'angel', trail: 'stardust', boom: 'feather' }]
+  }
+};
+EXP_THEMES.zeus = {
+  id: 'zeus', name: '제우스의 올림포스', icon: '⚡', color: '#64b5f6', biome: 'olympus',
+  place: { battle: '제우스의 복도', elite: '제우스의 방', boss: '제우스와의 대면' },
+  foe: { battle: '⚡ 올림포스 병사', elite: '🦅 독수리 사도', boss: '⚡ 제우스' },
+  foeColor: { battle: '#5c6bc0', elite: '#29b6f6', boss: '#ffca28' },
+  forced: { elite: ['lightning'], boss: ['thor'] }, // 항상 3성 (연쇄 번개 / 뇌신의 망치)
+  cos: {
+    battle: [
+      { hat: 'bolt', eyes: 'angry', paint: 'stripe', emblem: 'bolt', wheel: 'bluew' },
+      { hat: 'storm', eyes: 'shades', emblem: 'eagle', cape: 'bluecape', wheel: 'neonw' }
+    ],
+    elite: [{ paint: 'circuit', hat: 'bolt', eyes: 'shades', emblem: 'eagle', barrel: 'neonb', wheel: 'neonw', cape: 'bluecape', wings: 'neonw', aura: 'thunder', trail: 'lightning', pet: 'orb', boom: 'thunderb' }],
+    boss: [{ paint: 'chrome', hat: 'crown', eyes: 'starey', emblem: 'crownem', barrel: 'goldb', wheel: 'goldw', cape: 'starcape', wings: 'neonw', aura: 'thunder', trail: 'lightning', pet: 'orb', boom: 'thunderb' }]
   }
 };
 const EXP_THEME_ORDER = ['demon', 'angel', 'zeus']; // 1·2·3바퀴. 아직 없는 테마는 건너뜀(기본 모습)
