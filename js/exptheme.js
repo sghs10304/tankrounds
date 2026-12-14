@@ -73,6 +73,72 @@ const EXP_FG = { // 화면 앞쪽 연출 (매 프레임)
   }
 };
 
+/* ---- ☁️ 천국 ---- */
+BIOME_DEFS.heaven = {
+  themed: true, veins: 'rgba(255,214,110,0.55)',
+  name: '천국', icon: '☁️',
+  sky: ['#4fb4f2', '#8fd0fb', '#d4eeff', '#fff2c2'],
+  mtn: ['#cfe4fb', '#b6d3f3'],
+  dirt: ['#eef1ff', '#d3daf4', '#b3bee4'],
+  crust: ['#b8993a', '#ffe07a', '#fffbe0'],
+  debris: ['#eef1ff', '#ffe07a', '#d3daf4', '#b3bee4'],
+  speedMult: 1.0, fuelMult: 1.0, slide: 0
+};
+
+function heavenCloud(x, cx, cy, s, a) {
+  x.save(); x.globalAlpha = a; x.fillStyle = '#fff';
+  for (const [dx, dy, r] of [[-70, 8, 34], [-30, -8, 44], [18, -16, 50], [64, -2, 40], [96, 10, 28], [0, 14, 46]]) { x.beginPath(); x.arc(cx + dx * s, cy + dy * s, r * s, 0, TAU); x.fill(); }
+  x.fillStyle = 'rgba(190,214,245,0.55)'; x.beginPath(); x.ellipse(cx + 14 * s, cy + 34 * s, 118 * s, 16 * s, 0, 0, TAU); x.fill(); // 구름 밑면 그림자
+  x.restore();
+}
+
+function heavenTemple(x, cx, base, s) { // 떠 있는 대리석 신전
+  x.save(); x.translate(cx, base); x.scale(s, s);
+  x.fillStyle = '#7e8bb0'; // 섬 아래 바위
+  x.beginPath(); x.moveTo(-190, 0); x.quadraticCurveTo(-120, 110, -20, 190); x.quadraticCurveTo(60, 120, 190, 0); x.closePath(); x.fill();
+  x.fillStyle = '#a9c88a'; x.beginPath(); x.ellipse(0, 0, 196, 20, 0, 0, TAU); x.fill(); // 잔디 윗면
+  x.fillStyle = '#f3f5ff'; x.fillRect(-150, -18, 300, 18); x.fillRect(-160, -30, 320, 12); // 계단
+  const col = cxx => { x.fillStyle = '#f7f8ff'; x.fillRect(cxx - 12, -170, 24, 140); x.fillStyle = 'rgba(160,172,210,0.55)'; for (const k of [-6, 0, 6]) x.fillRect(cxx + k - 1, -168, 2, 136); x.fillStyle = '#fff'; x.fillRect(cxx - 17, -178, 34, 10); x.fillRect(cxx - 17, -34, 34, 8); };
+  for (const px of [-120, -60, 0, 60, 120]) col(px);
+  x.fillStyle = '#f3f5ff'; x.fillRect(-146, -196, 292, 22); // 들보
+  x.fillStyle = '#ffffff'; x.beginPath(); x.moveTo(-160, -196); x.lineTo(0, -272); x.lineTo(160, -196); x.closePath(); x.fill(); // 박공
+  x.fillStyle = '#ffe07a'; x.beginPath(); x.arc(0, -226, 15, 0, TAU); x.fill(); // 금빛 문장
+  x.strokeStyle = 'rgba(255,224,122,0.9)'; x.lineWidth = 2; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; x.beginPath(); x.moveTo(Math.cos(a) * 19, -226 + Math.sin(a) * 19); x.lineTo(Math.cos(a) * 28, -226 + Math.sin(a) * 28); x.stroke(); }
+  x.restore();
+}
+
+EXP_ART.heaven = function (x) {
+  const sx = 1180, sy = 190;
+  let g = x.createRadialGradient(sx, sy, 20, sx, sy, 380);
+  g.addColorStop(0, 'rgba(255,252,220,0.95)'); g.addColorStop(0.25, 'rgba(255,236,160,0.5)'); g.addColorStop(1, 'rgba(255,236,160,0)');
+  x.fillStyle = g; x.beginPath(); x.arc(sx, sy, 380, 0, TAU); x.fill();
+  x.save(); x.translate(sx, sy); x.fillStyle = 'rgba(255,248,200,0.22)'; // 햇살
+  for (let i = 0; i < 18; i++) { x.rotate(TAU / 18); x.beginPath(); x.moveTo(60, -9); x.lineTo(560, -26); x.lineTo(560, 26); x.lineTo(60, 9); x.closePath(); x.fill(); }
+  x.restore();
+  x.fillStyle = '#fffbe3'; x.beginPath(); x.arc(sx, sy, 62, 0, TAU); x.fill();
+  x.strokeStyle = 'rgba(255,230,140,0.9)'; x.lineWidth = 4; x.beginPath(); x.arc(sx, sy, 74, 0, TAU); x.stroke();
+  heavenCloud(x, 220, 250, 1.1, 0.7); heavenCloud(x, 760, 170, 0.8, 0.6); heavenCloud(x, 1420, 360, 1.2, 0.75); heavenCloud(x, 1000, 400, 0.9, 0.6);
+  heavenTemple(x, 400, H * 0.58, 0.95);
+  heavenTemple(x, 1030, H * 0.62, 0.42);
+  heavenCloud(x, 120, H * 0.66, 1.5, 0.9); heavenCloud(x, 620, H * 0.7, 1.7, 0.9); heavenCloud(x, 1150, H * 0.68, 1.6, 0.9); heavenCloud(x, 1520, H * 0.72, 1.5, 0.9);
+};
+
+EXP_FG.heaven = function () {
+  const g = ctx.createLinearGradient(0, 0, 0, H * 0.5);
+  g.addColorStop(0, 'rgba(255,244,190,0.14)'); g.addColorStop(1, 'rgba(255,244,190,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H * 0.5);
+  ctx.fillStyle = '#fff';
+  for (let i = 0, n = fxN(22); i < n; i++) { // 천천히 떨어지는 깃털
+    const lf = (G.time * (0.03 + hash01(i * 2.3) * 0.05) + hash01(i * 5.9)) % 1;
+    const fx = hash01(i * 1.7) * W + Math.sin(lf * 14 + i) * 30, fy = lf * H * 0.95;
+    ctx.globalAlpha = Math.sin(lf * Math.PI) * 0.85;
+    ctx.save(); ctx.translate(fx, fy); ctx.rotate(Math.sin(lf * 11 + i) * 0.9);
+    ctx.beginPath(); ctx.ellipse(0, 0, 8, 2.6, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+};
+
 /* ---------------------------- 테마 정의 ---------------------------- */
 const EXP_THEMES = {
   demon: {
@@ -89,6 +155,21 @@ const EXP_THEMES = {
       elite: [{ paint: 'lava', hat: 'horns', eyes: 'glow', emblem: 'skull', barrel: 'flameb', wheel: 'redw', cape: 'flamecape', wings: 'demon', aura: 'flame', trail: 'flame' }],
       boss: [{ paint: 'lava', hat: 'blaze', eyes: 'glow', emblem: 'dragon', barrel: 'flameb', wheel: 'goldw', cape: 'flamecape', wings: 'shadoww', aura: 'inferno', pet: 'dragon', trail: 'ember', boom: 'firework' }]
     }
+  }
+};
+EXP_THEMES.angel = {
+  id: 'angel', name: '천사의 신전', icon: '😇', color: '#ffe082', biome: 'heaven',
+  place: { battle: '천사의 복도', elite: '천사의 방', boss: '천사와의 대면' },
+  foe: { battle: '😇 신전 수호병', elite: '⚔️ 성기사 천사', boss: '👼 대천사' },
+  foeColor: { battle: '#7e9bd6', elite: '#f9a825', boss: '#ffd54f' },
+  forced: { elite: ['excalibur'], boss: ['starfall'] }, // 항상 3성 (성검 강림 / 별의 심판)
+  cos: {
+    battle: [
+      { hat: 'halo', eyes: 'cute', paint: 'snowp', emblem: 'sun', wings: 'angel', wheel: 'goldw' },
+      { hat: 'halo', eyes: 'cute', emblem: 'peace', cape: 'ghostcape', wheel: 'sun' }
+    ],
+    elite: [{ paint: 'glitter', hat: 'halo', eyes: 'starey', emblem: 'sword', barrel: 'goldb', wheel: 'goldw', cape: 'royalcape', wings: 'angel', aura: 'rays', trail: 'stardust', pet: 'angel' }],
+    boss: [{ paint: 'gold', hat: 'royal', eyes: 'starey', emblem: 'sun', barrel: 'goldb', wheel: 'goldw', cape: 'starcape', wings: 'crystal', aura: 'holy', pet: 'angel', trail: 'stardust', boom: 'feather' }]
   }
 };
 const EXP_THEME_ORDER = ['demon', 'angel', 'zeus']; // 1·2·3바퀴. 아직 없는 테마는 건너뜀(기본 모습)
