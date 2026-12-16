@@ -27,7 +27,7 @@
 ## 시스템별 메모
 - **전설 필드**: `spawnLegend(type, pos, owner, level, extra)` → `G.fields`. `stars.js`가 ★ 레벨에 따라 STAR_ART 장식을 덧그린다. ★ 레벨은 카드 중복 수(3장 = 3★ 각성).
 - **클래식 모드**: `G.classic`(투표 화면에서 방장이 켜고 끔, L키). 카드·상자·포탈·코어 없이 기본 스탯만.
-- **원정**: 한 바퀴 10칸(일반 4·엘리트 5·9번째·보스 10번째 등, `expedition.js`의 `EXP_LEN`/`EXP_TYPE`). 솔로 + AI.
+- **원정**: 한 바퀴 10칸(`EXP_LEN`): 5번째·9번째 칸은 엘리트, 10번째는 보스, 나머지는 전투/상점/이벤트 선택(`expedition.js`의 `EXP_TYPE`·`EXP_NODES`). 솔로 + AI.
 - **원정 테마(`exptheme.js`)**: 1바퀴 마왕(hell) · 2바퀴 천사(heaven) · 3바퀴 제우스(olympus) · 4바퀴부터 바퀴마다 무작위. 테마 한 개 = `BIOME_DEFS.<id>`(`themed:true`라 일반 대전 지형 추첨에서 제외) + `EXP_ART.<id>`(배경, 한 번 그림) + `EXP_FG.<id>`(전경, 매 프레임) + `EXP_THEMES.<id>`(칸 이름 `place`, 적 이름 `foe`, 색, 엘리트·보스 3성 카드 `forced`, 착장 `cos`). 새 테마를 추가하려면 이 다섯 곳을 채우고 `EXP_THEME_ORDER`에 넣으면 된다. 엘리트·보스 3성 카드는 `expThemeDeck`이 덱에 3장으로 맞춘다. 착장 ID는 `COSMETICS[type][id]`에 실제로 있어야 한다(`tools/exp.js`가 검증).
 - **온라인 초대**: Supabase 프로젝트 `kvukdypsfxdflxybnwoy`의 `presence_sessions`, `room_invites`, RPC `presence_list/invite_send/invite_poll`. 초대받는 쪽은 온라인 창이 필요 없고 타이틀 메뉴에 있기만 하면 5초 간격으로 받는다. 보내는 쪽은 대기실(방장)이어야 한다.
 - **버전/패치노트**: `js/patchnotes.js` 상단의 `APP_VERSION`과 `PATCH_NOTES`(맨 앞이 최신) 항목 `{ v, date, title, items:[…] }`. 번호 체계는 큰 업데이트 `2.N`, 작은 수정은 `2.N.M`(현재 2.7). 버전이 다르면 로비에서 "옛 버전"으로 표시되므로 `APP_VERSION`과 패치노트 최신 항목은 항상 일치시킨다. 주제별로 항목을 나눈다(한 버전에 몰아넣지 않는다).
