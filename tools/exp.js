@@ -7,7 +7,7 @@ const path = require('path');
   for (const node of nodes) {
     const r = await page.evaluate(node => {
       expStart(); G.exp.node = node; G.exp.phase = 'fight';
-      G.exp.type = ['battle', 'battle', 'battle', 'battle', 'elite', 'battle', 'battle', 'battle', 'elite', 'boss'][node % 10];
+      G.exp.type = expPlan(node).find(t => ['battle', 'elite', 'boss'].includes(t)) || 'battle';
       G.cardQueue = []; expFight(G.exp.type);
       const e = players[1], cnt = {}; e.cards.forEach(c => cnt[c] = (cnt[c] || 0) + 1);
       const bad = Object.entries(e.cos).filter(([t, id]) => !(COSMETICS[t] && (COSMETICS[t][id] || id === 'none')));

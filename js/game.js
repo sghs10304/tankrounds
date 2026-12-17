@@ -2083,7 +2083,7 @@ function drawHUD() {
   const bInfo = BIOME_DEFS[G.biome] || BIOME_DEFS.grass;
   const isSD = G.turnCount > sdStart();
   ctx.textAlign = 'center'; ctx.font = `bold 13px ${FONT}`; ctx.fillStyle = isSD ? '#ff5252' : '#aab';
-  ctx.fillText(`R${G.round} (${G.turnCount}턴${isSD ? ' · 🔥서든데스' : ''}) · ${bInfo.icon}${bInfo.name}`, cx, 20);
+  ctx.fillText(`${G.exp ? 'P' + expPressure(G.exp.node) + ' · ' + (G.exp.turns + G.turnCount) + '/' + G.exp.budget + '턴' : 'R' + G.round} (${G.turnCount}턴${isSD ? ' · 🔥서든데스' : ''}) · ${bInfo.icon}${bInfo.name}`, cx, 20);
 
   if (G.mode === '2v2') {
     ctx.font = `bold 14px ${FONT}`; ctx.fillStyle = '#fff';
