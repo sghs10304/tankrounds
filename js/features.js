@@ -141,7 +141,8 @@ const REROLL_Y = 712, REROLL_W = IS_TOUCH ? 290 : 230, REROLL_H = IS_TOUCH ? 62 
 
 function maxedCards(p) {
   const m = countCards(p);
-  return Object.keys(m).filter(id => m[id] >= MAX_STACK);
+  const limit = G.exp && p.id === 0 ? expStackLimit() : MAX_STACK;
+  return Object.keys(m).filter(id => m[id] >= limit);
 }
 
 function canReroll() {
