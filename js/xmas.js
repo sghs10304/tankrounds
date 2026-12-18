@@ -244,6 +244,7 @@ function renderPass() {
   el('winter-tasks').textContent = '대전 완주 +75 (로컬 +50) · 승리 +25 · 원정 전투 승리 +25 (보스 +100)\n일일 미션 +150 · 주간 +450 · 오늘의 도전 첫 완주 +200'+(Profile.winterDay===kstDay()?' ✓':'');
 }
 function openPass(intro=false) {
+  if (!intro) { Sfx.init(); Sfx.cardPick(); }
   releaseTouch();
   winterDialog.classList.toggle('tracking',!intro);
   el('winter-intro').hidden=!intro;el('winter-track').hidden=intro;

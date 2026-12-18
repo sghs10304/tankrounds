@@ -256,6 +256,7 @@ Clan = (() => {
     else home(g);
   }
   function open(){
+    Sfx.cardPick();
     if(account!==Profile.psecret){state=null;reports=[];}
     releaseTouch();dialog.showModal();page=state?.guild?'home':'find';render();
     send('view',{},'','');
