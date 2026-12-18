@@ -710,6 +710,7 @@ function stepShell(s, dt) {
       if (!p.alive || (p === owner && s.age < 0.25)) continue;
       if (hitsTank(px, py, s.r, p)) {
         const hit = { type: 'tank', tank: p };
+        if (G.clocks.length) clockCheckHit(p, owner);
         comboDirect(s, p);
         if (runImpact(s, hit)) return !s.dead;
         Sfx.hit(); detonate(s, hit); return false;
@@ -739,6 +740,7 @@ function stepSawblade(s, dt) {
   P(s.x, s.y, fxRand(-90, 90), fxRand(-140, -40), { life: 0.35, size: 2.5, color: '#ffd54f', kind: 'spark' });
   for (const p of players) {
     if (p.alive && isHostile(s.owner, p) && hitsTank(s.x, s.y, s.r + 12, p)) {
+      if (G.clocks.length) clockCheckHit(p, s.owner);
       // 갈아버리는 추가 피해 후 띄워 올리며 폭발
       damageTank(p, s.damage * (0.45 + 0.15 * s.owner.stats.sawblade), '#eceff1', s.owner);
       p.air = true; p.vy = -300;
@@ -816,7 +818,6 @@ function explode(c, attacker) {
 function damageTank(p, amt, col = '#ff5252', attacker = null, uncapped = false) {
   if (!p.alive) return;
   if (G.apGod && p.id === 0) return; // 관리자 패널: 무적
-  if (attacker && G.clocks.length) clockCheckHit(p, attacker); // 종말의 시계: 시계를 단 쪽이 시전자를 맞히면 정지
   // 한 턴에 최대 체력의 65%까지만: 어떤 조합도 한 방에는 못 끝냄
   const cap = uncapped ? Infinity : Math.round(p.roundMaxHp * TURN_DAMAGE_CAP);
   amt *= G.procScale;
