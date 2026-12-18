@@ -89,7 +89,7 @@ const ACHIEVEMENTS = [
 
 const STAT_KEYS = ['played', 'wins', 'rounds', 'hardWins', 'sats', 'stars', 'legends'];
 
-/* ---------------------------- 강화 (달러로 구매 · 최대 5단계 · AI·로컬 대전의 P1 전용) ---------------------------- */
+/* ---------------------------- 강화 (달러로 구매 · 최대 5단계 · 온라인 일반전은 각자 적용) ---------------------------- */
 const UPG_COST = [100, 200, 400, 800, 1500], UPG_MAX = 5;
 const UPGRADES = {
   engine: { icon: '🔧', name: '엔진', per: '이동 속도 +6%', now: l => `이동 속도 +${l * 6}%` },
@@ -97,10 +97,22 @@ const UPGRADES = {
   armor: { icon: '🛡️', name: '장갑판', per: '최대 체력 +3%', now: l => `최대 체력 +${l * 3}%` },
   aim: { icon: '🔭', name: '조준 장치', per: '조준 가이드 +10%', now: l => `조준 가이드 +${l * 10}%` },
   repair: { icon: '🧰', name: '수리 키트', per: '내 턴마다 체력 +1.5%', now: l => `내 턴마다 체력 +${l * 1.5}%` },
-  slot: { icon: '🎴', name: '재정비', per: '다시 뽑기 (Lv2 +1 · Lv5 +2)', now: l => `다시 뽑기 +${l >= 5 ? 2 : l >= 2 ? 1 : 0}` }
+  slot: { icon: '🎴', name: '재정비', per: '다시 뽑기 (Lv2 +1 · Lv5 +2)', now: l => l >= 5 ? '다시 뽑기 +2' : l >= 2 ? '현재 +1 · Lv5에 +2' : 'Lv2부터 +1' }
 };
-// 온라인(동기화)·일일 도전에서는 적용하지 않음
-const upgOf = p => (!Net.active && !G.challenge && p && p.id === 0 && !isAi(p)) ? Profile.upg : null;
+function cleanUpgrades(raw) {
+  const levels = {};
+  for (const key of Object.keys(UPGRADES)) {
+    const level = Math.floor(Number(raw?.[key]));
+    if (Number.isFinite(level) && level > 0) levels[key] = Math.min(UPG_MAX, level);
+  }
+  return levels;
+}
+
+function upgOf(p) {
+  if (!p || G.challenge || G.classic || isAi(p)) return null;
+  if (Net.active) return p.matchUpgrades;
+  return p.id === 0 ? Profile.upg : null;
+}
 function applyUpgrades(s, p) {
   const u = upgOf(p); if (!u) return;
   if (u.engine) s.moveMul = 1 + 0.06 * u.engine;
@@ -134,8 +146,7 @@ function cleanProfile(raw) {
   const owned = [...new Set(Array.isArray(src.owned) ? src.owned : [])].filter(id => typeof id === 'string' && /^[a-z]+:[a-z]+$/.test(id) && COSMETICS[id.split(':')[0]] && COSMETICS[id.split(':')[0]][id.split(':')[1]] && COSMETICS[id.split(':')[0]][id.split(':')[1]].price);
   const money = Math.floor(Number(src.money));
   const ni = (v, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
-  const upg = {};
-  for (const k of Object.keys(UPGRADES)) { const l = Math.floor(Number(src.upg && src.upg[k])); if (l > 0) upg[k] = Math.min(UPG_MAX, l); }
+  const upg = cleanUpgrades(src.upg);
   const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && (dev || cosmeticUnlocked(type, key, stats, owned)) ? key : fallback;
   return {
     ...cleanProgress(src, dev),
@@ -221,7 +232,7 @@ function drawUnlockToast() {
 /* ---------------------------- 게임에 적용 ---------------------------- */
 const publicProfile = () => ({
   nick: Profile.nick, ...Object.fromEntries(COS_TYPES.map(t => [t, Profile[t]])),
-  pid: Profile.pid,
+  pid: Profile.pid, upg: cleanUpgrades(Profile.upg),
   sum: { played: Profile.stats.played, wins: Profile.stats.wins, kills: rec('kills'), longest: rec('longest'), combo: rec('bestCombo') },
   lv: myLevel(), titleText: myTitleText(), core: Profile.core, favs: Profile.favs.slice(), favW: godOn() ? Profile.god.favWeight : FAV_WEIGHT
 });
@@ -232,6 +243,7 @@ function cleanPublic(raw) {
   const known = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) ? key : fallback;
   return {
     nick: cleanNick(src.nick), ...Object.fromEntries(COS_TYPES.map(t => [t, known(t, src[t], cosDefault(t))])),
+    upg: src.upg ? cleanUpgrades(src.upg) : null,
     lv: Math.floor(num(src.lv, 1, MAX_LEVEL, 1)), titleText: cleanTitle(src.titleText),
     core: typeof src.core === 'string' && Object.hasOwn(CORES, src.core) ? src.core : 'none',
     favs: cardIds(src.favs, 5), favW: num(src.favW, 1, 10, FAV_WEIGHT),
@@ -242,9 +254,12 @@ function cleanPublic(raw) {
 
 function applyProfiles(list, mode) {
   const owned = Net.active ? (Net.profiles || {}) : { 0: publicProfile() };
+  // 구버전이 섞인 방에서는 모든 기기가 같은 기본 능력치로 계산한다.
+  const shareUpgrades = Net.active && list.every(p => owned[p.id]?.upg);
   const used = [];
   for (const p of list) {
     const prof = owned[p.id];
+    p.matchUpgrades = shareUpgrades ? prof.upg : null;
     p.cos = Object.fromEntries(COS_TYPES.map(t => [t, prof ? prof[t] : cosDefault(t)]));
     applyLoadout(p, prof);
     if (!prof) continue;
@@ -661,7 +676,7 @@ function renderUpgrades() {
   const box = el('pf-upg'); box.textContent = '';
   const note = document.createElement('div');
   note.style.cssText = 'grid-column:1/-1;font-size:12px;color:#9aa0c8';
-  note.textContent = '강화는 AI·로컬 대전의 P1 탱크에만 적용돼요 (온라인·일일 도전 제외). 최대 5단계.';
+  note.textContent = '온라인 일반전은 각자 적용 · AI전·로컬전·원정은 P1 적용 · 클래식·일일 도전 제외';
   box.appendChild(note);
   for (const [key, u] of Object.entries(UPGRADES)) {
     const lv = Profile.upg[key] || 0, id = 'upg:' + key, max = lv >= UPG_MAX;

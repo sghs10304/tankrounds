@@ -233,9 +233,13 @@ function startRound() {
     }, 1);
   }
   beginTurn(G.nextFirst, wind, seed);
+  showBattleIntro();
+}
+
+function showBattleIntro() {
   const b = BIOME_DEFS[G.biome];
   const modeLabel = G.mode === '2v2' ? ' [2:2 팀전]' : (G.mode === 'ffa4' ? ' [4인 난투]' : '');
-  const sub = G.round === 1 ? `⚡ 초고속 1R (체력 80) · ${b.icon} ${b.name}${modeLabel}` : G.round === 2 ? `⚡ 스피드 2R (체력 115) · ${b.icon} ${b.name}${modeLabel}` : G.round === 3 ? `⚡ 3R (체력 150) · ${b.icon} ${b.name}${modeLabel}` : `${b.icon} ${b.name}${modeLabel} · ${players[G.nextFirst].name} 선공`;
+  const sub = G.round === 1 ? `⚡ 초고속 1R (기본 체력 80) · ${b.icon} ${b.name}${modeLabel}` : G.round === 2 ? `⚡ 스피드 2R (기본 체력 115) · ${b.icon} ${b.name}${modeLabel}` : G.round === 3 ? `⚡ 3R (기본 체력 150) · ${b.icon} ${b.name}${modeLabel}` : `${b.icon} ${b.name}${modeLabel} · ${players[G.nextFirst].name} 선공`;
   showRoundBanner(sub);
 }
 
@@ -302,8 +306,8 @@ function beginTurn(i, forcedWind = null, forcedSeed = null) {
   else { p.fuel = Math.round(p.stats.maxFuel * mapSpeed()); }
   p.charging = false; p.charge = 0; p.chargeT = 0;
   if (p.stats.repair && p.alive && p.hp < p.roundMaxHp) { // 수리 키트
-    const heal = Math.max(1, Math.round(p.roundMaxHp * p.stats.repair));
-    p.hp = Math.min(p.roundMaxHp, p.hp + heal);
+    const heal = Math.min(p.roundMaxHp - p.hp, Math.max(1, Math.round(p.roundMaxHp * p.stats.repair)));
+    p.hp += heal;
     G.floaters.push({ x: p.x, y: p.y - 70, text: `🧰 +${heal}`, color: '#a5d6a7', t: 0, life: 1.0 });
   }
 
@@ -1309,7 +1313,7 @@ function openCards() {
   G.choices = offer.choices; G.deal = offer.deal; G.rerollFx = null;
   G.sel = 1; G.picked = -1; G.cardAdvanced = false; G.touchArmed = -1;
   if (Net.active && Net.isHost) {
-    Net.send({ type: 'cardChoices', choices: G.choices, deal: G.deal, comeback: G.comeback, pity: G.pity, loser: G.cardLoser, queue: G.cardQueue }, 1);
+    Net.send({ type: 'cardChoices', rerolls: players[G.cardLoser].rerolls, choices: G.choices, deal: G.deal, comeback: G.comeback, pity: G.pity, loser: G.cardLoser, queue: G.cardQueue }, 1);
   }
   setState('cards');
 }

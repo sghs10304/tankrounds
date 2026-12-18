@@ -127,6 +127,11 @@ function drawVote() {
   ctx.save();
   ctx.fillStyle = 'rgba(4,5,16,0.9)'; ctx.fillRect(0, 0, W, H);
   ctx.textAlign = 'center';
+  if (Net.active && !G.classic && !players[0].matchUpgrades) {
+    ctx.font = `bold 22px ${FONT}`;
+    ctx.fillStyle = '#ffcc80';
+    ctx.fillText('이전 버전 참가자가 있어 이번 대전에서는 모두 강화가 꺼져요', W / 2, 62);
+  }
   bigText('몇 승제로 할까요?', W / 2, 150, 64, '#ffd54f');
   const voter = currentVoter(), resolved = v.pick !== null;
   const spinning = resolved && G.time - v.at < spinDuration();

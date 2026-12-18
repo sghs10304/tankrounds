@@ -425,6 +425,7 @@ const Net = {
         G.nextFirst = msg.nextFirst;
         if (typeof msg.coresOn === 'boolean') G.coresOn = msg.coresOn;
         G.classic = !!msg.classic;
+        for (const p of players) p.rerolls = startRerolls(p);
         applyRule(msg.rule);
         setWorld(worldWidthFor(G.mode, G.round));
         if (msg.biome) setBiome(msg.biome);
@@ -438,9 +439,7 @@ const Net = {
         Sfx.roundStart();
         beginTurn(msg.turn, msg.wind, msg.seed);
         updateCamera(0, true);
-        const b = BIOME_DEFS[G.biome];
-        const sub = G.round === 1 ? `⚡ 초고속 1R (체력 80) · ${b.icon} ${b.name}` : G.round === 2 ? `⚡ 스피드 2R (체력 115) · ${b.icon} ${b.name}` : G.round === 3 ? `⚡ 3R (체력 150) · ${b.icon} ${b.name}` : `${b.icon} ${b.name} · ${players[G.turn].name} 선공`;
-        showRoundBanner(sub);
+        showBattleIntro();
         break;
       }
       case 'turnStart': {
@@ -550,6 +549,8 @@ const Net = {
         G.touchArmed = -1;
         G.cardQueue = msg.queue || [msg.loser];
         G.cardLoser = G.cardQueue[0];
+        // 참가자는 첫 드래프트와 다음 라운드에서 방장이 보낸 잔여 횟수를 사용한다.
+        if (Number.isInteger(msg.rerolls)) players[G.cardLoser].rerolls = msg.rerolls;
         G.sel = 1;
         G.picked = -1;
         setState('cards');
