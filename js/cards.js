@@ -329,7 +329,7 @@ function hookBee(ctx_, owner) {
   if (ctx_.shell.child) return;
   const lv = owner.stats.bee, count = 3 + lv;
   for (let i = 0; i < count; i++) {
-    spawnCritter(ctx_, owner, { icon: '🐝', x: ctx_.x + (i - (count - 1) / 2) * 20, delay: i * 0.05, speed: 640, life: 1.1, damage: 4 + lv, radius: 24, fly: true, size: 20 });
+    spawnCritter(ctx_, owner, { icon: '🐝', x: ctx_.x + (i - (count - 1) / 2) * 20, delay: i * 0.05, speed: 640, life: 1.0, damage: 4 + lv, radius: 24, fly: true, size: 20 });
   }
   toast(ctx_.x, ctx_.y - 55, '🐝 벌집을 건드렸다!', '#ffca28');
 }
