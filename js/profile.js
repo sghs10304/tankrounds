@@ -523,6 +523,46 @@ function setTankStatus(text) { el('tk-status').textContent = text; }
 
 function setProfileStatus(text) { el('pf-status').textContent = text; }
 
+let hangarArt;
+function makeHangar() {
+  const [cv, c] = makeLayer(720, 360);
+  c.scale(2, 2);
+  const rect = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
+  const line = (x, y, ex, ey, color, width = 1) => {
+    c.strokeStyle = color; c.lineWidth = width;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(ex, ey); c.stroke();
+  };
+  const wash = c.createRadialGradient(180, 92, 4, 180, 92, 178);
+  wash.addColorStop(0, '#297581'); wash.addColorStop(0.7, '#102e42'); wash.addColorStop(1, '#061321');
+  rect(0, 0, 360, 180, wash);
+  for (let y = 13; y < 126; y += 10) rect(0, y, 360, 1, '#08233566');
+  for (const x of [10, 62, 284, 336]) {
+    rect(x, 0, 14, 132, '#071525'); rect(x + 2, 0, 3, 132, '#244455');
+    for (let y = 14; y < 116; y += 24) line(x + 3, y, x + 12, y + 18, '#193647', 3);
+    c.shadowColor = '#26ffed'; c.shadowBlur = 11;
+    rect(x + 7, 38, 2, 50, '#78fff1'); c.shadowBlur = 0;
+    rect(x - 4, 97, 22, 31, '#112436');
+    for (let i = 0; i < 3; i++) rect(x, 104 + i * 4, 13, 1, '#396071');
+  }
+  rect(0, 0, 360, 12, '#061523');
+  for (const x of [39, 135, 231]) {
+    rect(x, 9, 90, 6, '#1c4353');
+    c.shadowBlur = 14; rect(x + 4, 11, 82, 2, '#cbffff'); c.shadowBlur = 0;
+    const beam = c.createLinearGradient(0, 13, 0, 132);
+    beam.addColorStop(0, '#7fffee32'); beam.addColorStop(1, '#25d6df00');
+    c.fillStyle = beam; c.beginPath(); c.moveTo(x + 4, 13); c.lineTo(x + 86, 13);
+    c.lineTo(x + 138, 132); c.lineTo(x - 48, 132); c.fill();
+  }
+  rect(0, 126, 360, 54, '#0b1d2c');
+  for (let x = -220; x < 600; x += 48) line(180 + (x - 180) * 0.36, 126, x, 180, '#234454');
+  for (const y of [130, 137, 150, 171]) rect(0, y, 360, 1, '#193c4e');
+  for (const [y, w, h, col] of [[144,139,23,'#020c18'],[140,139,22,'#284957'],[138,138,21,'#0b1928'],[138,128,19,'#39e4d3'],[138,126,18,'#1a3645'],[138,110,14,'#102837']]) {
+    c.fillStyle = col; c.beginPath(); c.ellipse(180, y, w, h, 0, 0, TAU); c.fill();
+  }
+  for (let x = 145; x < 219; x += 8) line(x, 161, x + 3, 158, '#ffc460', 4);
+  return cv;
+}
+
 function drawPreview() {
   const cv = el('pf-preview');
   if (!previewCtx) previewCtx = cv.getContext('2d');
@@ -533,55 +573,49 @@ function drawPreview() {
     ctx.clearRect(0, 0, cv.width, cv.height);
     const sc = cv.width / 360;
     ctx.scale(sc, sc);
-    // 무대: 하늘 그라데이션 + 먼 산 + 땅
-    const sky = ctx.createLinearGradient(0, 0, 0, 180);
-    sky.addColorStop(0, '#2b2a7a'); sky.addColorStop(1, '#6b4fa8');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, 360, 180);
-    ctx.fillStyle = 'rgba(255,255,255,0.8)';
-    for (let i = 0; i < 18; i++) { ctx.globalAlpha = 0.3 + 0.5 * Math.abs(Math.sin(G.time * 1.3 + i * 1.7)); ctx.fillRect((i * 97) % 360, (i * 53) % 90, 1.5, 1.5); }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#3a3280';
-    ctx.beginPath(); ctx.moveTo(0, 150); for (let x = 0; x <= 360; x += 40) ctx.lineTo(x, 118 + ((x / 40) % 2) * 22 + Math.sin(x) * 6); ctx.lineTo(360, 180); ctx.lineTo(0, 180); ctx.fill();
-    ctx.fillStyle = '#2a7a4a'; ctx.fillRect(0, 158, 360, 22);
-    ctx.fillStyle = '#35a05f'; ctx.fillRect(0, 158, 360, 4);
+    if (!hangarArt) hangarArt = makeHangar();
+    ctx.drawImage(hangarArt, 0, 0, 360, 180);
     const cur = { ...Profile };
     if (tryOn) cur[tryOn.type] = tryOn.key;
     const color = COSMETICS.color[cur.color].value || PLAYER_DEFS[0].color;
     // 날아가는 포탄과 궤적 미리보기
-    const T = G.time % 2.3, t = Math.min(1, T / 1.6), boomT = (T - 1.6) / 0.7;
-    const at = q => ({ x: 190 + q * 150, y: 112 - Math.sin(q * Math.PI) * 78 });
-    for (let i = 14; i >= 1; i--) {
-      const q = t - i * 0.028;
-      if (q < 0) continue;
-      const pt = at(q), fade = 1 - i / 16;
-      const kind = cur.trail;
-      const col = kind === 'rainbow' ? RAINBOW[i % RAINBOW.length] : kind === 'bubble' ? '#b3e5fc' : kind === 'stardust' ? '#fff59d' : kind === 'flame' ? FIRE_COLORS[i % FIRE_COLORS.length] : (TRAIL_PREVIEW[kind] || '#bdbdbd');
-      ctx.globalAlpha = fade; ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y + (kind === 'stardust' || kind === 'bubble' ? Math.sin(i * 2.3) * 5 : 0), kind === 'stardust' ? 2.6 : 3 + i * 0.22, 0, TAU);
-      if (kind === 'bubble') ctx.stroke(); else ctx.fill();
-    }
-    ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
-    const head = at(t), shellItem = COSMETICS.shell[cur.shell];
-    if (boomT < 0) {
-      if (shellItem && cur.shell !== cosDefault('shell')) { ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(G.time * 7); emojiAt(shellItem.icon, 0, 0, 20); ctx.restore(); }
-      else { ctx.beginPath(); ctx.arc(head.x, head.y, 6, 0, TAU); ctx.fill(); }
-    } else if (boomT < 1) { // 착탄: 고른 폭발 효과 미리보기
-      const k = cur.boom, ex = 340, ey = 112, q = boomT, emo = BOOM_EMOJI[k];
-      ctx.globalAlpha = 1 - q; ctx.strokeStyle = '#ffcc80'; ctx.lineWidth = 3 * (1 - q) + 1;
-      ctx.beginPath(); ctx.arc(ex, ey, 6 + q * 34, 0, TAU); ctx.stroke();
-      const cols = k === 'confetti' ? COS_CONFETTI : k === 'thunderb' ? ['#80d8ff', '#fff', '#b388ff'] : k === 'rainbowb' ? RAINBOW : ['#ff1744', '#ffea00', '#00e676', '#40c4ff', '#e040fb', '#fff'];
-      for (let n = 0; n < 14; n++) {
-        const a = n * 2.399, d = q * (36 + (n % 4) * 14), px = ex + Math.cos(a) * d, py = ey + Math.sin(a) * d + q * q * 26;
-        ctx.globalAlpha = 1 - q;
-        if (emo) emojiAt(emo[n % emo.length], px, py, 13);
-        else if (k === 'confetti' || k === 'firework' || k === 'thunderb' || k === 'rainbowb') { ctx.fillStyle = cols[n % cols.length]; ctx.fillRect(px - 2, py - 2, 4, 4); }
+    const firing = ['shell', 'trail', 'boom'].includes(tankTab);
+    if (firing) {
+      const T = G.time % 2.3, t = Math.min(1, T / 1.6), boomT = (T - 1.6) / 0.7;
+      const at = q => ({ x: 177 + q * 156, y: 72 + q * 40 - Math.sin(q * Math.PI) * 47 });
+      for (let i = 14; i >= 1; i--) {
+        const q = t - i * 0.028;
+        if (q < 0) continue;
+        const pt = at(q), fade = 1 - i / 16;
+        const kind = cur.trail;
+        const col = kind === 'rainbow' ? RAINBOW[i % RAINBOW.length] : kind === 'bubble' ? '#b3e5fc' : kind === 'stardust' ? '#fff59d' : kind === 'flame' ? FIRE_COLORS[i % FIRE_COLORS.length] : (TRAIL_PREVIEW[kind] || '#bdbdbd');
+        ctx.globalAlpha = fade; ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y + (kind === 'stardust' || kind === 'bubble' ? Math.sin(i * 2.3) * 5 : 0), kind === 'stardust' ? 2.6 : 3 + i * 0.22, 0, TAU);
+        if (kind === 'bubble') ctx.stroke(); else ctx.fill();
       }
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
+      const head = at(t), shellItem = COSMETICS.shell[cur.shell];
+      if (boomT < 0) {
+        if (shellItem && cur.shell !== cosDefault('shell')) { ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(G.time * 7); emojiAt(shellItem.icon, 0, 0, 20); ctx.restore(); }
+        else { ctx.beginPath(); ctx.arc(head.x, head.y, 6, 0, TAU); ctx.fill(); }
+      } else if (boomT < 1) { // 착탄: 고른 폭발 효과 미리보기
+        const k = cur.boom, ex = 333, ey = 112, q = boomT, emo = BOOM_EMOJI[k];
+        ctx.globalAlpha = 1 - q; ctx.strokeStyle = '#ffcc80'; ctx.lineWidth = 3 * (1 - q) + 1;
+        ctx.beginPath(); ctx.arc(ex, ey, 6 + q * 34, 0, TAU); ctx.stroke();
+        const cols = k === 'confetti' ? COS_CONFETTI : k === 'thunderb' ? ['#80d8ff', '#fff', '#b388ff'] : k === 'rainbowb' ? RAINBOW : ['#ff1744', '#ffea00', '#00e676', '#40c4ff', '#e040fb', '#fff'];
+        for (let n = 0; n < 14; n++) {
+          const a = n * 2.399, d = q * (36 + (n % 4) * 14), px = ex + Math.cos(a) * d, py = ey + Math.sin(a) * d + q * q * 26;
+          ctx.globalAlpha = 1 - q;
+          if (emo) emojiAt(emo[n % emo.length], px, py, 13);
+          else if (k === 'confetti' || k === 'firework' || k === 'thunderb' || k === 'rainbowb') { ctx.fillStyle = cols[n % cols.length]; ctx.fillRect(px - 2, py - 2, 4, 4); }
+        }
+        ctx.globalAlpha = 1;
+      }
     }
     drawTank({
-      preview: true, x: 112, y: 156, tilt: 0, air: false, alive: true, hitFlash: 0, recoil: 0, tread: 0, wheel: 0, side: 1, angle: 42, aimDir: 1,
-      color, cos: cur, stats: { tankScale: 1.1 }, name: ''
+      preview: true, x: firing ? 112 : 162, y: 137, tilt: 0, air: false, alive: true, hitFlash: 0, recoil: 0, tread: 0, wheel: 0, side: 1, angle: firing ? 26 : 16, aimDir: 1,
+      color, cos: cur, stats: { tankScale: firing ? 1.65 : 2.35 }, name: ''
     });
   } finally {
     ctx = main;
@@ -601,8 +635,13 @@ function renderTank() {
     const item = COSMETICS[type][Profile[type]];
     const b = document.createElement('button'); b.type = 'button'; b.className = 'tk-slot' + (tankTab === type ? ' on' : ''); b.title = `${names[type]}: ${item.name}`;
     if (type === 'color') { const dot = document.createElement('i'); dot.style.background = item.value || 'conic-gradient(#4fc3f7,#ff8a65,#69f0ae,#ffd54f,#4fc3f7)'; b.appendChild(dot); }
-    else b.appendChild(document.createTextNode(item.icon));
-    const lb = document.createElement('em'); lb.textContent = names[type]; b.appendChild(lb);
+    else {
+      const basic = Profile[type] === cosDefault(type);
+      const symbol = basic ? COS_TABS.find(t => t[0] === type)[1].split(' ')[0] : item.icon;
+      b.appendChild(document.createTextNode(symbol));
+      b.classList.toggle('basic', basic);
+    }
+    const lb = document.createElement('em'); lb.textContent = Profile[type] === cosDefault(type) ? names[type] : item.name; b.appendChild(lb);
     b.addEventListener('click', () => { tankTab = type; pendingBuy = ''; tryOn = null; setTankStatus(''); Sfx.cardMove(); renderTank(); });
     sum.appendChild(b);
   }
@@ -638,6 +677,7 @@ function renderTank() {
       const sub = document.createElement('small');
       const id = type + ':' + key;
       if (Profile[type] === key) sub.textContent = '✔ 장착 중';
+      else if (open) sub.textContent = '장착 가능';
       else if (!open && item.price) { b.classList.add('shop'); if (pendingBuy === id) b.classList.add('pend'); sub.textContent = `$${item.price}`; }
       else if (!open && a) {
         sub.textContent = a.desc;
