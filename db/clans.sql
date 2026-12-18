@@ -36,7 +36,7 @@ create function tr_clan.level(x bigint) returns int language sql immutable as $$
 create function tr_clan.cap(x bigint) returns int language sql immutable as $$ select case when x>=6000 then 30 when x>=2000 then 25 else 20 end $$;
 
 create function public.clan_v1(p_secret text,p_nick text,act text,arg jsonb default '{}')
-returns jsonb language plpgsql security definer set search_path=pg_catalog,tr_clan as $$
+returns jsonb language plpgsql security definer set search_path=pg_catalog,tr_clan,pg_temp as $$
 declare
  me member; other member; g guild; target uuid; dest text:=arg->>'code';
  today date:=(now() at time zone 'Asia/Seoul')::date;
@@ -160,4 +160,11 @@ begin
 end $$;
 revoke all on function public.clan_v1(text,text,text,jsonb) from public;
 grant execute on function public.clan_v1(text,text,text,jsonb) to anon, authenticated;
+revoke all on all tables in schema tr_clan from anon,authenticated,public;
+alter table tr_clan.member enable row level security;
+alter table tr_clan.guild enable row level security;
+alter table tr_clan.request enable row level security;
+alter table tr_clan.activity enable row level security;
+alter table tr_clan.report enable row level security;
+alter table tr_clan.chat enable row level security;
 commit;

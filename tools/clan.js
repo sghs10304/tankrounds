@@ -65,6 +65,9 @@ const fs = require('node:fs');
     await click('클랜 창설');
     for(const [i,value] of ['새벽 기사단','DAWN','매주 함께 도전하는 포수들'].entries())
       await page.locator('#clan input').nth(i).fill(value);
+    await page.locator('#clan input').nth(0).fill('운영자');
+    assert.equal(await page.getByText('창설 · $2,500',{exact:true}).isDisabled(),true);
+    await page.locator('#clan input').nth(0).fill('새벽 기사단');
     await click('문양 날개');await click('색상 #994cfa');await click('패턴 갈매기');
     await page.setViewportSize({width:1366,height:768});await shot('editor');
     await page.setViewportSize({width:844,height:390});await shot('phone');

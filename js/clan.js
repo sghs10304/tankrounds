@@ -104,10 +104,22 @@ const Clan = (() => {
     const mode=make('select');mode.setAttribute('aria-label','가입 방식');
     for (const [id,label] of Object.entries(modes)) mode.add(new Option(label,id));
     mode.value=g?.mode||'open';
+    // 입력 중 안내용. 실제 등록 시 서버에서 한 번 더 검사한다.
+    const warning=note('욕설과 운영진 사칭은 사용할 수 없어요.');
+    function unsuitable(text) {
+      const simple=text.normalize('NFKC').toLowerCase().replace(/[^가-힣a-zᄀ-ᇿ]/g,'');
+      return /시발|씨발|시팔|병신|개새끼|지랄|좆|섹스|야동|운영자|운영진|관리자|공식|admin|official|fuck|shit|bitch|sex/.test(simple)
+        || ['ㅅㅂ','ㅆㅂ','ㅂㅅ'].some(t=>simple.includes(t.normalize('NFKC')));
+    }
     function preview(){
+      const blocked=[name,tag,bio].find(input=>unsuitable(input.value));
+      warning.hidden=!blocked;
+      warning.style.color='#ffb5ab';
+      warning.textContent=blocked?'이름, 태그 또는 소개에 사용할 수 없는 표현이 있어요.':'';
+      submit.disabled=!!blocked||!state||(!editing&&(myLevel()<30||Profile.money<2500));
       hero.replaceChildren(make('small','','CLAN  /  EMBLEM'),badge(parts.join(''),g?.lv),title('['+(tag.value.toUpperCase()||'TAG')+'] '+(name.value||'나의 클랜')));
     }
-    tag.oninput=name.oninput=preview;
+    bio.oninput=tag.oninput=name.oninput=preview;
     function redraw() {
       preview();options.replaceChildren();
       const groups=[['방패',['방패','육각','깃발','마름모']],['색상',colors],['문양',['왕관','번개','별','날개','탱크','불꽃','해골','보석']],['패턴',['단색','반쪽','사선','갈매기','체크','십자']],['테두리',rims]];
@@ -124,17 +136,16 @@ const Clan = (() => {
         options.append(line);
       });
     }
-    redraw();
     const submit=btn(editing?'변경 저장':'창설 · $2,500',()=>{
       const arg={name:name.value.trim(),tag:tag.value.trim().toUpperCase(),bio:bio.value.trim(),mode:mode.value,badge:parts.join('')};
       if (!/^[가-힣a-zA-Z0-9 ]{2,12}$/.test(arg.name)||!/^[A-Z0-9]{2,5}$/.test(arg.tag)) return status.textContent='이름은 한글·영문·숫자 2~12자, 태그는 영문·숫자 2~5자예요.';
       if(!editing&&!confirm('['+arg.tag+'] '+arg.name+' 클랜을 2,500달러로 창설할까요?'))return;
       send(editing?'edit':'create',arg,'home');
     },'gold');
-    submit.disabled=!state||(!editing&&(myLevel()<30||Profile.money<2500));
+    redraw();
     const controls=box('cl-stack',options);
     if(!editing)controls.append(row(name,tag));
-    controls.append(row(bio,mode),note(editing?'기존 이름과 태그는 유지돼요.':'창설 조건  Lv.30 · $2,500　|　현재 Lv.'+myLevel()+' · $'+Profile.money+'　|　정원 20명'),
+    controls.append(row(bio,mode),warning,note(editing?'기존 이름과 태그는 유지돼요.':'창설 조건  Lv.30 · $2,500　|　현재 Lv.'+myLevel()+' · $'+Profile.money+'　|　정원 20명'),
       box('cl-row cl-save',btn('엠블럼 보관',()=>{localStorage.setItem('tr.crest',parts.join(''));status.textContent='이 기기에 디자인을 보관했어요.'}),submit));
     body.append(box('cl-grid',hero,controls));
   }
