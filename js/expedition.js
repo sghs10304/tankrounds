@@ -263,6 +263,8 @@ function expRoll(list) {
   for (const [id, w] of list) { r -= w; if (r < 0) return id; }
   return list[list.length - 1][0];
 }
+const expEliteLegendChance = cycle => Math.min(60, 20 + 5 * cycle) / 100;
+
 function expEnemyDeck(type, idx) {
   const cyc = expCycle(idx);
   const growth = Math.max(0, cyc - 2);
@@ -270,9 +272,11 @@ function expEnemyDeck(type, idx) {
   const n = Math.min(14 + Math.min(10, Math.ceil(growth / 2)), type === 'boss' ? 7 + cyc * 2 : type === 'elite' ? 4 + Math.floor(idx / 3) : 1 + Math.floor(idx * 0.55));
   const w = { common: Math.max(8, 50 - idx), rare: 30 + Math.min(idx, 20) * 2, epic: 10 + idx * 3, legend: type === 'battle' ? Math.max(0, idx - 10) * 1.5 : 4 + idx * 0.5 };
   const deck = [];
-  const forced = type === 'boss' ? Math.min(6, 2 + cyc) : type === 'elite' ? 1 + Math.floor(cyc / 2) : 0;
+  // 엘리트 전설은 일반 추첨과 강화가 끝난 뒤 한 번만 뽑는다.
+  if (type === 'elite') delete w.legend;
+  const forced = type === 'boss' ? Math.min(6, 2 + cyc) : 0;
   const exclude = type === 'boss' && expTheme(idx)?.id === 'angel' ? ['angel', 'giant'] : type === 'boss' ? ['giant'] : [];
-  for (let i = 0; i < Math.min(6, forced); i++) {
+  for (let i = 0; i < forced; i++) {
     const pool = expCardPool({ legend: 1 }, deck.concat(exclude));
     if (!pool.length) break;
     deck.push(expRoll(pool));
@@ -307,7 +311,11 @@ function expEnemyDeck(type, idx) {
   }
   upgrade(twoStar, 2);
   upgrade(threeStar, 3);
-  if (type === 'elite' || type === 'boss') expThemeDeck(deck, type, idx); // 테마 지정 카드는 항상 3성
+  if (elite || boss) expThemeDeck(deck, type, idx);
+  if (elite && Math.random() < expEliteLegendChance(cyc)) {
+    const pool = expCardPool({ legend: 1 }, deck);
+    if (pool.length) deck.push(expRoll(pool));
+  }
   return deck;
 }
 
@@ -645,6 +653,7 @@ function expHelpView(onClose) {
     ['❓', '갈림길: 일부러 전투를 고르면 보너스', '상점/휴식 대신 전투를 고르면 코인 1.5배 + 영웅 카드 3장 중 1장이 나와요. 체력이 넉넉하면 도전해 보세요.'],
     ['🎲', '랜덤 이벤트', '❓ 칸에서 이벤트를 고를 수 있어요. 도박·거래·제단·보급 상자… 운이 좋으면 큰 이득, 나쁘면 손해! 신중하게 고르세요.'],
     ['🎰', '보스 뒤 룰렛', '턴 목표 이내면 유리한 효과, 초과하면 해로운 효과가 다음 한 바퀴에 적용돼요. 30% 확률로 중립 효과도 함께 나와요. 전투 코인은 기본 전투 보상에만 적용돼요.'],
+    ['🔥', '엘리트와 보스', '엘리트는 영웅 3★, 보스는 전설 3★를 갖고 나와요. 엘리트가 전설 1장을 추가로 얻을 확률은 첫 바퀴 20%에서 매 바퀴 5%p씩 올라 최대 60%예요.'],
     ['🔒', '4바퀴부터 카드 봉인', '희귀도가 높고 같은 등급에서 별이 많은 카드가 대상이에요. 엘리트는 1장, 보스는 해당 종류 전체를 그 전투 동안 봉인해요.'],
     ['🛒', '상점 · 🏕️ 휴식', '코인으로 카드·카드 팩·카드 강화(+1장)·체력을 사요. 휴식은 체력 회복 / 카드 강화(무료) / 카드 제거 / 코인 중 1개.'],
     ['💵', '끝나면 달러 보상', '오른 단계가 높을수록 보상이 커져요 (단계마다 점점 더 많이). 보스 바퀴 돌파 +$300, 첫 클리어 +$500, 보스 뒤 정산하면 남은 목숨 × $100. 달러는 내 탱크 꾸미기·강화에 써요.']

@@ -233,7 +233,7 @@ const EXP_THEMES = {
     place: { battle: '마왕의 복도', elite: '마왕의 방', boss: '마왕과의 대면' },
     foe: { battle: '😈 마계 졸개', elite: '🔥 마왕의 사도', boss: '👹 마왕' },
     foeColor: { battle: '#8e2b2b', elite: '#d50000', boss: '#b71c1c' },
-    forced: { elite: ['eruption'], boss: ['circle8'] }, // 항상 3성으로 들고 나옴 (대분화 / 8서클 마법)
+    forced: { elite: ['volcano'], boss: ['circle8'] }, // 항상 3성으로 들고 나옴 (화산 분화 / 8서클 마법)
     cos: {
       battle: [
         { hat: 'horns', eyes: 'glow', paint: 'flamep', wheel: 'redw' },
@@ -249,7 +249,7 @@ EXP_THEMES.angel = {
   place: { battle: '천사의 복도', elite: '천사의 방', boss: '천사와의 대면' },
   foe: { battle: '😇 신전 수호병', elite: '⚔️ 성기사 천사', boss: '👼 대천사' },
   foeColor: { battle: '#7e9bd6', elite: '#f9a825', boss: '#ffd54f' },
-  forced: { elite: ['excalibur'], boss: ['starfall'] }, // 항상 3성 (성검 강림 / 별의 심판)
+  forced: { elite: ['prism'], boss: ['starfall'] }, // 항상 3성 (프리즘탄 / 별의 심판)
   cos: {
     battle: [
       { hat: 'halo', eyes: 'cute', paint: 'snowp', emblem: 'sun', wings: 'angel', wheel: 'goldw' },
