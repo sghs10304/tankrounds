@@ -4,9 +4,13 @@
    매치 진행: 승수 투표 (3·5·7) → 시작 카드 1장씩 → 라운드마다 진 쪽만 선택
    ============================================================ */
 const WIN_OPTIONS = [3, 5, 7];
-const WIN_LABELS = { 3: ['짧고 굵게', '⚡'], 5: ['기본', '⚔️'], 7: ['끝장 승부', '🔥'] };
+const WIN_CARDS = [
+  { title: '3승제', icon: '⚡', color: '#4ce4ff', cat: '단기전', badge: '짧고 굵게', desc: ['먼저 3승을 거두면 승리', '빠르게 한 판'], foot: '' },
+  { title: '5승제', icon: '⚔️', color: '#ffbf42', cat: '표준전', badge: '기본', desc: ['먼저 5승을 거두면 승리', '공격과 역전의 균형'], foot: '' },
+  { title: '7승제', icon: '🔥', color: '#ff696e', cat: '장기전', badge: '끝장 승부', desc: ['먼저 7승을 거두면 승리', '끝까지 이어지는 접전'], foot: '' }
+];
 const SPIN_TIME = 2.2, RESULT_HOLD = 1.3;
-const VOTE_BOX = { y: 330, w: 340, h: 330, step: 390 };
+const VOTE_BOX = { y: 180, w: 324, h: 468, step: 380 };
 const voteBoxX = i => W / 2 + (i - 1) * VOTE_BOX.step;
 
 // 이긴 쪽은 1장, 진 쪽은 2장에서 시작해 연패마다 1장씩 추가
@@ -119,20 +123,21 @@ function voteKey(code) {
   else if (code === 'Space' || code === 'Enter' || code === 'KeyU' || code === 'Numpad0') castVote(v.sel);
 }
 
-const voteBoxAt = (x, y) => WIN_OPTIONS.findIndex((o, i) => Math.abs(x - voteBoxX(i)) <= VOTE_BOX.w / 2 && y >= VOTE_BOX.y && y <= VOTE_BOX.y + VOTE_BOX.h);
+const voteBoxAt = (x, y) => WIN_OPTIONS.findIndex((o, i) => Math.abs(x - voteBoxX(i)) <= VOTE_BOX.w / 2 + 10 && y >= VOTE_BOX.y - 28 && y <= VOTE_BOX.y + VOTE_BOX.h + 10);
 
 function drawVote() {
   const v = G.vote;
   if (!v) return;
   ctx.save();
-  ctx.fillStyle = 'rgba(4,5,16,0.9)'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = 'rgba(4,5,16,0.86)'; ctx.fillRect(0, 0, W, H);
+  drawMenuSnow();
   ctx.textAlign = 'center';
   if (Net.active && !G.classic && !players[0].matchUpgrades) {
     ctx.font = `bold 22px ${FONT}`;
     ctx.fillStyle = '#ffcc80';
-    ctx.fillText('이전 버전 참가자가 있어 이번 대전에서는 모두 강화가 꺼져요', W / 2, 62);
+    ctx.fillText('이전 버전 참가자가 있어 이번 대전에서는 모두 강화가 꺼져요', W / 2, 28);
   }
-  bigText('몇 승제로 할까요?', W / 2, 150, 64, '#ffd54f');
+  bigText('몇 승제로 할까요?', W / 2, 85, 50, '#ffd54f');
   const voter = currentVoter(), resolved = v.pick !== null;
   const spinning = resolved && G.time - v.at < spinDuration();
   let sub;
@@ -141,29 +146,14 @@ function drawVote() {
   else if (Net.active || v.voters.length === 1) sub = '원하는 승수를 골라 주세요';
   else sub = `${players[voter].name} 투표 차례`;
   ctx.font = `900 30px ${FONT}`; ctx.fillStyle = !resolved && voter !== null ? players[voter].color : '#fff';
-  ctx.fillText(sub, W / 2, 220);
+  ctx.fillText(sub, W / 2, 136);
 
   const lit = resolved ? spinOption() : null;
   WIN_OPTIONS.forEach((o, i) => {
     const cx = voteBoxX(i), on = resolved ? lit === o : voter !== null && v.sel === i;
-    const dim = resolved && !on;
-    ctx.save();
-    ctx.globalAlpha = dim ? (v.tied.includes(o) ? 0.55 : 0.28) : 1;
-    ctx.translate(cx, VOTE_BOX.y + VOTE_BOX.h / 2);
-    if (on) ctx.scale(1.07, 1.07);
-    ctx.fillStyle = on ? '#2a3070' : '#14173a'; rr(-VOTE_BOX.w / 2, -VOTE_BOX.h / 2, VOTE_BOX.w, VOTE_BOX.h, 26); ctx.fill();
-    ctx.strokeStyle = on ? '#ffd54f' : 'rgba(255,255,255,0.22)'; ctx.lineWidth = on ? 6 : 2; ctx.stroke();
-    ctx.font = `70px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(WIN_LABELS[o][1], 0, -62);
-    bigText(`${o}승제`, 0, 38, 66, on ? '#ffd54f' : '#e6e8ff');
-    ctx.font = `bold 22px ${FONT}`; ctx.fillStyle = '#c8ccec'; ctx.fillText(WIN_LABELS[o][0], 0, 86);
-    // 이 후보에 투표한 사람
+    const opacity = resolved && !on ? (v.tied.includes(o) ? 0.55 : 0.28) : 1;
     const who = v.voters.filter(id => v.votes[id] === o);
-    who.forEach((id, k) => {
-      const dx = (k - (who.length - 1) / 2) * 66;
-      ctx.fillStyle = players[id].color; rr(dx - 29, 112, 58, 28, 14); ctx.fill();
-      ctx.font = `900 14px ${FONT}`; ctx.fillStyle = '#0b0c1e'; ctx.fillText(players[id].name, dx, 131, 52);
-    });
-    ctx.restore();
+    drawChoiceCard(WIN_CARDS[i], i, on, G.stateT, cx, VOTE_BOX.y + VOTE_BOX.h / 2, VOTE_BOX.w / CARD_W, opacity, who);
   });
   ctx.font = `18px ${FONT}`; ctx.fillStyle = '#9aa0c8';
   drawCoreSelect();

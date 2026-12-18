@@ -857,6 +857,42 @@ function battleCardAt(x, y, local = G.menuPage === 'local') {
   return cards.findIndex(b => x >= b.x - 12 && x <= b.x + b.w + 12 && y >= b.y - 18 && y <= b.y + b.h + 18);
 }
 
+function drawChoiceCard(b, i, sel, t, cx, cy, scale = 1, opacity = 1, voters = []) {
+  const k = clamp((t - i * 0.09) / 0.38, 0, 1), ease = 1 - (1 - k) ** 3;
+  if (ease <= 0) return;
+  const sc = scale * (sel ? 1.06 : 0.97), lift = sel ? -10 + Math.sin(G.time * 3) * 4 : 0;
+  ctx.save();
+  ctx.globalAlpha = opacity * ease;
+  ctx.translate(cx, cy + lift + (1 - ease) * 220);
+  ctx.scale(sc * Math.max(0.05, ease), sc);
+  const L = -CARD_W / 2, T = -CARD_H / 2;
+  if (sel) {
+    ctx.globalAlpha = opacity * ease * (0.65 + 0.25 * Math.sin(G.time * 5));
+    ctx.drawImage(getCardGlow(b.color), L - CARD_PAD, T - CARD_PAD);
+    ctx.globalAlpha = opacity * ease;
+  }
+  ctx.drawImage(getMenuCardFace(b), L, T);
+  if (sel) { // 선택 카드 위를 지나가는 광택
+    const sx = L - 160 + ((G.time * 0.7) % 1.6) * (CARD_W + 260);
+    ctx.save();
+    roundPath(ctx, L, T, CARD_W, CARD_H, 24); ctx.clip();
+    ctx.globalAlpha = opacity * ease * 0.09; ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(sx, T); ctx.lineTo(sx + 60, T); ctx.lineTo(sx - 50, -T); ctx.lineTo(sx - 110, -T); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  ctx.textAlign = 'center';
+  ctx.fillStyle = sel ? b.color : '#2c2f55'; ctx.beginPath(); ctx.arc(0, -T - 34, 19, 0, TAU); ctx.fill();
+  ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = sel ? '#111' : '#c8ccec'; ctx.fillText(String(i + 1), 0, -T - 27);
+  voters.forEach((id, k) => {
+    const dx = (k - (voters.length - 1) / 2) * 78;
+    ctx.fillStyle = players[id].color;
+    rr(dx - 36, 164, 72, 30, 15); ctx.fill();
+    ctx.font = `900 16px ${FONT}`; ctx.fillStyle = '#071025';
+    ctx.fillText(players[id].name, dx, 185, 64);
+  });
+  ctx.restore();
+}
+
 function drawBattleChoice(local = false) {
   const cards = local ? LOCAL_BTNS : BATTLE_BTNS;
   const selected = local ? G.localSel : G.battleSel;
@@ -878,35 +914,7 @@ function drawBattleChoice(local = false) {
   ctx.font = `18px ${FONT}`; ctx.fillStyle = '#c8ccec';
   ctx.fillText(local ? '같은 기기에서 함께 즐기는 방식을 골라요' : '같은 기기로 할지, 온라인으로 할지 골라요', W / 2, 136);
 
-  cards.forEach((b, i) => {
-    const sel = i === selected;
-    const k = clamp((t - i * 0.09) / 0.38, 0, 1), ease = 1 - (1 - k) ** 3;
-    if (ease <= 0) return;
-    const sc = sel ? 1.06 : 0.97, lift = sel ? -10 + Math.sin(G.time * 3) * 4 : 0;
-    ctx.save();
-    ctx.globalAlpha = ease;
-    ctx.translate(b.x + CARD_W / 2, b.y + CARD_H / 2 + lift + (1 - ease) * 220);
-    ctx.scale(sc * Math.max(0.05, ease), sc);
-    const L = -CARD_W / 2, T = -CARD_H / 2;
-    if (sel) {
-      ctx.globalAlpha = ease * (0.65 + 0.25 * Math.sin(G.time * 5));
-      ctx.drawImage(getCardGlow(b.color), L - CARD_PAD, T - CARD_PAD);
-      ctx.globalAlpha = ease;
-    }
-    ctx.drawImage(getMenuCardFace(b), L, T);
-    if (sel) { // 선택 카드 위를 지나가는 광택
-      const sx = L - 160 + ((G.time * 0.7) % 1.6) * (CARD_W + 260);
-      ctx.save();
-      roundPath(ctx, L, T, CARD_W, CARD_H, 24); ctx.clip();
-      ctx.globalAlpha = ease * 0.09; ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.moveTo(sx, T); ctx.lineTo(sx + 60, T); ctx.lineTo(sx - 50, -T); ctx.lineTo(sx - 110, -T); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-    ctx.textAlign = 'center';
-    ctx.fillStyle = sel ? b.color : '#2c2f55'; ctx.beginPath(); ctx.arc(0, -T - 34, 19, 0, TAU); ctx.fill();
-    ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = sel ? '#111' : '#c8ccec'; ctx.fillText(String(i + 1), 0, -T - 27);
-    ctx.restore();
-  });
+  cards.forEach((b, i) => drawChoiceCard(b, i, i === selected, t, b.x + CARD_W / 2, b.y + CARD_H / 2));
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center'; ctx.font = `17px ${FONT}`; ctx.fillStyle = '#9aa0c8';
   ctx.fillText(IS_TOUCH ? '카드를 한 번 누르면 선택, 한 번 더 누르면 확정!  (아래를 누르면 뒤로)' : '카드 클릭 / 숫자 1~2  ·  ← → 이동 후 Space·Enter  ·  Esc 뒤로', W / 2, 770);
