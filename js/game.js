@@ -375,7 +375,6 @@ function burst(x, y, n, o) {
   }
 }
 function blastFX(x, y, radius, raise) {
-  if (Net.active && Net.isHost && G.state === 'resolving') BattleSync.blasts.push([x, y, radius, !!raise]);
   if (!fxOff() && G.flashes.length < 18) G.flashes.push({ x, y, r: radius * 1.9, t: 0, life: 0.22 });
   if (!fxOff() && G.rings.length < 40) G.rings.push({ x, y, max: radius * 1.6, t: 0, life: 0.35, color: '255,170,80' });
   G.screenFlash = Math.max(G.screenFlash, clamp(radius / 160, 0.12, 0.42));
@@ -533,7 +532,7 @@ function fire(p, fromRemote = false) {
   if (!fromRemote) {
     const fireSeed = (Date.now() ^ ((Math.random() * 0xFFFFFFFF) >>> 0)) >>> 0;
     RNG.setSeed(fireSeed);
-    if (Net.active && !Net.isHost && p.id === Net.myId) {
+    if (Net.active && p.id === Net.myId) {
       Net.fireSeq++;
       Net.sendFireReliable({
         type: 'fire',
@@ -546,8 +545,6 @@ function fire(p, fromRemote = false) {
         power: pp,
         satT: G.satT
       });
-      setState('resolving');
-      return;
     }
   }
 
@@ -1251,7 +1248,7 @@ function finishResolve() {
   // 착탄 없이 빗나간 궤도 레이저는 돌려줌
   if (G.orbital) { G.orbital.laser = 1; G.orbital = null; }
 
-  const finalFrame = Net.active ? BattleSync.snapshot(true) : null;
+  const finalFrame = Net.active ? BattleSync.snapshot() : null;
   if (checkRoundOver()) {
     if (Net.active && Net.isHost) {
       BattleSync.sendResult({ type: 'roundEndSync', ...BattleSync.tag(), finalFrame });
@@ -1411,22 +1408,17 @@ function update(raw, elapsed = raw) {
   if (G.cutin) { G.cutin.t += raw; if (G.cutin.t >= G.cutin.dur) G.cutin = null; }
   updateCamera(raw);
   G.satT += dt;
-  const viewing = Net.active && !Net.isHost && G.state === 'resolving';
-  if (viewing) BattleSync.interpolate(raw);
-  else {
-    updateBarrels(dt);
-    updateFields(dt);
-  }
+  updateBarrels(dt);
+  updateFields(dt);
   updateParticles(dt);
   for (const ev of G.events) if (ev.update) ev.update(dt);
-  if (!viewing) for (const p of players) updateTank(p, dt);
+  for (const p of players) updateTank(p, dt);
   G.shake *= Math.exp(-9 * raw); if (G.shake < 0.2) G.shake = 0;
   G.screenFlash *= Math.exp(-7 * raw);
   if (G.banner) { G.banner.t += raw; if (G.banner.t > G.banner.dur) G.banner = null; }
 
   switch (G.state) {
     case 'resolving': {
-      if (viewing) break;
       G.resolveT += dt;
       for (let i = G.pending.length - 1; i >= 0; i--) {
         const q = G.pending[i]; q.t -= dt;
@@ -1449,7 +1441,6 @@ function update(raw, elapsed = raw) {
       G.settleT = busy ? 0 : G.settleT + dt;
       const ended = checkRoundOver();
       if (ended ? !busy || G.koWait >= KO_GRACE - 1e-9 : G.settleT > 0.7 || G.resolveT > 16) finishResolve();
-      else if (Net.active) BattleSync.tick(raw);
       break;
     }
     case 'roundEnd':

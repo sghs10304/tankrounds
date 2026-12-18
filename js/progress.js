@@ -345,7 +345,10 @@ let XpResult = null;
 
 const isMe = p => !!p && p.id === myPlayerId() && !isAi(p);
 function combatStats(p) {
-  if (Net.active && Net.isHost && p?.id > 0 && G.state === 'resolving') return BattleSync.scores[p?.id];
+  if (Net.active && G.state === 'resolving') {
+    if (!Net.isHost) return null; // 참가자 기록은 턴 확정 때 한 번만 합산
+    if (p?.id > 0) return BattleSync.scores[p.id];
+  }
   return isMe(p) ? MStat : null;
 }
 function trackDamage(attacker, victim, amount, killed) {

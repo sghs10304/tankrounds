@@ -248,12 +248,9 @@ function ghostFire(p, x, kind, fromRemote = false) {
   if (!fromRemote) {
     const fireSeed = (Date.now() ^ ((Math.random() * 0xFFFFFFFF) >>> 0)) >>> 0;
     RNG.setSeed(fireSeed);
-    if (Net.active && !Net.isHost) {
+    if (Net.active && p.id === Net.myId) {
       Net.fireSeq++;
       Net.sendFireReliable({ type: 'fire', seq: Net.fireSeq, fireSeed, id: p.id, ghost: { x, kind } });
-      G.ghost = false;
-      setState('resolving');
-      return;
     }
   }
   if (kind === 'heal') {

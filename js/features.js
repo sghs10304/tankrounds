@@ -344,7 +344,7 @@ function checkSatelliteHit(px, py, shell) {
   if (Math.hypot(px - p.x, py - p.y) > SAT_RADIUS + Math.min(shell.r, 5)) return false;
   G.satDown = satWindow();
   const owner = shell.owner;
-  if (isMe(owner)) addStat('sats');
+  if (isMe(owner) && !(Net.active && !Net.isHost && G.state === 'resolving')) addStat('sats');
   trackEvent(owner, 'sats');
   owner.laser = 1;
   burst(p.x, p.y, 40, { colors: ['#fff', '#80d8ff', '#ffd54f'], speed: 430, life: 1.1, size: 4, grav: 0.8, kind: 'spark' });
