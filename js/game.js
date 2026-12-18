@@ -1582,6 +1582,14 @@ function drawTank(p) {
   ctx.rotate(tl);
   ctx.scale(s, s);
   ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(0, 3, 27, 4, 0, 0, TAU); ctx.fill();
+  if (alive && p.cos?.clan?.lv>=5) {
+    const side = p.side===1 ? -1 : 1;
+    ctx.save();ctx.scale(side,1);
+    ctx.fillStyle='#dbedff';ctx.fillRect(18,-39,1.6,32);
+    ctx.fillStyle=['#ef455e','#ff9438','#ffd449','#33d79e','#19bcdf','#4564f5','#994cfa','#eb50c3'][+p.cos.clan.badge[1]];
+    ctx.beginPath();ctx.moveTo(20,-39);ctx.lineTo(39,-33);ctx.lineTo(20,-26);ctx.fill();
+    ctx.fillStyle='#fff';ctx.fillRect(22,-35,4,4);ctx.restore();
+  }
   if (alive && p.cos) drawTankFx(p.cos, p.color, p.side);
 
   ctx.save();

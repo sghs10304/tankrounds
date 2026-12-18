@@ -159,6 +159,8 @@ function cleanProfile(raw) {
   const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && cosmeticUnlocked(type, key, stats, owned, passLevel(winterXP), dev) ? key : fallback;
   return {
     ...progress, winterXP, winterDay,
+    inClan: src.inClan===true, clanRev: ni(src.clanRev,99999999),
+    clanCredits: Number.isSafeInteger(src.clanCredits)?src.clanCredits:0,
     nick: cleanNick(src.nick), stats, dev, owned, upg, expBest: ni(src.expBest, 9999), expClears: ni(src.expClears, 99999), expRuns: ni(src.expRuns, 99999), money: Number.isFinite(money) && money > 0 ? Math.min(money, 99999999) : 0,
     ...Object.fromEntries(COS_TYPES.map(t => [t, pick(t, src[t], cosDefault(t))]))
   };
@@ -240,7 +242,7 @@ function drawUnlockToast() {
 
 /* ---------------------------- 게임에 적용 ---------------------------- */
 const publicProfile = () => ({
-  nick: Profile.nick, ...Object.fromEntries(COS_TYPES.map(t => [t, Profile[t]])),
+  clan: Clan.info(), nick: Profile.nick, ...Object.fromEntries(COS_TYPES.map(t => [t, Profile[t]])),
   unlockedCards: FULL_POOL.filter(id => CARD_DEFS[id].passLevel <= passLevel()),
   pid: Profile.pid, upg: cleanUpgrades(Profile.upg),
   sum: { played: Profile.stats.played, wins: Profile.stats.wins, kills: rec('kills'), longest: rec('longest'), combo: rec('bestCombo') },
@@ -252,6 +254,8 @@ function cleanPublic(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const known = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) ? key : fallback;
   return {
+    clan: /^[A-Z0-9]{2,5}$/.test(src.clan?.tag||'') && /^[0-3][0-7][0-7][0-5][0-3]$/.test(src.clan.badge)
+      ? {tag:src.clan.tag,lv:Math.floor(num(src.clan.lv,1,20,1)),badge:src.clan.badge}:null,
     nick: cleanNick(src.nick), ...Object.fromEntries(COS_TYPES.map(t => [t, known(t, src[t], cosDefault(t))])),
     unlockedCards: FULL_POOL.filter(id => CARD_DEFS[id].passLevel && Array.isArray(src.unlockedCards) && src.unlockedCards.includes(id)),
     upg: src.upg ? cleanUpgrades(src.upg) : null,
@@ -275,6 +279,10 @@ function applyProfiles(list, mode) {
     applyLoadout(p, prof);
     if (!prof) continue;
     if (prof.nick) p.name = prof.nick;
+    if (prof.clan) {
+      p.name = '['+prof.clan.tag+'] '+p.name;
+      p.cos.clan=prof.clan;
+    }
     // 팀전은 편을 바로 알아볼 수 있게 팀 색을 고정
     const color = mode !== '2v2' && COSMETICS.color[prof.color].value;
     if (color && !used.includes(color)) { p.color = color; used.push(color); p.customColor = true; }

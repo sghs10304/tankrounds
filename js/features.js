@@ -593,6 +593,7 @@ function menuClick(x, y) {
   }
   if (G.menuPage === 'codex' && codexClick(x, y)) return;
   if (godButtonAt(x, y)) { openGod(); return; }
+  if (!G.menuPage && inBox(Clan.chip,x,y)) { Clan.open(); return; }
   if (!G.menuPage && inBox(PASS_CHIP, x, y)) { openPass(); return; }
   if (!G.menuPage && fxChipAt(x, y)) { cycleFx(); Sfx.cardMove(); return; }
   if (!G.menuPage && xmasChipAt(x, y)) { toggleXmas(); Sfx.cardMove(); return; }
@@ -1022,6 +1023,14 @@ function drawTitle() {
   drawShowcase(TITLE_BTNS[G.menuSel]);
   drawTitleProfile();
   drawPassChip();
+  const cc = Clan.chip;
+  ctx.save();
+  ctx.fillStyle = '#132846'; rr(cc.x,cc.y,cc.w,cc.h,16); ctx.fill();
+  ctx.strokeStyle = '#61e8dc'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.textAlign = 'left'; ctx.fillStyle = '#a2fff2'; ctx.font = '900 25px '+FONT;
+  ctx.fillText('🛡️  클랜   '+(Clan.info()?.tag||''),cc.x+16,cc.y+38);
+  ctx.fillText('›',cc.x+cc.w-32,cc.y+36);
+  ctx.restore();
   drawHubMenu();
   drawPresenceWidget();
   drawGodButton();

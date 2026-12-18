@@ -436,6 +436,7 @@ function finishMatch(won) {
   XpResult = { rows, label, mul, god, ev, money: money + winter.money, gain: gain + mis.xp + winter.xp, fromXp, before, after, unlocks, upload: '', at: null };
   const me = players[myPlayerId()];
   if (me && me.prog) me.prog.level = after;
+  if (Net.active) Clan.earn(won?'win':'play');
   reportMatch(won, MStat, XpResult);
   MStat = newMatchStats();
 }

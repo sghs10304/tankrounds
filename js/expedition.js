@@ -415,6 +415,7 @@ function expRoundOver() {
     expFight(x.type);
     return;
   }
+  if (x.type === 'boss') Clan.earn('boss');
   advancePass(x.type === 'boss' ? 100 : 25);
   saveProfile();
   const rw = expReward(x.type, x.node, x.fork);

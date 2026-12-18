@@ -335,6 +335,9 @@ const TRAIL_PREVIEW = { yuletide: '#ffe558', heart: '#ff4081', snow: '#e1f5fe', 
 const COS_CONFETTI = ['#ff1744', '#ffea00', '#00e676', '#00b0ff', '#d500f9', '#ff9100'];
 const _customTrail = customTrail;
 customTrail = function (s, emit = P) {
+  if (s.owner.cos?.clan?.lv>=15 && fxLevel()>0 && !s.isLava) {
+    emit(s.x,s.y,0,0,{life:0.35,size:2.5,color:Math.floor(s.age*25)%2?'#68ffe4':'#ffd367',grav:0,kind:'spark'});
+  }
   const kind = s.owner.cos && s.owner.cos.trail;
   if (!kind || !TRAIL_PREVIEW[kind] || s.isLava) return _customTrail(s, emit);
   const x = s.x + fxRand(-2, 2), y = s.y + fxRand(-2, 2);

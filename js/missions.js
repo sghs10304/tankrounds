@@ -50,6 +50,7 @@ function missionsAfterMatch(won, stat) {
       const d = MISSION_DEFS[k], v = d.get(stat, won);
       prog[k] = Math.min(99999, d.max ? Math.max(prog[k] || 0, v) : (prog[k] || 0) + v);
       if (prog[k] >= goalOf(d) && !paid.includes(k)) {
+        if (paid===m.paid) Clan.earn('mission');
         paid.push(k); xp += reward; pass += passXP;
         notes.push(`${label} 미션 완료: ${d.icon} ${d.text(goalOf(d))} +${reward}XP`);
       }
