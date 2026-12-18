@@ -41,6 +41,7 @@ const Net = {
   playerCount() { return this.mode === '1v1' ? 2 : 4; },
 
   cleanup() {
+    BattleSync.clearResults();
     // 로비·게임 중에 나가면 상대에게 알림
     if (this.welcomed || (this.isHost && Object.keys(this.peers).length)) this.send({ type: '_leave' }, 1);
     if (this.helloTimer) { clearInterval(this.helloTimer); this.helloTimer = null; }
@@ -423,6 +424,9 @@ const Net = {
     if (!this.active) return;
 
     switch (msg.type) {
+      case 'resultAck':
+        if (this.isHost && msg.session === BattleSync.session) BattleSync.ack(msg.step, msg.sender);
+        break;
       case 'shotFrame':
         if (!this.isHost && msg.sender === this.hostId && BattleSync.current(msg)) BattleSync.receive(msg);
         break;
@@ -503,9 +507,9 @@ const Net = {
       }
       case 'fire': {
         if (!this.isHost || this.peers[msg.sender]?.id !== msg.id || !BattleSync.current(msg)) break;
-        this.send({ type: 'fireAck', seq: msg.seq, to: msg.sender }, 1);
         if (G.state !== 'aiming' || G.turn !== msg.id || !!msg.ghost !== G.ghost) break;
         if (msg.seq <= (this.lastHandledFireSeq[msg.id] ?? -1)) break;
+        this.send({ type: 'fireAck', seq: msg.seq, to: msg.sender }, 1);
         this.lastHandledFireSeq[msg.id] = msg.seq;
         this.remoteTarget = null;
 
@@ -629,7 +633,39 @@ document.getElementById('my-room-code').addEventListener('click', e => {
 
 // 발사 뒤에는 방장만 물리를 진행한다. 참가자는 같은 순서로 지형과 연출을 복원한다.
 const BattleSync = {
+  // 중간 화면은 건너뛸 수 있지만 턴 결과는 모든 참가자가 적용해야 한다.
+  results: new Map(),
+  clearResults() {
+    for (const item of this.results.values()) clearInterval(item.timer);
+    this.results.clear();
+  },
+  sendResult(msg) {
+    // 다음 턴에 바뀌는 탱크·필드 참조를 분리한다.
+    const packet = JSON.parse(JSON.stringify(msg));
+    const waiting = new Set(Object.keys(Net.peers));
+    if (waiting.size) {
+      let tries = 0;
+      const timer = setInterval(() => {
+        if (!Net.active || ++tries > 22) {
+          clearInterval(timer);
+          this.results.delete(msg.step);
+          return;
+        }
+        Net.send(packet, 1);
+      }, 800);
+      this.results.set(msg.step, { waiting, timer });
+    }
+    Net.send(packet, 1);
+  },
+  ack(step, sender) {
+    const item = this.results.get(step);
+    if (item && item.waiting.delete(sender) && !item.waiting.size) {
+      clearInterval(item.timer);
+      this.results.delete(step);
+    }
+  },
   reset(session) {
+    this.clearResults();
     this.session = session;
     this.next(0);
   },
@@ -654,7 +690,7 @@ const BattleSync = {
   current(msg) { return msg.session === this.session && msg.step === this.step; },
   tick(dt) {
     this.elapsed += dt;
-    if (!this.frameNo || this.elapsed >= 1 / 15 || (this.blasts.length && this.elapsed >= 1 / 30)) Net.send(this.snapshot(false), 1);
+    if (!this.frameNo || this.elapsed >= 0.125) Net.send(this.snapshot(false), 0);
   },
   terrainHash() {
     let h = 2166136261;
@@ -676,7 +712,7 @@ const BattleSync = {
       type: 'shotFrame', ...this.tag(), n: ++this.frameNo, dt: this.elapsed, final,
       states: packAuthoritativeState(), shells, scene, slowmo: G.slowmo, floaters: G.floaters,
       barrels: G.barrels, poisons: G.poisons, crates: G.crates, satT: G.satT, satDown: G.satDown,
-      blasts: this.blasts.splice(0), edits: this.edits.slice(final ? 0 : this.sent),
+      blasts: this.blasts.splice(0), editStart: final ? 0 : this.sent, edits: this.edits.slice(final ? 0 : this.sent),
       hash: final ? this.terrainHash() : undefined, scores: final ? this.scores : undefined
     };
     this.sent = this.edits.length;
@@ -709,7 +745,7 @@ const BattleSync = {
     }
     this.frameNo = msg.n;
     this.elapsed = 0;
-    this.duration = clamp(msg.dt, 0.016, 0.1);
+    this.duration = clamp(msg.dt, 0.016, 0.15);
     this.paths = [];
     const prev = new Map(G.shells.map(s => [s.netId, s]));
     G.shells = msg.shells.map(([netId, owner, x, y, r, age, vx, vy, child, icon, iconSize, isLava, sawing, sawDir, drilling, dx, dy]) => {
@@ -737,7 +773,8 @@ const BattleSync = {
       for (const k of ['damage','kills','comboXp','combos','longshots','perfects','barrels','sats']) MStat[k] += earned[k];
       for (const k of ['longest','bestCombo']) MStat[k] = Math.max(MStat[k], earned[k]);
       if (earned.sats) addStat('sats');
-    } else {
+    } else if (msg.editStart === undefined || msg.editStart === this.sent) {
+      // 누락된 구간 뒤의 지형 변경은 최종 결과에서 순서대로 적용한다.
       this.applyEdits(msg.edits);
       this.sent += msg.edits.length;
     }
@@ -762,10 +799,15 @@ const BattleSync = {
     }
   },
   finish(msg) {
-    if (Net.isHost || msg.sender !== Net.hostId || !this.current(msg)) return false;
-    if (!msg.finalFrame || !['aiming','resolving'].includes(G.state)) return false;
-    this.receive(msg.finalFrame);
-    this.next();
-    return true;
+    if (Net.isHost || msg.sender !== Net.hostId || msg.session !== this.session || !msg.finalFrame) return false;
+    const current = this.current(msg);
+    if (current) {
+      if (!['aiming','resolving'].includes(G.state)) return false;
+      this.receive(msg.finalFrame);
+      this.next();
+    }
+    // 확인 응답만 유실된 경우에도 다시 응답하고 점수와 턴은 중복 적용하지 않는다.
+    if (msg.step < this.step) Net.send({ type: 'resultAck', session: this.session, step: msg.step }, 1);
+    return current;
   }
 };

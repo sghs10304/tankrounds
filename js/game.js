@@ -1254,7 +1254,7 @@ function finishResolve() {
   const finalFrame = Net.active ? BattleSync.snapshot(true) : null;
   if (checkRoundOver()) {
     if (Net.active && Net.isHost) {
-      Net.send({ type: 'roundEndSync', ...BattleSync.tag(), finalFrame }, 1);
+      BattleSync.sendResult({ type: 'roundEndSync', ...BattleSync.tag(), finalFrame });
       BattleSync.next();
     }
     endRound();
@@ -1264,7 +1264,7 @@ function finishResolve() {
     RNG.setSeed(seed);
     const wind = Math.round(rand(-MAX_WIND, MAX_WIND) * 10) / 10;
     if (Net.active && Net.isHost) {
-      Net.send({
+      BattleSync.sendResult({
         type: 'turnStart', ...BattleSync.tag(),
         turn: nextTurn,
         turnCount: G.turnCount + (players[nextTurn].alive ? 1 : 0),
@@ -1272,7 +1272,7 @@ function finishResolve() {
         seed,
         barrels: G.barrels,
         finalFrame
-      }, 1);
+      });
     }
     if (Net.active) BattleSync.next();
     beginTurn(nextTurn, wind, seed);
