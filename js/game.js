@@ -286,6 +286,7 @@ function beginTurn(i, forcedWind = null, forcedSeed = null) {
   G.orbital = null;
   if (!G.ghost) { G.turnCount++; p.ownTurns = (p.ownTurns || 0) + 1; tickClocks(); } // ownTurns: 이 라운드에서 내가 맞은 내 턴 수
   G.wind = forcedWind !== null ? forcedWind : Math.round(rand(-MAX_WIND, MAX_WIND) * 10) / 10;
+  if (G.exp?.mutation?.wind) G.wind = Math.round(G.wind * G.exp.mutation.wind * 10) / 10;
   for (const pl of players) pl.turnDmgTaken = 0;
 
   if (G.ghost) {

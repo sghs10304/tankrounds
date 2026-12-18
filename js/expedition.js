@@ -43,7 +43,45 @@ const EXP_TYPE = {
   rest: { icon: '🏕️', name: '휴식', c: '#26c6da', sub: '체력 회복 · 카드 강화 · 카드 제거 · 코인' }
 };
 // 승리 보상 (미리보기와 실제 지급이 같은 값을 쓰도록 한 곳에서 계산)
+const EXP_MUTATIONS = {
+  good: [
+    { text: '보급 증원 · 전투 코인 +35%', coin: 1.35 },
+    { text: '약점 노출 · 적 체력 −15%', hp: 0.85 },
+    { text: '야전 치료 · 승리 시 체력 +10% 추가', heal: 0.1 }
+  ],
+  bad: [
+    { text: '강철 장갑 · 적 체력 +20%', hp: 1.2 },
+    { text: '보급 차단 · 전투 코인 −25%', coin: 0.75 },
+    { text: '교란 · 내 카드 1장 추가 봉인', seal: true }
+  ],
+  neutral: [
+    { text: '강풍 · 양쪽 바람 세기 +50%', wind: 1.5 },
+    { text: '현상금 · 적 체력 +30%, 전투 코인 +50%', hp: 1.3, coin: 1.5 }
+  ]
+};
+function expSpin(x) {
+  const pick = pool => pool[Math.floor(Math.random() * pool.length)];
+  const main = pick(x.fast ? EXP_MUTATIONS.good : EXP_MUTATIONS.bad);
+  const extra = Math.random() < 0.3 ? pick(EXP_MUTATIONS.neutral) : null;
+  return {
+    text: [main.text, extra?.text].filter(Boolean).join(' / '),
+    hp: (main.hp || 1) * (extra?.hp || 1),
+    coin: (main.coin || 1) * (extra?.coin || 1),
+    wind: extra?.wind || 1, heal: main.heal || 0, seal: !!main.seal
+  };
+}
 function expReward(type, node, fork) {
+  const reward = expBaseReward(type, node, fork);
+  const mod = G.exp?.mutation;
+  if (!mod || type === 'boss') return reward;
+  reward.coin = Math.round(reward.coin * mod.coin);
+  reward.heal += mod.heal;
+  reward.lines = reward.lines.map(line => line.startsWith('💰') ? `💰 코인 +${reward.coin}` : line)
+    .filter(line => !line.startsWith('💚'));
+  reward.lines.push(`💚 체력 +${Math.round(reward.heal * 100)}%`);
+  return reward;
+}
+function expBaseReward(type, node, fork) {
   if (type === 'elite') return { coin: 100 + node * 3, pack: 'epic', picks: 2, heal: 0.12, lines: ['🟪 영웅 카드 3장 중 1장', '🔼 강화 후보 카드 1장', `💰 코인 +${100 + node * 3}`] };
   if (type === 'boss') return { coin: 0, pack: null, picks: 0, heal: 0, lines: ['🏆 원정 클리어', '💵 달러 대량 보상'] };
   const base = 35 + node * 4, coin = fork ? Math.round(base * 1.5) : base;
@@ -122,6 +160,14 @@ const EXP_CSS = `
 .ex-help b{display:block;font-size:16px;color:#ffd54f;margin-bottom:2px}
 .ex-help p{margin:0;font-size:13.5px;line-height:1.5;color:#d3d7f5}
 .ex-end{text-align:center}
+.ex-roll{margin:12px auto;padding:12px;border:1px solid currentColor;border-radius:14px;background:#0a1026;color:#70edc6;overflow:hidden}
+.ex-roll.bad{color:#ff938b}
+.ex-roll strong{display:block;font-size:18px;margin-top:6px;color:white}
+.ex-reel{height:32px;overflow:hidden;margin:4px auto}
+.ex-reel div{animation:exSpin 1.5s cubic-bezier(.12,.65,.18,1) both}
+.ex-reel span{display:block;font-size:24px;line-height:32px;height:32px}
+@keyframes exSpin{from{transform:translateY(0)}to{transform:translateY(-384px)}}
+@media(prefers-reduced-motion:reduce){.ex-reel div{animation:none;transform:translateY(-384px)}}
 .ex-end .big{font-size:46px;font-weight:900;margin:6px 0 2px;background:linear-gradient(90deg,#fff59d,#ffb300,#ff7043,#ffb300,#fff59d);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:exShine 3s linear infinite}
 .ex-end .big.lose{background:none;color:#90a4ae;animation:none}
 .ex-end .sub{color:#c5c9ee;font-size:15px;margin-bottom:6px}
@@ -194,7 +240,13 @@ function expNext() { // 상점·휴식을 마치고 다음 칸으로
   G.exp.node++;
   expShowNode();
 }
-function expNext0() { G.exp.turns = G.exp.budget = 0; expShowNode(); } // 바퀴를 넘긴 뒤 (이미 다음 칸)
+function expNext0() {
+  const x = G.exp;
+  x.turns = x.budget = 0;
+  x.mutation = x.nextMutation;
+  x.nextMutation = null;
+  expShowNode();
+} // 바퀴를 넘긴 뒤 (이미 다음 칸)
 
 /* ---------------------------- 적 덱 ---------------------------- */
 function expCardPool(rarityWeights, exclude) {
@@ -282,6 +334,11 @@ function expSealCards(x, me, type) {
     const id = ids[0];
     seals.push({ id, amount: type === 'boss' ? counts[id] : 1 });
   }
+  if (x.mutation?.seal) {
+    const id = ids.find(card => card !== seals[0]?.id);
+    if (id) seals.push({ id, amount: 1 });
+    else if (seals.length && seals[0].amount < counts[seals[0].id]) seals[0].amount++;
+  }
   x.sealText = seals.map(({ id, amount }) => `${CARD_DEFS[id].name} ${amount}장 봉인`).join(' · ');
   if (!seals.length) return;
   x.fullDeck = me.cards.slice();
@@ -304,7 +361,7 @@ function expFight(type) {
   const e = players[AI_ID];
   e.cards = expEnemyDeck(type, idx);
   e.deals = [];
-  e.expHpMul = (type === 'boss' ? 1.8 + expCycle(idx) * 0.3 : type === 'elite' ? 1.25 : 1) * scale;
+  e.expHpMul = (type === 'boss' ? 1.8 + expCycle(idx) * 0.3 : type === 'elite' ? 1.25 : 1) * scale * (x.mutation?.hp || 1);
   const th = expTheme(idx);
   e.name = th ? (type === 'battle' ? `${th.foe.battle} (${AI_LEVELS[lvl].name})` : th.foe[type]) : type === 'boss' ? '👑 보스' : type === 'elite' ? '🔥 엘리트' : `AI (${AI_LEVELS[lvl].name})`;
   e.cos = expEnemyCos(type, idx);
@@ -379,6 +436,7 @@ function expCycleClear(bossCoin) {
   if (x.lives < EXP_LIVES + 1) x.lives++;
   x.cycleCoin = coin;
   x.fast = x.turns <= x.budget;
+  x.nextMutation = expSpin(x);
   Profile.expBest = Math.max(Profile.expBest, x.node); saveProfile();
   expSubmitRank(x.node);
   Sfx.victory(); exConfetti(60);
@@ -450,6 +508,7 @@ function expHud(box) {
   chip('hp', 'HEALTH', hp);
   chip('deck', 'DECK', `🃏 ${new Set(me.cards).size}/${EXP_SLOTS}종`);
   chip('stage', 'STAGE', `${x.node + 1}단계${expCycle(x.node) ? ` · ${expCycle(x.node) + 1}바퀴` : ''}`);
+  if (x.mutation) box.append(exEl('div', 'ex-note', x.mutation.text));
   box.append(hud, exEl('div', 'ex-sub', `압력 P${expPressure(x.node)} · 누적 ${x.turns}/${x.budget}턴 · 전투마다 목표 +7턴 / 엘리트 +8턴 / 보스 +9턴 · 재도전도 합산`));
 }
 function expTrack(box) {
@@ -585,6 +644,7 @@ function expHelpView(onClose) {
     ['⚔️', '전투 · 🔥 엘리트 · 👑 보스', '전투 = 일반 적. 엘리트 = 강한 적(이기면 영웅 카드 + 코인 100). 보스 = 체력 1.8배에 거대화 ★와 전설 카드.'],
     ['❓', '갈림길: 일부러 전투를 고르면 보너스', '상점/휴식 대신 전투를 고르면 코인 1.5배 + 영웅 카드 3장 중 1장이 나와요. 체력이 넉넉하면 도전해 보세요.'],
     ['🎲', '랜덤 이벤트', '❓ 칸에서 이벤트를 고를 수 있어요. 도박·거래·제단·보급 상자… 운이 좋으면 큰 이득, 나쁘면 손해! 신중하게 고르세요.'],
+    ['🎰', '보스 뒤 룰렛', '턴 목표 이내면 유리한 효과, 초과하면 해로운 효과가 다음 한 바퀴에 적용돼요. 30% 확률로 중립 효과도 함께 나와요. 전투 코인은 기본 전투 보상에만 적용돼요.'],
     ['🔒', '4바퀴부터 카드 봉인', '희귀도가 높고 같은 등급에서 별이 많은 카드가 대상이에요. 엘리트는 1장, 보스는 해당 종류 전체를 그 전투 동안 봉인해요.'],
     ['🛒', '상점 · 🏕️ 휴식', '코인으로 카드·카드 팩·카드 강화(+1장)·체력을 사요. 휴식은 체력 회복 / 카드 강화(무료) / 카드 제거 / 코인 중 1개.'],
     ['💵', '끝나면 달러 보상', '오른 단계가 높을수록 보상이 커져요 (단계마다 점점 더 많이). 보스 바퀴 돌파 +$300, 첫 클리어 +$500, 보스 뒤 정산하면 남은 목숨 × $100. 달러는 내 탱크 꾸미기·강화에 써요.']
@@ -738,6 +798,15 @@ function expView(view) {
     const st = exEl('div', 'ex-stats');
     [['지금 단계', `${x.node}단계`], ['❤️ 목숨', String(x.lives)], ['💰 코인', String(x.coins)], ['지금 정산하면', `💵 +$${expPayout(x.node) + cyc * 300 + x.lives * 100}`], ['다음 바퀴', `적 체력·카드 ↑`]].forEach(([l, v], i) => { const d = exEl('div'); d.style.setProperty('--i', i); d.append(exEl('small', '', l), exEl('b', '', v)); st.append(d); });
     e.append(exEl('div', 'ex-note', `총 ${x.turns}/${x.budget}턴 · ${x.fast ? '목표 달성' : '목표 초과'} · 다음 압력 P${cyc}`));
+    const roll = exEl('div', x.fast ? 'ex-roll' : 'ex-roll bad', x.fast ? '유리한 룰렛 · 다음 한 바퀴' : '해로운 룰렛 · 다음 한 바퀴');
+    const reel = exEl('div', 'ex-reel'), strip = exEl('div');
+    const pool = x.fast ? EXP_MUTATIONS.good : EXP_MUTATIONS.bad;
+    const icons = x.fast ? ['💰', '🎯', '💚'] : ['🛡️', '📉', '🔒'];
+    const result = pool.findIndex(item => x.nextMutation.text.startsWith(item.text));
+    for (let i = 0; i <= 12; i++) strip.append(exEl('span', '', icons[(i + result) % icons.length]));
+    reel.append(strip);
+    roll.append(reel, exEl('strong', '', x.nextMutation.text));
+    e.append(roll);
     e.append(st, exEl('div', 'ex-sub', '계속 올라갈수록 달러 보상이 단계에 비례해 커져요. 하지만 목숨이 다하면 그때까지의 단계 보상만 받아요 (남은 목숨 보너스 없음).'));
     box.append(e);
     act.append(exBtn(`▶ ${x.node + 1}단계부터 계속 도전!`, () => { exClearConf(); expNext0(); }, 'btn btn-orange'), exBtn('💰 여기서 정산하고 끝내기', () => expEnd(true)));
