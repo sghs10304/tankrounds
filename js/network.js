@@ -9,7 +9,7 @@ const BROKER_URLS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt'
 ];
-const TOPIC_PREFIX = 'tankrounds/v14/room/';
+const TOPIC_PREFIX = 'tankrounds/v15/room/';
 
 const Net = {
   active: false,
@@ -260,7 +260,8 @@ const Net = {
     for (const peer of Object.values(this.peers)) this.profiles[peer.id] = peer.profile;
     PublicRoom.close();
     syncCards();
-    this.send({ type: '_start', mode: this.mode, profiles: this.profiles, cards: disabledCards }, 1);
+    BattleSync.reset(crypto.randomUUID());
+    this.send({ type: '_start', session: BattleSync.session, mode: this.mode, profiles: this.profiles, cards: disabledCards }, 1);
     document.getElementById('p2p-modal').style.display = 'none';
     canvas.focus();
     startMatch(this.mode);
@@ -321,12 +322,18 @@ const Net = {
 
   sendFireReliable(firePayload) {
     if (this.pendingFireAck) { clearInterval(this.pendingFireAck); this.pendingFireAck = null; }
+    Object.assign(firePayload, BattleSync.tag());
+    this.awaitedFire = firePayload.seq;
     this.send(firePayload, 1);
     let retries = 0;
     this.pendingFireAck = setInterval(() => {
       if (!this.active || retries >= 6) {
         clearInterval(this.pendingFireAck);
         this.pendingFireAck = null;
+        if (this.active && BattleSync.current(firePayload) && G.state === 'resolving' && !BattleSync.frameNo) {
+          setState('aiming');
+          showBanner('발사 응답 지연', '다시 발사해 주세요', '#ffd54f');
+        }
         return;
       }
       retries++;
@@ -399,6 +406,7 @@ const Net = {
         }
         if (msg.type === '_start' && !this.active) {
           this.active = true;
+          BattleSync.reset(msg.session);
           this.mode = msg.mode;
           this.hostCards = Array.isArray(msg.cards) ? msg.cards : null;
           this.profiles = {};
@@ -415,7 +423,12 @@ const Net = {
     if (!this.active) return;
 
     switch (msg.type) {
+      case 'shotFrame':
+        if (!this.isHost && msg.sender === this.hostId && BattleSync.current(msg)) BattleSync.receive(msg);
+        break;
       case 'roundSetup': {
+        if (this.isHost || msg.sender !== this.hostId || msg.session !== BattleSync.session || msg.step <= BattleSync.step) break;
+        BattleSync.next(msg.step);
         this.remoteTarget = null;
         this.lastHandledFireSeq = {};
         RNG.setSeed(msg.seed);
@@ -431,6 +444,7 @@ const Net = {
         if (msg.biome) setBiome(msg.biome);
         Terrain.steel = msg.steel || [];
         Terrain.top.set(msg.terrainTop);
+        BattleSync.round();
         Terrain.rebuild();
         if (msg.px) msg.px.forEach((x, idx) => { if (players[idx]) players[idx].x = x; });
         resetPlayersForRound();
@@ -443,28 +457,29 @@ const Net = {
         break;
       }
       case 'turnStart': {
+        if (!BattleSync.finish(msg)) break;
         this.remoteTarget = null;
         if (G.state === 'resolving') {
           G.pending.length = 0;
           G.shells.length = 0;
           G.fields.length = 0;
         }
-        if (msg.states) syncAuthoritativeState(msg.states);
         G.barrels = (msg.barrels || []).map(b => ({ ...b }));
         G.turnCount = msg.turnCount - (players[msg.turn].alive ? 1 : 0);
         beginTurn(msg.turn, msg.wind, msg.seed);
         break;
       }
       case 'roundEndSync': {
+        if (!BattleSync.finish(msg)) break;
         this.remoteTarget = null;
-        if (msg.states) syncAuthoritativeState(msg.states);
         if (G.state !== 'roundEnd' && G.state !== 'cards' && G.state !== 'matchOver') {
           endRound();
         }
         break;
       }
       case 'aimSync': {
-        if (G.state !== 'aiming' || G.turn !== msg.id) break;
+        if (!BattleSync.current(msg) || G.state !== 'aiming' || G.turn !== msg.id) break;
+        if (this.isHost && this.peers[msg.sender]?.id !== msg.id) break;
         const p = players[msg.id];
         if (p) {
           this.remoteTarget = {
@@ -480,15 +495,16 @@ const Net = {
         break;
       }
       case 'fireAck': {
-        if (msg.to === this.clientId && this.pendingFireAck) {
+        if (msg.sender === this.hostId && msg.seq === this.awaitedFire && msg.to === this.clientId && this.pendingFireAck) {
           clearInterval(this.pendingFireAck);
           this.pendingFireAck = null;
         }
         break;
       }
       case 'fire': {
-        // 방장이 수신 확인 (방장이 쏜 탄은 참가자가 확인)
-        if (this.isHost || msg.sender === this.hostId) this.send({ type: 'fireAck', seq: msg.seq, to: msg.sender }, 1);
+        if (!this.isHost || this.peers[msg.sender]?.id !== msg.id || !BattleSync.current(msg)) break;
+        this.send({ type: 'fireAck', seq: msg.seq, to: msg.sender }, 1);
+        if (G.state !== 'aiming' || G.turn !== msg.id || !!msg.ghost !== G.ghost) break;
         if (msg.seq <= (this.lastHandledFireSeq[msg.id] ?? -1)) break;
         this.lastHandledFireSeq[msg.id] = msg.seq;
         this.remoteTarget = null;
@@ -503,17 +519,10 @@ const Net = {
           break;
         }
         if (p && p.alive) {
-          if (G.state !== 'aiming' || G.turn !== msg.id) {
-            G.pending.length = 0;
-            G.shells.length = 0;
-            G.fields.length = 0;
-            G.turn = msg.id;
-            setState('aiming');
-          }
           RNG.setSeed(msg.fireSeed);
           if (typeof msg.satT === 'number') G.satT = msg.satT;
           p.x = msg.x;
-          p.y = msg.y;
+          p.y = p.air ? msg.y : Terrain.sampleTank(p.x, p.stats.tankScale).y;
           p.angle = msg.angle;
           p.charge = msg.power;
           fire(p, true);
@@ -617,3 +626,146 @@ document.getElementById('my-room-code').addEventListener('click', e => {
     document.getElementById('p2p-status').textContent = `방 코드 [${txt}] 복사 완료! 친구에게 보내세요.`;
   }
 });
+
+// 발사 뒤에는 방장만 물리를 진행한다. 참가자는 같은 순서로 지형과 연출을 복원한다.
+const BattleSync = {
+  reset(session) {
+    this.session = session;
+    this.next(0);
+  },
+  round() {
+    this.base = Terrain.top.slice();
+    this.history = [];
+  },
+  next(step = this.step + 1) {
+    this.step = step;
+    this.frameNo = this.elapsed = this.sent = 0;
+    this.edits = [];
+    this.blasts = [];
+    this.paths = [];
+    this.ids = new WeakMap();
+    this.serial = 0;
+    this.scores = players.map(() => newMatchStats());
+    Net.remoteTarget = null;
+    clearInterval(Net.pendingFireAck);
+    Net.pendingFireAck = null;
+  },
+  tag() { return { session: this.session, step: this.step }; },
+  current(msg) { return msg.session === this.session && msg.step === this.step; },
+  tick(dt) {
+    this.elapsed += dt;
+    if (!this.frameNo || this.elapsed >= 1 / 15 || (this.blasts.length && this.elapsed >= 1 / 30)) Net.send(this.snapshot(false), 1);
+  },
+  terrainHash() {
+    let h = 2166136261;
+    for (const word of new Uint32Array(Terrain.mask.buffer)) h = Math.imul(h ^ word, 16777619);
+    return h >>> 0;
+  },
+  snapshot(final) {
+    const shells = G.shells.map(s => {
+      if (!this.ids.has(s)) this.ids.set(s, ++this.serial);
+      return [this.ids.get(s), s.owner.id, Math.round(s.x * 10), Math.round(s.y * 10),
+        s.r, s.age, s.vx, s.vy, s.child, s.icon, s.iconSize, s.isLava, s.sawing, s.sawDir, s.drilling, s.dx, s.dy];
+    });
+    // 필드 안의 탱크 참조는 번호로만 보낸다.
+    const visual = {};
+    for (const key of ['fields','clocks','smokes','fx','cutin','nukeFx','badge','focus','banner','lightnings']) visual[key] = G[key];
+    const scene = JSON.stringify(visual, (key, value) =>
+      value && typeof value === 'object' && players[value.id] === value ? { playerRef: value.id } : value);
+    const frame = {
+      type: 'shotFrame', ...this.tag(), n: ++this.frameNo, dt: this.elapsed, final,
+      states: packAuthoritativeState(), shells, scene, slowmo: G.slowmo, floaters: G.floaters,
+      barrels: G.barrels, poisons: G.poisons, crates: G.crates, satT: G.satT, satDown: G.satDown,
+      blasts: this.blasts.splice(0), edits: this.edits.slice(final ? 0 : this.sent),
+      hash: final ? this.terrainHash() : undefined, scores: final ? this.scores : undefined
+    };
+    this.sent = this.edits.length;
+    this.elapsed = 0;
+    return frame;
+  },
+  applyEdits(edits) {
+    for (const [raise, x, y, r] of edits) {
+      if (raise) Terrain.raise(x, y, r);
+      else Terrain.carve(x, y, r);
+    }
+  },
+  receive(msg) {
+    if (msg.n <= this.frameNo || !['aiming','resolving'].includes(G.state)) return;
+    if (!this.frameNo) {
+      clearInterval(Net.pendingFireAck);
+      Net.pendingFireAck = null;
+      Net.remoteTarget = null;
+      G.ghost = false;
+      Sfx.chargeStop();
+      const p = players[G.turn];
+      p.charging = false;
+      if (p.alive) {
+        p.angle = msg.states[G.turn].angle;
+        Sfx.shoot(msg.states[G.turn].power);
+        muzzleFx(p, aimRad(p));
+      }
+      else Sfx.portal();
+      if (G.state !== 'resolving') setState('resolving');
+    }
+    this.frameNo = msg.n;
+    this.elapsed = 0;
+    this.duration = clamp(msg.dt, 0.016, 0.1);
+    this.paths = [];
+    const prev = new Map(G.shells.map(s => [s.netId, s]));
+    G.shells = msg.shells.map(([netId, owner, x, y, r, age, vx, vy, child, icon, iconSize, isLava, sawing, sawDir, drilling, dx, dy]) => {
+      const s = { netId, owner: players[owner], x: x / 10, y: y / 10, r, age, vx, vy, child, icon, iconSize, isLava, sawing, sawDir, drilling, dx, dy };
+      const old = prev.get(netId);
+      if (old && Math.hypot(old.x - s.x, old.y - s.y) < 220) this.tween(s, old.x, old.y);
+      return s;
+    });
+    const before = players.map(p => [p.x, p.y, p.alive]);
+    syncAuthoritativeState(msg.states);
+    players.forEach((p, i) => {
+      const [x, y, alive] = before[i];
+      if (alive && !p.alive) killTank(p);
+      if (!msg.final && p.alive && p.air) this.tween(p, x, y);
+    });
+    if (msg.final) {
+      this.history.push(msg.edits);
+      this.applyEdits(msg.edits.slice(this.sent));
+      if (this.terrainHash() !== msg.hash) {
+        Terrain.top.set(this.base);
+        Terrain.rebuild();
+        for (const edits of this.history) this.applyEdits(edits);
+      }
+      const earned = msg.scores[Net.myId];
+      for (const k of ['damage','kills','comboXp','combos','longshots','perfects','barrels','sats']) MStat[k] += earned[k];
+      for (const k of ['longest','bestCombo']) MStat[k] = Math.max(MStat[k], earned[k]);
+      if (earned.sats) addStat('sats');
+    } else {
+      this.applyEdits(msg.edits);
+      this.sent += msg.edits.length;
+    }
+    const visual = JSON.parse(msg.scene, (key, v) => Number.isInteger(v?.playerRef) ? players[v.playerRef] : v);
+    for (const key of ['fields','clocks','smokes','fx','cutin','nukeFx','badge','focus','banner','lightnings']) G[key] = visual[key];
+    for (const key of ['barrels','poisons','crates','satT','satDown','slowmo','floaters']) G[key] = msg[key];
+    for (const blast of msg.blasts) { blastFX(...blast); Sfx.explosion(blast[2]); }
+  },
+  tween(obj, x, y) {
+    this.paths.push({ obj, x, y, toX: obj.x, toY: obj.y });
+    obj.x = x; obj.y = y;
+  },
+  interpolate(dt) {
+    this.elapsed += dt;
+    const t = Math.min(1, this.elapsed / this.duration);
+    for (const path of this.paths) {
+      path.obj.x = lerp(path.x, path.toX, t);
+      path.obj.y = lerp(path.y, path.toY, t);
+    }
+    for (const s of G.shells) {
+      if (!customTrail(s)) P(s.x, s.y, 0, 0, { life: 0.45, size: s.r, grow: 2, color: '#bdbdbd', grav: 0, kind: 'smoke', drag: 0.8 });
+    }
+  },
+  finish(msg) {
+    if (Net.isHost || msg.sender !== Net.hostId || !this.current(msg)) return false;
+    if (!msg.finalFrame || !['aiming','resolving'].includes(G.state)) return false;
+    this.receive(msg.finalFrame);
+    this.next();
+    return true;
+  }
+};

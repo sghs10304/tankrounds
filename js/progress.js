@@ -341,19 +341,34 @@ let MStat = newMatchStats();
 let XpResult = null;
 
 const isMe = p => !!p && p.id === myPlayerId() && !isAi(p);
+function combatStats(p) {
+  if (Net.active && Net.isHost && p?.id > 0 && G.state === 'resolving') return BattleSync.scores[p?.id];
+  return isMe(p) ? MStat : null;
+}
 function trackDamage(attacker, victim, amount, killed) {
-  if (!isMe(attacker) || !isHostile(attacker, victim)) return;
-  MStat.damage += amount;
-  if (killed) MStat.kills++;
+  const stats = combatStats(attacker);
+  if (!stats || !isHostile(attacker, victim)) return;
+  stats.damage += amount;
+  if (killed) stats.kills++;
 }
 function trackBadge(id) {
-  if (!G.combo || G.combo.id !== myPlayerId() || !isMe(players[G.combo.id])) return;
-  MStat.comboXp += COMBO_XP[id] || 0; MStat.combos++;
-  if (id === 'long') MStat.longshots++;
+  const stats = G.combo && combatStats(players[G.combo.id]);
+  if (!stats) return;
+  stats.comboXp += COMBO_XP[id] || 0; stats.combos++;
+  if (id === 'long') stats.longshots++;
 }
-function trackCombo(attacker, hits) { if (isMe(attacker)) MStat.bestCombo = Math.max(MStat.bestCombo, hits); }
-function trackDirect(attacker, victim) { if (isMe(attacker)) MStat.longest = Math.max(MStat.longest, Math.round(Math.abs(victim.x - attacker.x) / 10)); }
-function trackEvent(p, key) { if (isMe(p)) MStat[key]++; }
+function trackCombo(attacker, hits) {
+  const stats = combatStats(attacker);
+  if (stats) stats.bestCombo = Math.max(stats.bestCombo, hits);
+}
+function trackDirect(attacker, victim) {
+  const stats = combatStats(attacker);
+  if (stats) stats.longest = Math.max(stats.longest, Math.round(Math.abs(victim.x - attacker.x) / 10));
+}
+function trackEvent(p, key) {
+  const stats = combatStats(p);
+  if (stats) stats[key]++;
+}
 // 카드 통계: 내 선택창에 뜬 카드와 고른 카드
 function trackOffer(ids) { if (isMe(players[G.cardLoser])) MStat.offered.push(...ids); }
 function trackRoundScore() {

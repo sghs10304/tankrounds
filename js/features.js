@@ -343,7 +343,8 @@ function checkSatelliteHit(px, py, shell) {
   if (Math.hypot(px - p.x, py - p.y) > SAT_RADIUS + Math.min(shell.r, 5)) return false;
   G.satDown = satWindow();
   const owner = shell.owner;
-  if (owner.id === myPlayerId() && !isAi(owner)) { addStat('sats'); trackEvent(owner, 'sats'); }
+  if (isMe(owner)) addStat('sats');
+  trackEvent(owner, 'sats');
   owner.laser = 1;
   burst(p.x, p.y, 40, { colors: ['#fff', '#80d8ff', '#ffd54f'], speed: 430, life: 1.1, size: 4, grav: 0.8, kind: 'spark' });
   G.flashes.push({ x: p.x, y: p.y, r: 90, t: 0, life: 0.35 });

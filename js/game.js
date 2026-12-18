@@ -83,7 +83,9 @@ function paintMoonSky(x) {
 
 function packAuthoritativeState() {
   return players.map(p => ({
-    hp: p.hp, alive: p.alive, ph: p.phoenixCharges, x: p.x, emp: p.empDebuff, laser: p.laser, st: p.stickers
+    hp: p.hp, alive: p.alive, ph: p.phoenixCharges, x: p.x, y: p.y, vx: p.vx, vy: p.vy, air: p.air, tilt: p.tilt,
+    angle: p.angle, power: p.power, lastShotPower: p.lastShotPower, lastShotAngle: p.lastShotAngle,
+    hitFlash: p.hitFlash, recoil: p.recoil, lineHide: p.lineHide, bonusShots: p.bonusShots, dmgBoost: p.dmgBoost, radiusBoost: p.radiusBoost, emp: p.empDebuff, laser: p.laser, st: p.stickers
   }));
 }
 
@@ -94,7 +96,8 @@ function syncAuthoritativeState(states) {
     players[i].hp = st.hp;
     players[i].alive = st.alive;
     players[i].phoenixCharges = st.ph;
-    players[i].x = st.x;
+    for (const key of ['x','y','vx','vy','air','tilt','angle','power','lastShotPower','lastShotAngle',
+                       'hitFlash','recoil','lineHide','bonusShots','dmgBoost','radiusBoost']) players[i][key] = st[key];
     players[i].empDebuff = st.emp;
     players[i].laser = st.laser || 0;
     players[i].stickers = st.st || 0;
@@ -178,6 +181,7 @@ function setupField() {
   Terrain.steel = [];
   Terrain.generate(spawnXs);
   Terrain.steel = placeSteel(spawnXs);
+  if (Net.active && Net.isHost) BattleSync.round();
   Terrain.rebuild();
   players.forEach((p, idx) => { p.x = spawnXs[idx]; });
   resetPlayersForRound();
@@ -227,9 +231,10 @@ function startRound() {
   Sfx.roundStart();
   const wind = Math.round(rand(-MAX_WIND, MAX_WIND) * 10) / 10;
   if (Net.active && Net.isHost) {
+    BattleSync.next();
     Net.send({
-      type: 'roundSetup', coresOn: G.coresOn, classic: !!G.classic, mode: G.mode, rule: G.rule, seed, biome: G.biome, round: G.round, nextFirst: G.nextFirst, turn: G.nextFirst, wind,
-      steel: Terrain.steel, terrainTop: Array.from(Terrain.top), px: players.map(p => p.x), crates: G.crates, portals: G.portals
+      type: 'roundSetup', ...BattleSync.tag(), coresOn: G.coresOn, classic: !!G.classic, mode: G.mode, rule: G.rule, seed, biome: G.biome, round: G.round, nextFirst: G.nextFirst, turn: G.nextFirst, wind,
+      steel: Terrain.steel, terrainTop: Array.from(BattleSync.base), px: players.map(p => p.x), crates: G.crates, portals: G.portals
     }, 1);
   }
   beginTurn(G.nextFirst, wind, seed);
@@ -370,6 +375,7 @@ function burst(x, y, n, o) {
   }
 }
 function blastFX(x, y, radius, raise) {
+  if (Net.active && Net.isHost && G.state === 'resolving') BattleSync.blasts.push([x, y, radius, !!raise]);
   if (!fxOff() && G.flashes.length < 18) G.flashes.push({ x, y, r: radius * 1.9, t: 0, life: 0.22 });
   if (!fxOff() && G.rings.length < 40) G.rings.push({ x, y, max: radius * 1.6, t: 0, life: 0.35, color: '255,170,80' });
   G.screenFlash = Math.max(G.screenFlash, clamp(radius / 160, 0.12, 0.42));
@@ -527,7 +533,7 @@ function fire(p, fromRemote = false) {
   if (!fromRemote) {
     const fireSeed = (Date.now() ^ ((Math.random() * 0xFFFFFFFF) >>> 0)) >>> 0;
     RNG.setSeed(fireSeed);
-    if (Net.active && p.id === Net.myId) {
+    if (Net.active && !Net.isHost && p.id === Net.myId) {
       Net.fireSeq++;
       Net.sendFireReliable({
         type: 'fire',
@@ -540,9 +546,12 @@ function fire(p, fromRemote = false) {
         power: pp,
         satT: G.satT
       });
+      setState('resolving');
+      return;
     }
   }
 
+  if (Net.active) setState('resolving');
   // 이번 발사의 콤보 · 크레셴도 · 피날레 기록
   resetCombo(p);
   G.crescendo = { id: p.id, n: 0 };
@@ -1219,7 +1228,7 @@ function updateActivePlayer(dt) {
       const sig = `${rx},${ry},${ra},${p.charging ? 1 : 0},${rc}`;
       if (sig !== Net.lastAimSent) {
         Net.lastAimSent = sig;
-        Net.send({ type: 'aimSync', id: p.id, x: rx, y: ry, angle: ra, fuel: Math.round(p.fuel), charging: p.charging, charge: p.charge }, 0);
+        Net.send({ type: 'aimSync', ...BattleSync.tag(), id: p.id, x: rx, y: ry, angle: ra, fuel: Math.round(p.fuel), charging: p.charging, charge: p.charge }, 0);
       }
     }
   }
@@ -1240,9 +1249,11 @@ function finishResolve() {
   // 착탄 없이 빗나간 궤도 레이저는 돌려줌
   if (G.orbital) { G.orbital.laser = 1; G.orbital = null; }
 
+  const finalFrame = Net.active ? BattleSync.snapshot(true) : null;
   if (checkRoundOver()) {
     if (Net.active && Net.isHost) {
-      Net.send({ type: 'roundEndSync', states: packAuthoritativeState() }, 1);
+      Net.send({ type: 'roundEndSync', ...BattleSync.tag(), finalFrame }, 1);
+      BattleSync.next();
     }
     endRound();
   } else {
@@ -1252,15 +1263,16 @@ function finishResolve() {
     const wind = Math.round(rand(-MAX_WIND, MAX_WIND) * 10) / 10;
     if (Net.active && Net.isHost) {
       Net.send({
-        type: 'turnStart',
+        type: 'turnStart', ...BattleSync.tag(),
         turn: nextTurn,
         turnCount: G.turnCount + (players[nextTurn].alive ? 1 : 0),
         wind,
         seed,
         barrels: G.barrels,
-        states: packAuthoritativeState()
+        finalFrame
       }, 1);
     }
+    if (Net.active) BattleSync.next();
     beginTurn(nextTurn, wind, seed);
   }
 }
@@ -1397,17 +1409,22 @@ function update(raw, elapsed = raw) {
   if (G.cutin) { G.cutin.t += raw; if (G.cutin.t >= G.cutin.dur) G.cutin = null; }
   updateCamera(raw);
   G.satT += dt;
-  updateBarrels(dt);
-  updateFields(dt);
+  const viewing = Net.active && !Net.isHost && G.state === 'resolving';
+  if (viewing) BattleSync.interpolate(raw);
+  else {
+    updateBarrels(dt);
+    updateFields(dt);
+  }
   updateParticles(dt);
   for (const ev of G.events) if (ev.update) ev.update(dt);
-  for (const p of players) updateTank(p, dt);
+  if (!viewing) for (const p of players) updateTank(p, dt);
   G.shake *= Math.exp(-9 * raw); if (G.shake < 0.2) G.shake = 0;
   G.screenFlash *= Math.exp(-7 * raw);
   if (G.banner) { G.banner.t += raw; if (G.banner.t > G.banner.dur) G.banner = null; }
 
   switch (G.state) {
     case 'resolving': {
+      if (viewing) break;
       G.resolveT += dt;
       for (let i = G.pending.length - 1; i >= 0; i--) {
         const q = G.pending[i]; q.t -= dt;
@@ -1430,6 +1447,7 @@ function update(raw, elapsed = raw) {
       G.settleT = busy ? 0 : G.settleT + dt;
       const ended = checkRoundOver();
       if (ended ? !busy || G.koWait >= KO_GRACE - 1e-9 : G.settleT > 0.7 || G.resolveT > 16) finishResolve();
+      else if (Net.active) BattleSync.tick(raw);
       break;
     }
     case 'roundEnd':

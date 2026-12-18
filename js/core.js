@@ -361,6 +361,7 @@ const Terrain = {
     return { y: (yl + yr) * 0.5, tilt: Math.atan2(yr - yl, (xr - xl) || 1) };
   },
   carve(cx, cy, r) {
+    if (typeof Net !== 'undefined' && Net.active && Net.isHost && G.state === 'resolving') BattleSync.edits.push([0, cx, cy, r]);
     const yLim = H - BEDROCK;
     const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(WW - 1, Math.ceil(cx + r));
     const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(yLim - 1, Math.ceil(cy + r));
@@ -377,6 +378,7 @@ const Terrain = {
     if (this.cuts.length > 300) this.flushCuts();
   },
   raise(cx, cy, r) {
+    if (typeof Net !== 'undefined' && Net.active && Net.isHost && G.state === 'resolving') BattleSync.edits.push([1, cx, cy, r]);
     this.flushCuts();
     const yLim = H - BEDROCK;
     const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(WW - 1, Math.ceil(cx + r));
