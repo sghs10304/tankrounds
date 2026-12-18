@@ -270,6 +270,26 @@ function expEnemyCos(type, idx = 0) {
 }
 
 /* ---------------------------- 전투 ---------------------------- */
+// 덱 순서를 보존해 전투가 끝나면 강화분과 시너지도 함께 복구한다.
+function expSealCards(x, me, type) {
+  const counts = countCards(me);
+  const ids = Object.keys(counts);
+  const rank = id => ['common', 'rare', 'epic', 'legend', 'mythic'].indexOf(rarityOf(id));
+  ids.sort((a, b) => rank(b) - rank(a) || counts[b] - counts[a] ||
+    Number(b === 'angel') - Number(a === 'angel'));
+  const seals = [];
+  if (expPressure(x.node) >= 3 && type !== 'battle' && ids.length) {
+    const id = ids[0];
+    seals.push({ id, amount: type === 'boss' ? counts[id] : 1 });
+  }
+  x.sealText = seals.map(({ id, amount }) => `${CARD_DEFS[id].name} ${amount}장 봉인`).join(' · ');
+  if (!seals.length) return;
+  x.fullDeck = me.cards.slice();
+  for (const { id, amount } of seals) {
+    for (let i = 0; i < amount; i++) me.cards.splice(me.cards.lastIndexOf(id), 1);
+  }
+}
+
 function expFight(type) {
   const x = G.exp, idx = x.node;
   if (x.budgetNode !== idx || x.budgetWave !== x.wave) {
@@ -290,6 +310,7 @@ function expFight(type) {
   e.cos = expEnemyCos(type, idx);
   if (th) e.color = th.foeColor[type];
   else if (type === 'boss') e.color = '#ffc400'; else if (type === 'elite') e.color = '#e53935';
+  expSealCards(x, players[0], type);
   e.stats = buildStats(e);
   players[0].stats = buildStats(players[0]);
   for (const p of players) p.score = 0;
@@ -297,12 +318,18 @@ function expFight(type) {
   closeExp();
   startRound();
   const rw = expReward(type, idx, x.fork);
-  showBanner(`${EXP_TYPE[type].icon} P${expPressure(idx)} · ${idx + 1}단계 ${x.wave}/${expWaves(idx)} · ${expPlaceName(type, idx)}${x.fork ? ' (선택 전투)' : ''}`, `❤️ ${x.lives} · 적 카드 ${e.cards.length}장 · 승리 시 ${rw.lines.slice(0, 2).join(' · ')}`, '#ff7043', 2.6);
+  const detail = x.sealText || `적 카드 ${e.cards.length}장 · 승리 시 ${rw.lines.slice(0, 2).join(' · ')}`;
+  showBanner(`${EXP_TYPE[type].icon} P${expPressure(idx)} · ${idx + 1}단계 ${x.wave}/${expWaves(idx)} · ${expPlaceName(type, idx)}${x.fork ? ' (선택 전투)' : ''}`, `❤️ ${x.lives} · ${detail}`, '#ff7043', 2.6);
 }
 
 // 라운드가 끝나고 승리 화면이 지나면 호출 (game.js roundEnd)
 function expRoundOver() {
   const x = G.exp, me = players[0];
+  if (x.fullDeck) {
+    me.cards = x.fullDeck;
+    x.fullDeck = null;
+    me.stats = buildStats(me);
+  }
   x.turns += G.turnCount;
   const won = G.winner === 0;
   for (const p of players) p.score = 0;
@@ -558,6 +585,7 @@ function expHelpView(onClose) {
     ['⚔️', '전투 · 🔥 엘리트 · 👑 보스', '전투 = 일반 적. 엘리트 = 강한 적(이기면 영웅 카드 + 코인 100). 보스 = 체력 1.8배에 거대화 ★와 전설 카드.'],
     ['❓', '갈림길: 일부러 전투를 고르면 보너스', '상점/휴식 대신 전투를 고르면 코인 1.5배 + 영웅 카드 3장 중 1장이 나와요. 체력이 넉넉하면 도전해 보세요.'],
     ['🎲', '랜덤 이벤트', '❓ 칸에서 이벤트를 고를 수 있어요. 도박·거래·제단·보급 상자… 운이 좋으면 큰 이득, 나쁘면 손해! 신중하게 고르세요.'],
+    ['🔒', '4바퀴부터 카드 봉인', '희귀도가 높고 같은 등급에서 별이 많은 카드가 대상이에요. 엘리트는 1장, 보스는 해당 종류 전체를 그 전투 동안 봉인해요.'],
     ['🛒', '상점 · 🏕️ 휴식', '코인으로 카드·카드 팩·카드 강화(+1장)·체력을 사요. 휴식은 체력 회복 / 카드 강화(무료) / 카드 제거 / 코인 중 1개.'],
     ['💵', '끝나면 달러 보상', '오른 단계가 높을수록 보상이 커져요 (단계마다 점점 더 많이). 보스 바퀴 돌파 +$300, 첫 클리어 +$500, 보스 뒤 정산하면 남은 목숨 × $100. 달러는 내 탱크 꾸미기·강화에 써요.']
   ];
