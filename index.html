@@ -472,6 +472,15 @@
   }
   @media(prefers-reduced-motion:reduce){#winter[open]{animation:none}}
 </style>
+<style>
+#urgent-notice:not([hidden]){display:flex}
+#urgent-notice{position:fixed;z-index:100005;left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));align-items:center;gap:12px;box-sizing:border-box;width:max-content;max-width:min(94vw,760px);border:1px solid #ffb35b;border-radius:14px;background:linear-gradient(105deg,#422031,#10152b 60%);box-shadow:0 4px 14px #08081788;padding:5px 6px 5px 12px;color:white;font:700 clamp(13px,1.5vw,17px)/1.45 system-ui,sans-serif}
+#urgent-notice.in-battle{top:max(14vh,env(safe-area-inset-top))}
+#urgent-notice b{color:#ffce7a;white-space:nowrap}
+#urgent-notice span{max-height:20vh;overflow:auto;overflow-wrap:anywhere;touch-action:pan-y;white-space:pre-line;text-align:left}
+#urgent-notice button{flex:none;border:0;border-radius:10px;background:#ffffff19;color:white;width:38px;height:38px;font:24px/1 system-ui;cursor:pointer;touch-action:manipulation}
+@media(max-height:500px){#urgent-notice{top:4px;gap:7px;padding:2px 4px 2px 9px}}
+</style>
 </head>
 <body>
 <canvas id="game" width="1600" height="900" tabindex="0" aria-label="탱크 라운즈 게임 화면"></canvas>
@@ -729,50 +738,52 @@
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=106"></script>
-<script src="js/cards.js?v=106"></script>
-<script src="js/extras.js?v=106"></script>
-<script src="js/mobile.js?v=106"></script>
-<script src="js/fxlevel.js?v=106"></script>
-<script src="js/ai.js?v=106"></script>
-<script src="js/features.js?v=106"></script>
-<script src="js/camera.js?v=106"></script>
-<script src="js/legends.js?v=106"></script>
-<script src="js/newcards.js?v=106"></script>
-<script src="js/newcards2.js?v=106"></script>
-<script src="js/line.js?v=106"></script>
-<script src="js/mythic2.js?v=106"></script>
-<script src="js/chiptip.js?v=106"></script>
-<script src="js/christmas.js?v=106"></script>
-<script src="js/anime.js?v=106"></script>
-<script src="js/creatures.js?v=106"></script>
-<script src="js/synergy2.js?v=106"></script>
-<script src="js/synergy3.js?v=106"></script>
-<script src="js/action.js?v=106"></script>
-<script src="js/stars.js?v=106"></script>
-<script src="js/easter.js?v=106"></script>
-<script src="js/match.js?v=106"></script>
-<script src="js/progress.js?v=106"></script>
-<script src="js/cosdata.js?v=106"></script>
-<script src="js/profile.js?v=106"></script>
-<script src="js/killcam.js?v=106"></script>
-<script src="js/cosfx.js?v=106"></script>
-<script src="js/exptheme.js?v=106"></script>
-<script src="js/exprealms.js?v=106"></script>
-<script src="js/expedition.js?v=106"></script>
-<script src="js/adminpanel.js?v=106"></script>
-<script src="js/god.js?v=106"></script>
-<script src="js/patchnotes.js?v=106"></script>
-<script src="js/guard.js?v=106"></script>
-<script src="js/online.js?v=106"></script>
-<script src="js/cloud.js?v=106"></script>
-<script src="js/missions.js?v=106"></script>
-<script src="js/hub.js?v=106"></script>
-<script src="js/network.js?v=106"></script>
-<script src="js/lobby.js?v=106"></script>
-<script src="js/presence.js?v=106"></script>
-<script src="js/invite.js?v=106"></script>
-<script src="js/xmas.js?v=106"></script>
-<script src="js/game.js?v=106"></script>
+<script src="js/core.js?v=107"></script>
+<script src="js/cards.js?v=107"></script>
+<script src="js/extras.js?v=107"></script>
+<script src="js/mobile.js?v=107"></script>
+<script src="js/fxlevel.js?v=107"></script>
+<script src="js/ai.js?v=107"></script>
+<script src="js/features.js?v=107"></script>
+<script src="js/camera.js?v=107"></script>
+<script src="js/legends.js?v=107"></script>
+<script src="js/newcards.js?v=107"></script>
+<script src="js/newcards2.js?v=107"></script>
+<script src="js/line.js?v=107"></script>
+<script src="js/mythic2.js?v=107"></script>
+<script src="js/chiptip.js?v=107"></script>
+<script src="js/christmas.js?v=107"></script>
+<script src="js/anime.js?v=107"></script>
+<script src="js/creatures.js?v=107"></script>
+<script src="js/synergy2.js?v=107"></script>
+<script src="js/synergy3.js?v=107"></script>
+<script src="js/action.js?v=107"></script>
+<script src="js/stars.js?v=107"></script>
+<script src="js/easter.js?v=107"></script>
+<script src="js/match.js?v=107"></script>
+<script src="js/progress.js?v=107"></script>
+<script src="js/cosdata.js?v=107"></script>
+<script src="js/profile.js?v=107"></script>
+<script src="js/killcam.js?v=107"></script>
+<script src="js/cosfx.js?v=107"></script>
+<script src="js/exptheme.js?v=107"></script>
+<script src="js/exprealms.js?v=107"></script>
+<script src="js/expedition.js?v=107"></script>
+<script src="js/adminpanel.js?v=107"></script>
+<script src="js/god.js?v=107"></script>
+<script src="js/patchnotes.js?v=107"></script>
+<script src="js/guard.js?v=107"></script>
+<script src="js/online.js?v=107"></script>
+<script src="js/cloud.js?v=107"></script>
+<script src="js/missions.js?v=107"></script>
+<script src="js/hub.js?v=107"></script>
+<script src="js/network.js?v=107"></script>
+<script src="js/lobby.js?v=107"></script>
+<script src="js/presence.js?v=107"></script>
+<script src="js/invite.js?v=107"></script>
+<script src="js/xmas.js?v=107"></script>
+<script src="js/game.js?v=107"></script>
+<aside id="urgent-notice" role="status" hidden><b>⚠ 긴급공지</b><span></span><button aria-label="긴급공지 닫기">×</button></aside>
+<script src="js/notice.js?v=107"></script>
 </body>
 </html>
