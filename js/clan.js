@@ -1,7 +1,7 @@
 'use strict';
 
 // 클랜 공개 코드와 계정 비밀값은 별개다. 비밀값은 기존 RPC 경로로만 전송한다.
-const Clan = (() => {
+Clan = (() => {
   const dialog = el('clan'), body = el('clan-body'), nav = el('clan-nav'), status = el('clan-status');
   const ranks = ['클랜원','장로','부클랜장','클랜장'];
   const modes = {open:'자유 가입',ask:'승인제',invite:'초대 전용'};

@@ -241,6 +241,9 @@ function drawUnlockToast() {
 }
 
 /* ---------------------------- 게임에 적용 ---------------------------- */
+// 클랜은 메인 루프 뒤에 로드된다. 준비 전이나 로드 실패 시에도 프로필과 전투는 동작한다.
+let Clan = { open: null, info: () => null, earn() {} };
+
 const publicProfile = () => ({
   clan: Clan.info(), nick: Profile.nick, ...Object.fromEntries(COS_TYPES.map(t => [t, Profile[t]])),
   unlockedCards: FULL_POOL.filter(id => CARD_DEFS[id].passLevel <= passLevel()),
