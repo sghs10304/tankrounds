@@ -204,8 +204,12 @@ function matchOverButtons() {
   return [{ id: 'again', x: W / 2 - 170, label: '🔁 다시 하기' }, { id: 'menu', x: W / 2 + 170, label: '🏠 메인 메뉴' }];
 }
 
-function rematch() {
-  if (Net.active && !Net.isHost) return;
+async function rematch() {
+  if (GameUpdate.blocked || (Net.active && !Net.isHost)) return;
+  if (Net.active) {
+    const epoch = Net.lobbyEpoch;
+    if (!await GameUpdate.allowOnline() || epoch !== Net.lobbyEpoch || G.state !== 'matchOver') return;
+  }
   if (Net.active) Net.send({ type: 'rematch' });
   startMatch(G.mode);
 }

@@ -15,7 +15,7 @@ async function deliver(from,to){
  const queue=await from.evaluate(()=>out.splice(0));
  await to.evaluate(q=>q.forEach(msg=>Net.onData(msg)),queue);return queue
 }
-await guest.evaluate(()=>Net.send({type:'_hello',profile:publicProfile()}));
+await guest.evaluate(()=>Net.send({type:'_hello',build:GameUpdate.build,version:APP_VERSION,profile:publicProfile()}));
 await deliver(guest,host);await deliver(host,guest);await deliver(guest,host);
 await host.evaluate(()=>{startOpeningDraft();G.cardQueue=[1];openCards()});await deliver(host,guest);
 const draft=await guest.evaluate(()=>players[1].rerolls);

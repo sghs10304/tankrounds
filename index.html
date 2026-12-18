@@ -481,6 +481,26 @@
 #urgent-notice button{flex:none;border:0;border-radius:10px;background:#ffffff19;color:white;width:38px;height:38px;font:24px/1 system-ui;cursor:pointer;touch-action:manipulation}
 @media(max-height:500px){#urgent-notice{top:4px;gap:7px;padding:2px 4px 2px 9px}}
 </style>
+<style>
+#update-dialog{width:min(92vw,540px);max-height:90dvh;box-sizing:border-box;padding:0;overflow:hidden;border:2px solid #607ece;border-radius:24px;background:radial-gradient(ellipse at 50% -10%,#334e9a 0%,transparent 58%),#101935;color:#fff;box-shadow:0 12px 0 #060c22,0 30px 65px #020617aa;font:700 16px/1.45 system-ui,sans-serif;text-align:center;touch-action:auto;margin:auto}
+#update-dialog[open]{display:flex;flex-direction:column;gap:15px;padding:26px}
+#update-dialog::backdrop{background:rgba(3,7,23,.84)}
+#update-dialog small{color:#8ff2ff;letter-spacing:2px;font-size:12px}
+#update-dialog h2{font-size:clamp(22px,4vw,30px);letter-spacing:-1px;margin:3px 0 8px;font-weight:900}
+#update-dialog header{color:#f9fbff}
+#update-dialog header div{font-size:15px;color:#aec0ef}
+#update-to{color:#69ffbe;background:#143e49;border:1px solid #43cba3;padding:2px 10px;border-radius:30px}
+#update-notes{min-height:48px;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;text-align:left;background:#090f25b8;border:1px solid #354779;border-radius:14px;padding:16px 18px;color:#d2defb;font-size:15px;word-break:keep-all;overflow-wrap:anywhere}
+#update-notes h3{margin:14px 0 6px;font-size:17px;color:#ffe49b}
+#update-notes h3:first-child{margin-top:0}
+#update-notes p{position:relative;padding-left:15px;margin:5px 0;font-weight:500}
+#update-notes p:before{content:'•';position:absolute;left:0;color:#80dfff}
+#update-now{cursor:pointer;flex:none;border-radius:14px;border:1px solid #ffe799;background:linear-gradient(#ffe879,#ffbf39);color:#281b12;font:900 19px system-ui;padding:13px;box-shadow:0 5px 0 #b46711;touch-action:manipulation}
+#update-now:active{transform:translateY(3px);box-shadow:0 2px 0 #b46711}
+#update-now:focus-visible{outline:3px solid #9bfaff;outline-offset:4px}
+#update-toast{position:fixed;top:16vh;left:50%;transform:translateX(-50%);z-index:100008;pointer-events:none;background:#0c3032;color:#a4ffcf;border:1px solid #50d494;border-radius:14px;white-space:nowrap;padding:12px 20px;font:bold 16px system-ui}
+@media(max-height:520px){#update-dialog[open]{padding:12px 18px 18px;gap:9px;max-height:96dvh}#update-dialog small{display:none}#update-dialog h2{font-size:22px;margin:0 0 4px}#update-now{padding:9px;font-size:16px}#update-notes{padding:10px 14px;font-size:14px}}
+</style>
 </head>
 <body>
 <canvas id="game" width="1600" height="900" tabindex="0" aria-label="탱크 라운즈 게임 화면"></canvas>
@@ -738,52 +758,61 @@
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=107"></script>
-<script src="js/cards.js?v=107"></script>
-<script src="js/extras.js?v=107"></script>
-<script src="js/mobile.js?v=107"></script>
-<script src="js/fxlevel.js?v=107"></script>
-<script src="js/ai.js?v=107"></script>
-<script src="js/features.js?v=107"></script>
-<script src="js/camera.js?v=107"></script>
-<script src="js/legends.js?v=107"></script>
-<script src="js/newcards.js?v=107"></script>
-<script src="js/newcards2.js?v=107"></script>
-<script src="js/line.js?v=107"></script>
-<script src="js/mythic2.js?v=107"></script>
-<script src="js/chiptip.js?v=107"></script>
-<script src="js/christmas.js?v=107"></script>
-<script src="js/anime.js?v=107"></script>
-<script src="js/creatures.js?v=107"></script>
-<script src="js/synergy2.js?v=107"></script>
-<script src="js/synergy3.js?v=107"></script>
-<script src="js/action.js?v=107"></script>
-<script src="js/stars.js?v=107"></script>
-<script src="js/easter.js?v=107"></script>
-<script src="js/match.js?v=107"></script>
-<script src="js/progress.js?v=107"></script>
-<script src="js/cosdata.js?v=107"></script>
-<script src="js/profile.js?v=107"></script>
-<script src="js/killcam.js?v=107"></script>
-<script src="js/cosfx.js?v=107"></script>
-<script src="js/exptheme.js?v=107"></script>
-<script src="js/exprealms.js?v=107"></script>
-<script src="js/expedition.js?v=107"></script>
-<script src="js/adminpanel.js?v=107"></script>
-<script src="js/god.js?v=107"></script>
-<script src="js/patchnotes.js?v=107"></script>
-<script src="js/guard.js?v=107"></script>
-<script src="js/online.js?v=107"></script>
-<script src="js/cloud.js?v=107"></script>
-<script src="js/missions.js?v=107"></script>
-<script src="js/hub.js?v=107"></script>
-<script src="js/network.js?v=107"></script>
-<script src="js/lobby.js?v=107"></script>
-<script src="js/presence.js?v=107"></script>
-<script src="js/invite.js?v=107"></script>
-<script src="js/xmas.js?v=107"></script>
-<script src="js/game.js?v=107"></script>
+<script src="js/core.js?v=108"></script>
+<script src="js/cards.js?v=108"></script>
+<script src="js/extras.js?v=108"></script>
+<script src="js/mobile.js?v=108"></script>
+<script src="js/fxlevel.js?v=108"></script>
+<script src="js/ai.js?v=108"></script>
+<script src="js/features.js?v=108"></script>
+<script src="js/camera.js?v=108"></script>
+<script src="js/legends.js?v=108"></script>
+<script src="js/newcards.js?v=108"></script>
+<script src="js/newcards2.js?v=108"></script>
+<script src="js/line.js?v=108"></script>
+<script src="js/mythic2.js?v=108"></script>
+<script src="js/chiptip.js?v=108"></script>
+<script src="js/christmas.js?v=108"></script>
+<script src="js/anime.js?v=108"></script>
+<script src="js/creatures.js?v=108"></script>
+<script src="js/synergy2.js?v=108"></script>
+<script src="js/synergy3.js?v=108"></script>
+<script src="js/action.js?v=108"></script>
+<script src="js/stars.js?v=108"></script>
+<script src="js/easter.js?v=108"></script>
+<script src="js/match.js?v=108"></script>
+<script src="js/progress.js?v=108"></script>
+<script src="js/cosdata.js?v=108"></script>
+<script src="js/profile.js?v=108"></script>
+<script src="js/killcam.js?v=108"></script>
+<script src="js/cosfx.js?v=108"></script>
+<script src="js/exptheme.js?v=108"></script>
+<script src="js/exprealms.js?v=108"></script>
+<script src="js/expedition.js?v=108"></script>
+<script src="js/adminpanel.js?v=108"></script>
+<script src="js/god.js?v=108"></script>
+<script src="js/patchnotes.js?v=108"></script>
+<script src="js/guard.js?v=108"></script>
+<script src="js/online.js?v=108"></script>
+<script src="js/cloud.js?v=108"></script>
+<script src="js/missions.js?v=108"></script>
+<script src="js/hub.js?v=108"></script>
+<script src="js/network.js?v=108"></script>
+<script src="js/lobby.js?v=108"></script>
+<script src="js/presence.js?v=108"></script>
+<script src="js/invite.js?v=108"></script>
+<script src="js/xmas.js?v=108"></script>
+<script src="js/game.js?v=108"></script>
 <aside id="urgent-notice" role="status" hidden><b>⚠ 긴급공지</b><span></span><button aria-label="긴급공지 닫기">×</button></aside>
-<script src="js/notice.js?v=107"></script>
+<script src="js/notice.js?v=108"></script>
+<dialog id="update-dialog" aria-labelledby="update-title">
+  <header><small>TANK ROUNDS · UPDATE</small><h2 id="update-title">새 업데이트가 도착했어요!</h2>
+    <div><span id="update-from"></span>　→　<strong id="update-to"></strong></div>
+  </header>
+  <section id="update-notes" tabindex="0" aria-label="변경 내용"></section>
+  <button id="update-now" autofocus>업데이트하고 플레이하기</button>
+</dialog>
+<div id="update-toast" role="status" hidden></div>
+<script src="js/update.js?v=108"></script>
 </body>
 </html>

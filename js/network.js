@@ -9,7 +9,7 @@ const BROKER_URLS = [
   'wss://broker.emqx.io:8084/mqtt',
   'wss://broker.hivemq.com:8884/mqtt'
 ];
-const TOPIC_PREFIX = 'tankrounds/v17/room/';
+const TOPIC_PREFIX = 'tankrounds/v18/room/';
 
 const Net = {
   active: false,
@@ -40,7 +40,9 @@ const Net = {
 
   playerCount() { return this.mode === '1v1' ? 2 : 4; },
 
+  lobbyEpoch: 0,
   cleanup() {
+    this.lobbyEpoch++;
     BattleSync.clearResults();
     // 로비·게임 중에 나가면 상대에게 알림
     if (this.welcomed || (this.isHost && Object.keys(this.peers).length)) this.send({ type: '_leave' }, 1);
@@ -133,7 +135,9 @@ const Net = {
     status.textContent = '방을 만들거나 오른쪽 공개 방 목록에서 입장하세요.';
   },
 
-  createRoom() {
+  async createRoom() {
+    const epoch = this.lobbyEpoch;
+    if (!await GameUpdate.allowOnline() || epoch !== this.lobbyEpoch) return;
     if (this.client || this.joining || this.welcomed || this.active) return;
     const status = document.getElementById('p2p-status');
     const codeBox = document.getElementById('my-room-code');
@@ -166,7 +170,7 @@ const Net = {
     });
   },
 
-  joinRoom(rawCode) {
+  async joinRoom(rawCode) {
     const code = rawCode.trim().toUpperCase();
     const status = document.getElementById('p2p-status');
     const joinBtn = document.getElementById('btn-join-room');
@@ -175,7 +179,8 @@ const Net = {
       status.textContent = '4자리 방 코드를 정확히 입력해주세요.';
       return;
     }
-    if (this.joining) return;
+    const epoch = this.lobbyEpoch;
+    if (!await GameUpdate.allowOnline() || epoch !== this.lobbyEpoch || this.joining || this.active) return;
     PublicRoom.close(); // 남의 방에 들어가면 내 방은 목록에서 내림
 
     if (this.connectTimeout) clearTimeout(this.connectTimeout);
@@ -204,9 +209,9 @@ const Net = {
           status.textContent = '방 입장 실패. 네트워크를 확인하세요.';
           return;
         }
-        this.send({ type: '_hello', profile: publicProfile() }, 1);
+        this.send({ type: '_hello', build: GameUpdate.build, version: APP_VERSION, profile: publicProfile() }, 1);
         if (this.helloTimer) clearInterval(this.helloTimer);
-        this.helloTimer = setInterval(() => { if (!this.welcomed) this.send({ type: '_hello', profile: publicProfile() }, 1); }, 1500);
+        this.helloTimer = setInterval(() => { if (!this.welcomed) this.send({ type: '_hello', build: GameUpdate.build, version: APP_VERSION, profile: publicProfile() }, 1); }, 1500);
       });
 
       this.connectTimeout = setTimeout(() => {
@@ -252,6 +257,7 @@ const Net = {
   },
 
   checkStart() {
+    if (GameUpdate.blocked) return;
     this.updateLobby();
     if (Object.keys(this.peers).length + 1 < this.playerCount()) return;
     this.active = true;
@@ -262,7 +268,7 @@ const Net = {
     PublicRoom.close();
     syncCards();
     BattleSync.reset(crypto.randomUUID());
-    this.send({ type: '_start', session: BattleSync.session, mode: this.mode, profiles: this.profiles, cards: disabledCards }, 1);
+    this.send({ type: '_start', build: GameUpdate.build, version: APP_VERSION, session: BattleSync.session, mode: this.mode, profiles: this.profiles, cards: disabledCards }, 1);
     document.getElementById('p2p-modal').style.display = 'none';
     canvas.focus();
     startMatch(this.mode);
@@ -346,8 +352,13 @@ const Net = {
     if (this.isHost) {
       const peer = this.peers[msg.sender];
       if (msg.type === '_hello') {
+        if (GameUpdate.blocked || msg.build !== GameUpdate.build || msg.version !== APP_VERSION) {
+          this.send({ type: '_versionMismatch', to: msg.sender }, 1);
+          if (!this.active) GameUpdate.check();
+          return;
+        }
         if (peer) { // 환영 메시지 유실 시 재전송
-          this.send({ type: '_welcome', to: msg.sender, id: peer.id, mode: this.mode }, 1);
+          this.send({ type: '_welcome', build: GameUpdate.build, version: APP_VERSION, to: msg.sender, id: peer.id, mode: this.mode }, 1);
           return;
         }
         const used = new Set(Object.values(this.peers).map(p => p.id));
@@ -358,7 +369,7 @@ const Net = {
           return;
         }
         this.peers[msg.sender] = { id, seen: performance.now(), profile: cleanPublic(msg.profile) };
-        this.send({ type: '_welcome', to: msg.sender, id, mode: this.mode }, 1);
+        this.send({ type: '_welcome', build: GameUpdate.build, version: APP_VERSION, to: msg.sender, id, mode: this.mode }, 1);
         this.checkStart();
         return;
       }
@@ -366,6 +377,16 @@ const Net = {
       peer.seen = performance.now();
       if (msg.type === '_leave') { this.dropPeer(msg.sender); return; }
     } else {
+      const mismatch = msg.build !== GameUpdate.build || msg.version !== APP_VERSION;
+      if (!this.active && (
+        (this.joining && msg.to === this.clientId && (msg.type === '_versionMismatch' || (msg.type === '_welcome' && mismatch))) ||
+        (this.welcomed && msg.sender === this.hostId && msg.type === '_start' && (mismatch || GameUpdate.blocked))
+      )) {
+        this.cleanup();
+        document.getElementById('p2p-status').textContent = '버전이 달라요. 모두 최신 버전으로 업데이트한 뒤 다시 입장해 주세요.';
+        GameUpdate.check();
+        return;
+      }
       if (msg.type === '_welcome') {
         if (msg.to !== this.clientId || !this.joining) return;
         if (this.connectTimeout) { clearTimeout(this.connectTimeout); this.connectTimeout = null; }
@@ -598,6 +619,7 @@ const Net = {
         break;
       }
       case 'rematch': {
+        if (this.isHost || msg.sender !== this.hostId || GameUpdate.blocked) break;
         startMatch(this.mode);
         break;
       }
