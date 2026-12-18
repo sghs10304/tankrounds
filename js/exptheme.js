@@ -2,7 +2,7 @@
 
 /* ============================================================
    🗡️ 원정 테마 — 바퀴마다 분위기가 바뀜
-   1바퀴 마왕 · 2바퀴 천사 · 3바퀴 제우스 · 4바퀴부터는 만든 테마 중 무작위
+   모든 테마를 한 번씩 뽑고 다시 섞음. 묶음 사이에도 연속 중복 없음.
    칸 이름(복도/방/대면), 배경·지형, 적 착장, 엘리트·보스의 3성 카드가 테마를 따름.
    연출과 적 구성만 바뀜 (전투 규칙·피해식은 그대로)
    ============================================================ */
@@ -274,16 +274,61 @@ EXP_THEMES.zeus = {
     boss: [{ paint: 'chrome', hat: 'crown', eyes: 'starey', emblem: 'crownem', barrel: 'goldb', wheel: 'goldw', cape: 'starcape', wings: 'neonw', aura: 'thunder', trail: 'lightning', pet: 'orb', boom: 'thunderb' }]
   }
 };
-const EXP_THEME_ORDER = ['demon', 'angel', 'zeus']; // 1·2·3바퀴. 아직 없는 테마는 건너뜀(기본 모습)
+EXP_THEMES.atlantis = {
+  id: 'atlantis', name: '심해의 아틀란티스', icon: '🔱', color: '#68fff0', biome: 'atlantis',
+  place: { battle: '산호의 복도', elite: '심해의 방', boss: '포세이돈과의 대면' },
+  foe: { battle: '🐚 심해의 병사', elite: '🌀 심해의 파수꾼', boss: '🔱 해신 포세이돈' },
+  foeColor: { battle: '#00a6ba', elite: '#16c9d7', boss: '#12d8b6' },
+  forced: { elite: ['spiral'], boss: ['trident'] },
+  cos: {
+    battle: [{ paint: 'waves', wheel: 'bluew' }, { paint: 'waves', eyes: 'angry', barrel: 'iceb' }],
+    elite: [{ paint: 'waves', hat: 'storm', eyes: 'glow', barrel: 'iceb', wheel: 'neonw', cape: 'bluecape', aura: 'bubblea', pet: 'octopus' }],
+    boss: [{ paint: 'waves', hat: 'royal', eyes: 'starey', barrel: 'goldb', wheel: 'goldw', cape: 'bluecape', wings: 'crystal', aura: 'waterdrop', pet: 'orb', trail: 'ink' }]
+  }
+};
+EXP_THEMES.pharaoh = {
+  id: 'pharaoh', name: '고대 사막', icon: '☀️', color: '#ffc566', biome: 'pharaoh',
+  place: { battle: '사암의 복도', elite: '봉인의 방', boss: '파라오와의 대면' },
+  foe: { battle: '🏺 사막의 파수병', elite: '⌛ 모래시계 수호자', boss: '☀️ 태양왕 파라오' },
+  foeColor: { battle: '#df9742', elite: '#cf5922', boss: '#ffae32' },
+  forced: { elite: ['timestop'], boss: ['titan'] },
+  cos: {
+    battle: [{ paint: 'stripe', barrel: 'copper' }, { eyes: 'angry', emblem: 'sun', wheel: 'redw' }],
+    elite: [{ paint: 'gold', eyes: 'glow', hat: 'horns', barrel: 'copper', emblem: 'skull', cape: 'blackcape', aura: 'shadowa' }],
+    boss: [{ paint: 'gold', hat: 'crown', eyes: 'glow', emblem: 'sun', barrel: 'rubyb', wheel: 'sun', cape: 'royalcape', wings: 'angel', aura: 'holy', trail: 'coin' }]
+  }
+};
+EXP_THEMES.lunar = {
+  id: 'lunar', name: '달의 궁전', icon: '🌙', color: '#e8bcff', biome: 'lunar',
+  place: { battle: '은하수 복도', elite: '별빛의 방', boss: '월하 여왕과의 대면' },
+  foe: { battle: '✨ 별빛 시종', elite: '🌟 은하의 기사', boss: '🌙 월하 여왕' },
+  foeColor: { battle: '#9393f2', elite: '#9562ce', boss: '#c282ed' },
+  forced: { elite: ['supernova'], boss: ['eclipse'] },
+  cos: {
+    battle: [{ paint: 'starsp', emblem: 'moon' }, { eyes: 'cute', wheel: 'bluew', barrel: 'silverb' }],
+    elite: [{ paint: 'starsp', hat: 'halo', eyes: 'starey', emblem: 'starem', barrel: 'silverb', cape: 'starcape', aura: 'sparkle', pet: 'star' }],
+    boss: [{ paint: 'glitter', hat: 'royal', eyes: 'starey', emblem: 'moon', barrel: 'neonb', wheel: 'neonw', cape: 'starcape', wings: 'fairy', aura: 'circle', pet: 'fairy', trail: 'galaxy' }]
+  }
+};
 
-// 바퀴(= idx 칸이 속한 바퀴)에 맞는 테마. 4바퀴부터는 바퀴마다 무작위로 정해서 기억
+// 한 원정 안에서는 재도전과 지도 미리보기도 같은 순서를 공유한다.
 function expTheme(idx) {
-  const cyc = Math.floor(idx / EXP_LEN), x = G.exp;
-  if (cyc < EXP_THEME_ORDER.length) return EXP_THEMES[EXP_THEME_ORDER[cyc]] || null;
+  const x = G.exp;
   if (!x) return null;
-  x.lapTheme = x.lapTheme || {};
-  if (!x.lapTheme[cyc]) { const ks = Object.keys(EXP_THEMES); x.lapTheme[cyc] = ks[(Math.random() * ks.length) | 0]; }
-  return EXP_THEMES[x.lapTheme[cyc]];
+  const cycle = Math.floor(idx / EXP_LEN);
+  const order = x.lapTheme || (x.lapTheme = []);
+  while (order.length <= cycle) {
+    const pool = Object.keys(EXP_THEMES);
+
+    while (pool.length) {
+      let pick = Math.floor(Math.random() * pool.length);
+      if (pool.length > 1 && pool[pick] === order[order.length - 1]) {
+        pick = (pick + 1 + Math.floor(Math.random() * (pool.length - 1))) % pool.length;
+      }
+      order.push(pool.splice(pick, 1)[0]);
+    }
+  }
+  return EXP_THEMES[order[cycle]];
 }
 // 지금 치르는 전투의 배경(없으면 null → 평소처럼 무작위)
 function expThemeBiome() {
