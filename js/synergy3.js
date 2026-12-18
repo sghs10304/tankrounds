@@ -1,9 +1,8 @@
 'use strict';
 
 /* ============================================================
-   전설 시너지 2차 5종 (synergy2.js 의 틀 사용)
+   전설 시너지 2차 4종 (synergy2.js 의 틀 사용)
      🐉+🌋 화룡의 분화   : 용이 하늘을 가르며 용암 기둥을 연달아 폭발시킴
-     🐋+🦈 해일의 군주   : 고래와 상어를 태운 거대 해일이 맵을 휩쓸고 지나감
      🛰️+🚀 궤도 포격     : 위성이 적을 조준하고 미사일 9발이 줄지어 떨어짐
      ☄️+🌑 월식 유성우   : 검은 태양에서 유성 14발이 쏟아짐
      🗿+⚒️ 뇌신의 철퇴   : 거인의 철퇴가 번개를 두르고 내리찍음
@@ -51,47 +50,6 @@ function drawMagmaDragon(f) {
     const pts = [];
     for (let i = 0; i < 26; i++) pts.push({ x: dx - i * 36, y: dy + Math.sin(f.t * 5 - i * 0.45) * 30 * Math.min(1, i / 4) });
     dragonSerpent(pts, f.t, f.t < MD_T0 + MD_N * MD_STEP - 0.3);
-  }
-  ctx.restore();
-}
-
-/* ---------------------------- 🐋+🦈 해일의 군주 ---------------------------- */
-const TS_T0 = 0.9, TS_DUR = 1.8, TS_END = 3.4;
-defineSynergy({
-  id: 'tsunami', req: ['whale', 'shark'], icon: '🌊', name: '해일의 군주', color: '#29b6f6',
-  desc: '고래와 상어를 태운 거대 해일이 맵을 휩쓸어요! (피해 약 60% + 이동 불가)'
-}, 'tsunami', () => ({}));
-const tsFront = f => lerp(-300, WW + 300, clamp((f.t - TS_T0) / TS_DUR, 0, 1));
-function updateTsunami(f) {
-  if (f.t < TS_T0) { G.shake = Math.max(G.shake, 4 + f.t * 8); if (once(f, 'sir')) Sfx.siren(); }
-  else if (f.t < TS_T0 + TS_DUR) G.shake = Math.max(G.shake, 18);
-  const fx = tsFront(f);
-  if (f.t >= TS_T0) for (const e of legendFoes(f.owner)) {
-    if (e === f.owner || e.x > fx || !once(f, 'w' + e.id)) continue;
-    legendHit(f.owner, e, 0.6, f.lv, '#4fc3f7'); e.empDebuff = 2; launch(e, 380, -760); toast(e.x, e.y - 90, '🌊 휩쓸렸다!', '#4fc3f7'); Sfx.nuke();
-    ringAt(e.x, e.y, 200, '79,195,247', 0.6); burst(e.x, e.y, 30, { colors: ['#e1f5fe', '#4fc3f7', '#ffffff'], speed: 600, life: 0.9, size: 5, kind: 'spark' });
-  }
-  return f.t < TS_END;
-}
-function drawTsunami(f) {
-  const a = clamp((TS_END - f.t) / 0.6, 0, 1), fx = tsFront(f);
-  ctx.save(); ctx.globalAlpha = a;
-  synDark(f, 0.3);
-  if (f.t >= TS_T0 && f.t < TS_T0 + TS_DUR + 0.6) {
-    // 물벽: 뒤쪽은 넓게 깔린 물, 앞쪽은 솟아오른 파도
-    const grad = ctx.createLinearGradient(0, 100, 0, H);
-    grad.addColorStop(0, 'rgba(129,212,250,0.35)'); grad.addColorStop(1, 'rgba(1,87,155,0.8)');
-    ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(-100, H);
-    for (let x = -100; x <= fx; x += 20) { const near = clamp(1 - (fx - x) / 420, 0, 1); ctx.lineTo(x, H - 150 - near * near * 560 - Math.sin(x * 0.03 + f.t * 8) * 10); }
-    ctx.lineTo(fx + 40, H - 140); ctx.lineTo(fx, H); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 6; ctx.stroke();
-    ctx.save(); ctx.translate(fx - 260, H - 450 + Math.sin(f.t * 7) * 18); ctx.rotate(-0.12); ctx.scale(0.9, 0.9); whaleBody(f.t); ctx.restore();
-    ctx.save(); ctx.translate(fx - 70, H - 660 + Math.sin(f.t * 9 + 1) * 14); ctx.rotate(-0.3); ctx.scale(0.75, 0.75); sharkBody(f.t, 0.6 + 0.4 * Math.sin(f.t * 8)); ctx.restore();
-    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,255,255,0.7)';
-    for (let i = 0, nn = fxN(26); i < nn; i++) { const sx = fx - hash01(i * 3.1) * 520, sy = H - 200 - hash01(i * 7.7) * 620 + Math.sin(f.t * 12 + i) * 20; ctx.beginPath(); ctx.arc(sx, sy, 4 + hash01(i * 1.9) * 7, 0, TAU); ctx.fill(); }
-  } else if (f.t < TS_T0) { // 전조: 바닥이 젖음
-    ctx.fillStyle = `rgba(79,195,247,${0.25 * f.t / TS_T0})`; ctx.fillRect(0, H - 160, WW, 160);
-    ctx.fillStyle = '#fff'; ctx.font = `900 40px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('해일이 온다', WW / 2, 130);
   }
   ctx.restore();
 }
@@ -234,7 +192,6 @@ function drawThunderHammer(f) {
 
 Object.assign(LEGEND_FIELDS, {
   magmadragon: { update: updateMagmaDragon, draw: drawMagmaDragon },
-  tsunami: { update: updateTsunami, draw: drawTsunami },
   orbital: { update: updateOrbital, draw: drawOrbital },
   eclipsemeteor: { update: updateEclipseMeteor, draw: drawEclipseMeteor },
   thunderhammer: { update: updateThunderHammer, draw: drawThunderHammer }
