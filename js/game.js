@@ -1314,6 +1314,17 @@ function pickCard(i, fromRemote = false) {
     Net.send({ type: 'cardPick', index: i }, 1);
   }
   const p = players[G.cardLoser];
+  if (G.exp && expNeedsSlot(G.choices[i])) {
+    expReplace(G.choices[i], () => {
+      setState('cards');
+      pickCard(i);
+    }, () => setState('cards'), () => {
+      G.cardQueue.shift();
+      if (G.cardQueue.length) openCards();
+      else expAfterPick();
+    });
+    return;
+  }
   const prevSynCount = p.stats.synergies.length;
   p.cards.push(G.choices[i]);
   if (G.choices[i] === 'void' && p.voidRound === undefined) p.voidRound = G.round + 1; // 공백: 먹은 다음 라운드부터 2라운드마다 사용 가능

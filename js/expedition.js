@@ -421,7 +421,7 @@ function expHud(box) {
   const hp = exEl('div'); hp.append(exEl('b', '', `🩺 ${Math.round(x.hp * 100)}%`));
   const bar = exEl('div', 'ex-bar'), fill = exEl('i'); fill.style.width = Math.round(x.hp * 100) + '%'; bar.append(fill); hp.append(bar);
   chip('hp', 'HEALTH', hp);
-  chip('deck', 'DECK', `🃏 ${me.cards.length}장`);
+  chip('deck', 'DECK', `🃏 ${new Set(me.cards).size}/${EXP_SLOTS}종`);
   chip('stage', 'STAGE', `${x.node + 1}단계${expCycle(x.node) ? ` · ${expCycle(x.node) + 1}바퀴` : ''}`);
   box.append(hud, exEl('div', 'ex-sub', `압력 P${expPressure(x.node)} · 누적 ${x.turns}/${x.budget}턴 · 전투마다 목표 +7턴 / 엘리트 +8턴 / 보스 +9턴 · 재도전도 합산`));
 }
@@ -444,6 +444,33 @@ function expHeader(box, title) {
 }
 const exSec = (box, text, sub) => { box.append(exEl('div', 'ex-sec', text)); if (sub) box.append(exEl('div', 'ex-sub', sub)); };
 
+const EXP_SLOTS = 24;
+function expNeedsSlot(id) {
+  const deck = new Set(players[0].cards);
+  return !deck.has(id) && deck.size >= EXP_SLOTS;
+}
+
+function expReplace(id, accept, cancel, skip) {
+  const p = players[0], counts = countCards(p);
+  expView('replace');
+  const box = expModal.querySelector('.ex-box');
+  box.textContent = '';
+  exSec(box, `덱 ${EXP_SLOTS}칸 가득 참 · ${exCardName(id)} 받기`, '교체할 카드를 골라요. 선택한 종류의 강화분도 함께 빠져요.');
+  const grid = exEl('div', 'ex-cards');
+  for (const [old, level] of Object.entries(counts)) {
+    grid.append(exCardItem(0, old, { price: `${level}★ 교체`, fn: () => {
+      p.cards = p.cards.filter(card => card !== old);
+      if (old === 'void') delete p.voidRound;
+      p.stats = buildStats(p);
+      closeExp();
+      accept();
+    } }));
+  }
+  const actions = exEl('div', 'ex-act');
+  actions.append(exBtn('↩ 돌아가기', () => { closeExp(); cancel(); }));
+  if (skip) actions.append(exBtn('기존 덱 유지 · 보상 넘기기', () => { closeExp(); skip(); }));
+  box.append(actions, grid);
+}
 function expDeckChips(box) {
   const m = countCards(players[0]), wrap = exEl('div', 'ex-deck');
   for (const id of Object.keys(m)) {
@@ -585,6 +612,10 @@ function expView(view) {
           if (it.sold) return;
           if ((countCards(players[0])[it.id] || 0) >= 2) { x.note = '상점에서는 2★까지만 가능해요'; expView('shop'); return; }
           if (x.coins < it.price) { x.note = '💸 코인이 부족해요'; expView('shop'); return; }
+          if (expNeedsSlot(it.id)) {
+            expReplace(it.id, () => grid.children[i].click(), () => expView('shop'));
+            return;
+          }
           x.coins -= it.price; it.sold = true; players[0].cards.push(it.id); players[0].stats = buildStats(players[0]); Sfx.cardPick();
           x.note = `✅ ${exCardName(it.id)} 구매!`; expView('shop');
         }
