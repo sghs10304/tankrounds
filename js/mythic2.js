@@ -10,7 +10,7 @@
    모든 판정은 턴 시작·f.t 기준이라 온라인에서도 같은 결과가 나옴
    ============================================================ */
 
-const CLOCK_TURNS = 4; // 시계가 붙은 뒤 이 횟수만큼 턴이 시작되면 12시 (양쪽 턴을 합쳐서 셈, 1v1이면 각자 2번씩)
+const CLOCK_TURNS = 6; // 시계가 붙은 뒤 이 횟수만큼 턴이 시작되면 12시 (양쪽 턴을 합쳐서 셈, 1v1이면 각자 3번씩)
 
 const directHitFoe = (c, owner) => {
   const hit = c.hit;
@@ -212,7 +212,7 @@ function drawVoidFx() {
 
 /* ---------------------------- 카드 정의 ---------------------------- */
 const MYTHIC2 = {
-  clock: newCard('⏳', '종말의 시계', '시계', '신화 병기', '#ffffff', ['상대를 직격하면 머리 위에 시계가 붙고, 12시가 되면 파괴', '시계를 단 상대가 나를 포탄으로 직격해야 정지'], 'clock', { onDetonate: hookClock }),
+  clock: newCard('⏳', '종말의 시계', '시계', '신화 병기', '#ffffff', [`직격하면 시계 부착 · 전체 ${CLOCK_TURNS}턴 뒤 상대 파괴`, '시계를 단 상대가 나를 포탄으로 직격해야 정지'], 'clock', { onDetonate: hookClock }),
   void: newCard('⬜', '공백', '공백', '신화 병기', '#ffffff', ['적을 직격하면 적 카드 중 가장 높은 등급 1종이 이번 라운드 사라짐', '먹은 라운드부터 2라운드마다 · 한 라운드에 1번'], 'void', { onDetonate: hookVoid })
 };
 Object.assign(CARD_DEFS, MYTHIC2);
