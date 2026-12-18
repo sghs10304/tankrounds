@@ -455,19 +455,19 @@ function drawTankFx(cos, color) {
 const RAINBOW = ['#ff1744', '#ff9100', '#ffea00', '#00e676', '#00b0ff', '#7c4dff', '#f50057'];
 
 // 기본 연기가 아닌 궤적을 그렸으면 true
-function customTrail(s) {
+function customTrail(s, emit = P) {
   const kind = s.owner.cos && s.owner.cos.trail;
   if (!kind || kind === 'smoke' || s.isLava) return false;
   const x = s.x + fxRand(-2, 2), y = s.y + fxRand(-2, 2);
   if (kind === 'rainbow') {
     const color = RAINBOW[Math.floor(s.age * 14) % RAINBOW.length];
-    P(x, y, 0, 0, { life: 0.8, size: s.r * 1.25, grow: 2, color, grav: 0, kind: 'smoke', drag: 0.8 });
+    emit(x, y, 0, 0, { life: 0.8, size: s.r * 1.25, grow: 2, color, grav: 0, kind: 'smoke', drag: 0.8 });
   } else if (kind === 'bubble') {
-    P(x, y, fxRand(-25, 25), fxRand(-30, 10), { life: fxRand(0.6, 1.1), size: fxRand(2, 4.5), grow: 3, color: Math.random() < 0.5 ? '#b3e5fc' : '#e1f5fe', grav: -0.08, kind: 'smoke', drag: 0.7 });
+    emit(x, y, fxRand(-25, 25), fxRand(-30, 10), { life: fxRand(0.6, 1.1), size: fxRand(2, 4.5), grow: 3, color: Math.random() < 0.5 ? '#b3e5fc' : '#e1f5fe', grav: -0.08, kind: 'smoke', drag: 0.7 });
   } else if (kind === 'stardust') {
-    P(x, y, fxRand(-70, 70), fxRand(-70, 70), { life: fxRand(0.4, 0.8), size: fxRand(2, 3.6), color: Math.random() < 0.5 ? '#fff59d' : '#ffffff', grav: 0.1, kind: 'spark' });
+    emit(x, y, fxRand(-70, 70), fxRand(-70, 70), { life: fxRand(0.4, 0.8), size: fxRand(2, 3.6), color: Math.random() < 0.5 ? '#fff59d' : '#ffffff', grav: 0.1, kind: 'spark' });
   } else {
-    P(x, y, fxRand(-40, 40), fxRand(-60, 5), { life: fxRand(0.3, 0.6), size: s.r * fxRand(0.8, 1.4), color: FIRE_COLORS[(Math.random() * FIRE_COLORS.length) | 0], grav: -0.05, kind: 'spark' });
+    emit(x, y, fxRand(-40, 40), fxRand(-60, 5), { life: fxRand(0.3, 0.6), size: s.r * fxRand(0.8, 1.4), color: FIRE_COLORS[(Math.random() * FIRE_COLORS.length) | 0], grav: -0.05, kind: 'spark' });
   }
   return true;
 }
@@ -563,6 +563,32 @@ function makeHangar() {
   return cv;
 }
 
+// 전투와 같은 입자 생성기와 그리기를 사용하되, 미리보기 입자는 전투에 섞이지 않는다.
+const previewCloud = [];
+let previewTime = -1, previewTrailId = '';
+function previewTrail(cos, time, at) {
+  if (cos.trail !== previewTrailId || time < previewTime) {
+    previewCloud.length = 0;
+    previewTime = -1;
+    previewTrailId = cos.trail;
+  }
+  for (let i = Math.max(0, Math.floor(previewTime / 0.022) + 1); i * 0.022 <= Math.min(time, 1.6); i++) {
+    const age = i * 0.022, point = at(age / 1.6);
+    const emit = (x, y, vx, vy, o) => previewCloud.push({ x, y, vx, vy, birth: age, max: o.life, ...o });
+    if (!customTrail({ ...point, age, r: 4, owner: { cos } }, emit)) {
+      emit(point.x, point.y, 0, -6, { life: 0.75, size: 4, grow: 10, color: '#bdbdbd', kind: 'smoke' });
+    }
+  }
+  previewTime = time;
+  const visible = [];
+  for (const p of previewCloud) {
+    const dt = time - p.birth;
+    if (dt >= p.max) continue;
+    visible.push({ ...p, life: p.max - dt, x: p.x + p.vx * dt, y: p.y + p.vy * dt + 140 * (p.grav || 0) * dt * dt, size: p.size + (p.grow || 0) * dt });
+  }
+  drawParticleList(visible);
+}
+
 function drawPreview() {
   const cv = el('pf-preview');
   if (!previewCtx) previewCtx = cv.getContext('2d');
@@ -575,6 +601,17 @@ function drawPreview() {
     ctx.scale(sc, sc);
     if (!hangarArt) hangarArt = makeHangar();
     ctx.drawImage(hangarArt, 0, 0, 360, 180);
+    if (document.body.classList.contains('xmas')) {
+      ctx.save();
+      ctx.scale(360 / W, 180 / H);
+      drawSnow(68, 0.9, 64, 610);
+      ctx.scale(1, 1.9);
+      drawStringLights();
+      ctx.restore();
+      drawXmasTree(39, 132, 81);
+      drawGift(20, 143, 23, 18, '#cc2946', '#ffda7e');
+      drawGift(48, 147, 19, 14, '#1b8774', '#fff0c1');
+    }
     const cur = { ...Profile };
     if (tryOn) cur[tryOn.type] = tryOn.key;
     const color = COSMETICS.color[cur.color].value || PLAYER_DEFS[0].color;
@@ -582,19 +619,9 @@ function drawPreview() {
     const firing = ['shell', 'trail', 'boom'].includes(tankTab);
     if (firing) {
       const T = G.time % 2.3, t = Math.min(1, T / 1.6), boomT = (T - 1.6) / 0.7;
-      const at = q => ({ x: 177 + q * 156, y: 72 + q * 40 - Math.sin(q * Math.PI) * 47 });
-      for (let i = 14; i >= 1; i--) {
-        const q = t - i * 0.028;
-        if (q < 0) continue;
-        const pt = at(q), fade = 1 - i / 16;
-        const kind = cur.trail;
-        const col = kind === 'rainbow' ? RAINBOW[i % RAINBOW.length] : kind === 'bubble' ? '#b3e5fc' : kind === 'stardust' ? '#fff59d' : kind === 'flame' ? FIRE_COLORS[i % FIRE_COLORS.length] : (TRAIL_PREVIEW[kind] || '#bdbdbd');
-        ctx.globalAlpha = fade; ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y + (kind === 'stardust' || kind === 'bubble' ? Math.sin(i * 2.3) * 5 : 0), kind === 'stardust' ? 2.6 : 3 + i * 0.22, 0, TAU);
-        if (kind === 'bubble') ctx.stroke(); else ctx.fill();
-      }
-      ctx.globalAlpha = 1; ctx.fillStyle = '#fff';
+      const muzzle = muzzlePos({ x: 112, y: 137, tilt: 0, stats: { tankScale: 1.65 } }, 26 * Math.PI / 180);
+      const at = q => ({ x: lerp(muzzle.x, 333, q), y: lerp(muzzle.y, 112, q) - q * (1 - q) * 141 });
+      previewTrail(cur, T, at);
       const head = at(t), shellItem = COSMETICS.shell[cur.shell];
       if (boomT < 0) {
         if (shellItem && cur.shell !== cosDefault('shell')) { ctx.save(); ctx.translate(head.x, head.y); ctx.rotate(G.time * 7); emojiAt(shellItem.icon, 0, 0, 20); ctx.restore(); }

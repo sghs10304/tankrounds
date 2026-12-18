@@ -1884,6 +1884,25 @@ function drawShell(s) {
 }
 
 // 배경과 날씨는 화면 기준, 나머지는 카메라를 적용한 월드 기준
+function drawParticleList(particles) {
+  for (const p of particles) {
+    const k = clamp(p.life / p.max, 0, 1);
+    if (p.kind === 'spark') {
+      ctx.globalAlpha = k; ctx.strokeStyle = p.color; ctx.lineWidth = p.size;
+      ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04); ctx.lineTo(p.x, p.y); ctx.stroke();
+    } else if (p.kind === 'smoke' || p.kind === 'dust') {
+      ctx.globalAlpha = k * 0.45; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
+    } else if (p.kind === 'emoji') {
+      ctx.globalAlpha = Math.min(1, k * 2); ctx.font = `${Math.round(p.size * 3)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(p.ch, p.x, p.y); ctx.textBaseline = 'alphabetic';
+    } else if (p.kind === 'debris') {
+      ctx.globalAlpha = Math.min(1, k * 2); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+    } else {
+      ctx.globalAlpha = k; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * k), 0, TAU); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
 function drawWorld() {
   ctx.drawImage(BG, 0, 0);
   if (G.biome === 'tundra') {
@@ -1955,22 +1974,7 @@ function drawWorld() {
   }
   ctx.globalCompositeOperation = 'source-over';
 
-  for (const p of G.particles) {
-    const k = clamp(p.life / p.max, 0, 1);
-    if (p.kind === 'spark') {
-      ctx.globalAlpha = k; ctx.strokeStyle = p.color; ctx.lineWidth = p.size;
-      ctx.beginPath(); ctx.moveTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04); ctx.lineTo(p.x, p.y); ctx.stroke();
-    } else if (p.kind === 'smoke' || p.kind === 'dust') {
-      ctx.globalAlpha = k * 0.45; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
-    } else if (p.kind === 'emoji') {
-      ctx.globalAlpha = Math.min(1, k * 2); ctx.font = `${Math.round(p.size * 3)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.fillText(p.ch, p.x, p.y); ctx.textBaseline = 'alphabetic';
-    } else if (p.kind === 'debris') {
-      ctx.globalAlpha = Math.min(1, k * 2); ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
-    } else {
-      ctx.globalAlpha = k; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (0.4 + 0.6 * k), 0, TAU); ctx.fill();
-    }
-  }
-  ctx.globalAlpha = 1;
+  drawParticleList(G.particles);
   ctx.textAlign = 'center'; ctx.font = `bold ${Math.round(24 * textBoost())}px ${FONT}`;
   for (const f of G.floaters) {
     ctx.globalAlpha = 1 - (f.t / f.life) ** 2; ctx.fillStyle = '#000'; ctx.fillText(f.text, f.x + 1, f.y + 1);

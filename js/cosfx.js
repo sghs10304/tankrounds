@@ -320,26 +320,26 @@ function drawPet(kind, side) {
 const TRAIL_PREVIEW = { heart: '#ff4081', snow: '#e1f5fe', sakura: '#ffc1d6', lightning: '#80d8ff', coin: '#ffd600', music: '#b388ff', confetti: '#ff9100', toxic: '#aeea00', pixel: '#00e676', galaxy: '#7c4dff', ember: '#ff9100', ink: '#455a64', leaf: '#8bc34a', skull: '#eceff1', shadow: '#4a148c' };
 const COS_CONFETTI = ['#ff1744', '#ffea00', '#00e676', '#00b0ff', '#d500f9', '#ff9100'];
 const _customTrail = customTrail;
-customTrail = function (s) {
+customTrail = function (s, emit = P) {
   const kind = s.owner.cos && s.owner.cos.trail;
-  if (!kind || !TRAIL_PREVIEW[kind] || s.isLava) return _customTrail(s);
+  if (!kind || !TRAIL_PREVIEW[kind] || s.isLava) return _customTrail(s, emit);
   const x = s.x + fxRand(-2, 2), y = s.y + fxRand(-2, 2);
-  const emo = (ch, n = 0.35) => { if (Math.random() < n) P(x, y, fxRand(-30, 30), fxRand(-40, 5), { life: fxRand(0.6, 1), size: fxRand(4, 6), kind: 'emoji', ch, grav: 0.15 }); };
+  const emo = (ch, n = 0.35) => { if (Math.random() < n) emit(x, y, fxRand(-30, 30), fxRand(-40, 5), { life: fxRand(0.6, 1), size: fxRand(4, 6), kind: 'emoji', ch, grav: 0.15 }); };
   if (kind === 'heart') emo('💖', 0.5);
-  else if (kind === 'snow') { emo('❄️', 0.4); P(x, y, fxRand(-20, 20), fxRand(-10, 25), { life: fxRand(0.5, 0.9), size: fxRand(1.6, 3), color: '#fff', grav: 0.1 }); }
+  else if (kind === 'snow') { emo('❄️', 0.4); emit(x, y, fxRand(-20, 20), fxRand(-10, 25), { life: fxRand(0.5, 0.9), size: fxRand(1.6, 3), color: '#fff', grav: 0.1 }); }
   else if (kind === 'sakura') emo('🌸', 0.5);
-  else if (kind === 'lightning') P(x, y, fxRand(-90, 90), fxRand(-90, 90), { life: fxRand(0.15, 0.3), size: fxRand(1.5, 2.6), color: Math.random() < 0.5 ? '#80d8ff' : '#fff', grav: 0, kind: 'spark' });
+  else if (kind === 'lightning') emit(x, y, fxRand(-90, 90), fxRand(-90, 90), { life: fxRand(0.15, 0.3), size: fxRand(1.5, 2.6), color: Math.random() < 0.5 ? '#80d8ff' : '#fff', grav: 0, kind: 'spark' });
   else if (kind === 'coin') emo('🪙', 0.4);
   else if (kind === 'music') emo(Math.random() < 0.5 ? '🎵' : '🎶', 0.4);
-  else if (kind === 'confetti') P(x, y, fxRand(-50, 50), fxRand(-60, 10), { life: fxRand(0.6, 1), size: fxRand(2.5, 4.5), color: COS_CONFETTI[(Math.random() * 6) | 0], grav: 0.4, kind: 'debris' });
-  else if (kind === 'toxic') P(x, y, fxRand(-15, 15), fxRand(-20, 0), { life: fxRand(0.7, 1.2), size: s.r * fxRand(1, 1.7), grow: 6, color: Math.random() < 0.5 ? '#aeea00' : '#76ff03', grav: -0.05, kind: 'smoke', drag: 0.8 });
-  else if (kind === 'pixel') P(x, y, 0, 0, { life: fxRand(0.4, 0.8), size: fxRand(3, 5), color: Math.random() < 0.5 ? '#00e676' : '#b9f6ca', grav: 0, kind: 'debris' });
-  else if (kind === 'galaxy') P(x, y, fxRand(-40, 40), fxRand(-40, 40), { life: fxRand(0.5, 1), size: fxRand(1.4, 3), color: ['#7c4dff', '#18ffff', '#ff80ab', '#fff'][(Math.random() * 4) | 0], grav: 0, kind: 'dot' });
-  else if (kind === 'ember') P(x, y, fxRand(-30, 30), fxRand(-70, -10), { life: fxRand(0.5, 1), size: fxRand(1.5, 3), color: Math.random() < 0.5 ? '#ff9100' : '#ffd740', grav: -0.1, kind: 'dot' });
-  else if (kind === 'ink') P(x, y, fxRand(-8, 8), fxRand(-8, 8), { life: fxRand(0.8, 1.3), size: s.r * fxRand(0.8, 1.4), grow: 3, color: '#263238', grav: 0.05, kind: 'smoke', drag: 0.8 });
+  else if (kind === 'confetti') emit(x, y, fxRand(-50, 50), fxRand(-60, 10), { life: fxRand(0.6, 1), size: fxRand(2.5, 4.5), color: COS_CONFETTI[(Math.random() * 6) | 0], grav: 0.4, kind: 'debris' });
+  else if (kind === 'toxic') emit(x, y, fxRand(-15, 15), fxRand(-20, 0), { life: fxRand(0.7, 1.2), size: s.r * fxRand(1, 1.7), grow: 6, color: Math.random() < 0.5 ? '#aeea00' : '#76ff03', grav: -0.05, kind: 'smoke', drag: 0.8 });
+  else if (kind === 'pixel') emit(x, y, 0, 0, { life: fxRand(0.4, 0.8), size: fxRand(3, 5), color: Math.random() < 0.5 ? '#00e676' : '#b9f6ca', grav: 0, kind: 'debris' });
+  else if (kind === 'galaxy') emit(x, y, fxRand(-40, 40), fxRand(-40, 40), { life: fxRand(0.5, 1), size: fxRand(1.4, 3), color: ['#7c4dff', '#18ffff', '#ff80ab', '#fff'][(Math.random() * 4) | 0], grav: 0, kind: 'dot' });
+  else if (kind === 'ember') emit(x, y, fxRand(-30, 30), fxRand(-70, -10), { life: fxRand(0.5, 1), size: fxRand(1.5, 3), color: Math.random() < 0.5 ? '#ff9100' : '#ffd740', grav: -0.1, kind: 'dot' });
+  else if (kind === 'ink') emit(x, y, fxRand(-8, 8), fxRand(-8, 8), { life: fxRand(0.8, 1.3), size: s.r * fxRand(0.8, 1.4), grow: 3, color: '#263238', grav: 0.05, kind: 'smoke', drag: 0.8 });
   else if (kind === 'leaf') emo(Math.random() < 0.5 ? '🍃' : '🍂', 0.4);
   else if (kind === 'skull') emo('💀', 0.3);
-  else if (kind === 'shadow') P(x, y, fxRand(-12, 12), fxRand(-12, 6), { life: fxRand(0.8, 1.2), size: s.r * fxRand(1.2, 2), grow: 6, color: '#311b92', grav: -0.04, kind: 'smoke', drag: 0.8 });
+  else if (kind === 'shadow') emit(x, y, fxRand(-12, 12), fxRand(-12, 6), { life: fxRand(0.8, 1.2), size: s.r * fxRand(1.2, 2), grow: 6, color: '#311b92', grav: -0.04, kind: 'smoke', drag: 0.8 });
   return true;
 };
 
