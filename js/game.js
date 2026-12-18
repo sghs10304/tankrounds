@@ -216,6 +216,7 @@ function startMatch(mode = '1v1') {
 }
 
 function startRound() {
+  G.koWait = 0;
   G.round++; G.turnCount = 0; G.wind = 0; G.disaster = null;
   for (const p of players) p.rerolls = startRerolls(p); // 다시 뽑기는 매 라운드 초기화
   if (Net.active && !Net.isHost) return;
@@ -1260,6 +1261,9 @@ function finishResolve() {
 }
 
 function endRound() {
+  // 방장과 참가자 모두 결과 화면에서 추가 공격이 발생하지 않게 한다.
+  G.pending.length = G.shells.length = G.fields.length = G.events.length = 0;
+  for (const barrel of G.barrels) barrel.fuse = 0;
   G.resultT = 0; G.banner = null; G.ghost = false;
   const alivePlayers = players.filter(p => p.alive);
 
@@ -1355,7 +1359,8 @@ function pickCard(i, fromRemote = false) {
   setState('cardPicked');
 }
 
-function update(raw) {
+const KO_GRACE = 2;
+function update(raw, elapsed = raw) {
   updateFxLoad();
   if (typeof DevGuard !== 'undefined' && DevGuard.locked) return; // 개발자 도구 감지 중에는 게임 정지
   if (G.challenge) challengeTick();
@@ -1371,6 +1376,14 @@ function update(raw) {
     players[G.turn].charging = false;
     G.resolveT = 0; G.settleT = 0;
     setState('resolving');
+  }
+  // 슬로모션과 프레임 보정에 관계없이 마지막 격파 후 최대 2초만 기다린다.
+  if (G.state === 'resolving' && checkRoundOver()) {
+    G.koWait += elapsed;
+    if (G.koWait > KO_GRACE + 1e-9 && (!Net.active || Net.isHost)) {
+      finishResolve();
+      return;
+    }
   }
   if (G.state === 'aiming') updateActivePlayer(dt);
   updateWindStreaks(dt);
@@ -1410,7 +1423,8 @@ function update(raw) {
       for (let i = 0; i < n; i++) updateShells(h);
       const busy = G.pending.length || G.shells.length || G.fields.length || G.barrels.some(b => b.fuse > 0) || !tanksSettled();
       G.settleT = busy ? 0 : G.settleT + dt;
-      if (G.settleT > 0.7 || G.resolveT > 16) finishResolve();
+      const ended = checkRoundOver();
+      if (ended ? !busy || G.koWait >= KO_GRACE - 1e-9 : G.settleT > 0.7 || G.resolveT > 16) finishResolve();
       break;
     }
     case 'roundEnd':
@@ -2501,9 +2515,11 @@ initTouchUI();
 let last = performance.now();
 function frame(now) {
   // 첫 프레임은 시간이 음수가 될 수 있어서 0 아래로 내려가지 않게 함
-  const raw = clamp((now - last) / 1000, 0, 0.05); last = now;
+  const elapsed = Math.max(0, (now - last) / 1000);
+  const raw = Math.min(elapsed, 0.05);
+  last = now;
   G.time += raw;
-  update(raw);
+  update(raw, elapsed);
   draw();
   updateTouchUI();
   requestAnimationFrame(frame);

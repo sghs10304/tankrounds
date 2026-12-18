@@ -458,9 +458,6 @@ const Net = {
       }
       case 'roundEndSync': {
         this.remoteTarget = null;
-        G.pending.length = 0;
-        G.shells.length = 0;
-        G.fields.length = 0;
         if (msg.states) syncAuthoritativeState(msg.states);
         if (G.state !== 'roundEnd' && G.state !== 'cards' && G.state !== 'matchOver') {
           endRound();
