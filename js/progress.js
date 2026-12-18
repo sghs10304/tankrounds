@@ -209,9 +209,12 @@ const TITLES = {
   top_longest: { name: '🎯 신의 저격수', desc: '최장거리 명중 랭킹 1위에게 주어지는 칭호', goal: 1, val: () => 0, award: true },
   top_combo: { name: '💥 연쇄의 제왕', desc: '최대 콤보 랭킹 1위에게 주어지는 칭호', goal: 1, val: () => 0, award: true }
 };
+for (const r of WINTER_REWARDS) {
+  if (r.title) TITLES[r.title] = { name: r.name, desc: '크리스마스 패스', passLevel: r.level, goal: r.level, val: () => passLevel() };
+}
 const AWARD_IDS = Object.keys(TITLES).filter(id => TITLES[id].award);
 const titleGoal = t => typeof t.goal === 'function' ? t.goal() : t.goal;
-const titleUnlocked = id => !!TITLES[id] && (TITLES[id].award ? (Profile.awards || []).includes(id) : Profile.dev || (!TITLES[id].devOnly && TITLES[id].val() >= titleGoal(TITLES[id])));
+const titleUnlocked = id => TITLES[id]?.passLevel ? passLevel() >= TITLES[id].passLevel : !!TITLES[id] && (TITLES[id].award ? (Profile.awards || []).includes(id) : Profile.dev || (!TITLES[id].devOnly && TITLES[id].val() >= titleGoal(TITLES[id])));
 function myTitleText() {
   if (godOn() && Profile.god.customTitle) return Profile.god.customTitle;
   return TITLES[Profile.title] ? TITLES[Profile.title].name : '';
@@ -418,15 +421,16 @@ function finishMatch(won) {
   const money = Math.round((10 + MStat.roundsWon * 5 + (won ? 30 : 0)) * (mk === 'online' || mk === 'hard' ? 1.5 : mk === 'local' ? 0.5 : 1));
   Profile.money = Math.min(99999999, Profile.money + money);
   const fromXp = Profile.xp;
+  const winter = advancePass((mk === 'local' ? 50 : 75) + (won ? 25 : 0) + (mis.pass || 0), G.challenge);
   Profile.xp += gain + mis.xp;
   const after = levelInfo(Profile.xp).level;
   announceTitles(hadTitles);
   saveProfile();
-  const unlocks = [];
+  const unlocks = winter.notes;
   for (const c of Object.values(CORES)) if (c.lv > before && c.lv <= after) unlocks.push(`새 코어: ${c.icon} ${c.name}`);
   unlocks.push(...mis.notes);
   if (rankOf(after) !== rankOf(before)) unlocks.push(`새 계급: ${rankOf(after).name}`);
-  XpResult = { rows, label, mul, god, ev, money, gain: gain + mis.xp, fromXp, before, after, unlocks, upload: '', at: null };
+  XpResult = { rows, label, mul, god, ev, money: money + winter.money, gain: gain + mis.xp + winter.xp, fromXp, before, after, unlocks, upload: '', at: null };
   const me = players[myPlayerId()];
   if (me && me.prog) me.prog.level = after;
   reportMatch(won, MStat, XpResult);
@@ -439,7 +443,7 @@ function drawXpPanel() {
   if (!x || G.stateT < 0.8) return;
   if (x.at === null || G.time < x.at) x.at = G.time;
   const t = G.time - x.at, k = clamp(t / 0.35, 0, 1);
-  const px = 24 - (1 - k) * 420, py = 24, pw = 372, ph = 226 + x.rows.length * 27 + x.unlocks.length * 28 + (x.ev ? 30 : 0) + (x.upload ? 30 : 0);
+  const px = 24 - (1 - k) * 420, py = 24, pw = 372, ph = 244 + x.rows.length * 27 + x.unlocks.length * 28 + (x.ev ? 30 : 0) + (x.upload ? 30 : 0);
   ctx.save();
   ctx.fillStyle = 'rgba(14,16,46,0.95)'; rr(px, py, pw, ph, 20); ctx.fill();
   ctx.strokeStyle = '#80deea'; ctx.lineWidth = 2.5; ctx.stroke();
@@ -472,8 +476,10 @@ function drawXpPanel() {
   if (fill >= 1 && x.after > x.before) {
     ctx.textAlign = 'center'; ctx.font = `900 22px ${FONT}`; ctx.fillStyle = `hsl(${(G.time * 220) % 360},100%,72%)`;
     ctx.fillText(`🎉 LEVEL UP!  Lv.${x.before} → ${x.after}`, px + pw / 2, y0 + 118);
-    ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = '#fff59d';
-    x.unlocks.forEach((u, i) => ctx.fillText(`🎁 ${u}`, px + pw / 2, y0 + 144 + i * 28));
+  }
+  if (fill >= 1) {
+    ctx.textAlign = 'center'; ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = '#fff59d';
+    x.unlocks.forEach((u, i) => ctx.fillText(u, px + pw / 2, y0 + 144 + i * 28, pw - 24));
   }
   ctx.restore();
 }
@@ -501,6 +507,7 @@ function receiveLoadout(msg) {
 }
 function applyLoadout(p, prof) {
   if (!prof) { p.prog = null; p.favs = []; p.pid = ''; p.sum = null; return; }
+  p.unlockedCards = prof.unlockedCards || [];
   p.pid = prof.pid; p.sum = prof.sum;
   p.prog = { level: prof.lv, titleText: prof.titleText };
   p.favs = prof.favs; p.favW = prof.favW; p.core = prof.core;

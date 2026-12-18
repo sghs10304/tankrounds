@@ -17,7 +17,7 @@ const RARITY_LIST = {
   common: ['bouncer', 'giant', 'heavy', 'bee', 'firework', 'banana', 'chicken', 'snowball', 'linebomb', 'popcorn'],
   rare: ['cluster', 'poison', 'armor', 'knockback', 'meteor', 'sawblade', 'chainbomb', 'echo', 'carpet', 'tesla', 'pinball', 'sticker', 'hallabong', 'smoke'],
   epic: ['airstrike', 'homing', 'burst', 'blackhole', 'glass', 'leech', 'phoenix', 'volcano', 'lightning', 'buckshot', 'jackpot', 'mirror', 'hammer', 'train', 'reaper', 'pineapple', 'supernova', 'crescendo', 'laserwire', 'prism', 'timestop', 'spiral', 'thief', 'bounty', 'gamble'],
-  legend: ['nuke', 'satellite', 'dragon', 'angel', 'starfall', 'whale', 'excalibur', 'titan', 'jets', 'thor', 'eruption', 'missiles', 'finale', 'tiger', 'shark', 'circle8', 'kibeam', 'kraken', 'trident', 'eclipse', 'trex']
+  legend: ['nuke', 'satellite', 'dragon', 'angel', 'starfall', 'whale', 'excalibur', 'titan', 'jets', 'thor', 'eruption', 'missiles', 'finale', 'tiger', 'shark', 'circle8', 'kibeam', 'kraken', 'trident', 'eclipse', 'trex', 'santa']
 };
 // 원격 설정으로 카드를 꺼도 원래 등급을 알 수 있게 전체 목록을 따로 보관
 const FULL_RARITY = Object.fromEntries(Object.entries(RARITY_LIST).map(([k, list]) => [k, list.slice()]));
@@ -53,9 +53,16 @@ const devHpMul = p => { const g = devTools(p); return g ? g.hpMul : 1; };
 function applyDevStart() {
   const p = players[0], g = devTools(p);
   if (!g || !g.startCards.length) return;
-  p.cards = g.startCards.slice();
+  p.cards = g.startCards.filter(id => cardEligible(id, p));
   p.stats = buildStats(p);
 }
+// 해금 카드는 전체 도감에 유지하고, 실제로 카드를 받을 사람의 추첨에서만 거른다.
+function cardEligible(id, p) {
+  if (!CARD_DEFS[id]?.passLevel) return true;
+  if (!p || G.challenge || isAi(p)) return false;
+  return Net.active ? p.unlockedCards?.includes(id) === true : p.id === 0 && passLevel() >= CARD_DEFS[id].passLevel;
+}
+
 function rollCard(exclude, boost = false, allowLegend = false, owned = {}, player = null) {
   const favs = player ? favsOf(player) : [];
   const entries = Object.keys(RARITY)
@@ -67,8 +74,8 @@ function rollCard(exclude, boost = false, allowLegend = false, owned = {}, playe
     if (roll < weight) { tier = k; break; }
     roll -= weight;
   }
-  let list = RARITY_LIST[tier].filter(id => !exclude.includes(id));
-  if (!list.length) list = CARD_POOL.filter(id => !exclude.includes(id) && rarityOf(id) !== 'legend' && rarityOf(id) !== 'mythic');
+  let list = RARITY_LIST[tier].filter(id => cardEligible(id, player) && !exclude.includes(id));
+  if (!list.length) list = CARD_POOL.filter(id => cardEligible(id, player) && !exclude.includes(id) && rarityOf(id) !== 'legend' && rarityOf(id) !== 'mythic');
   const weights = list.map(id => {
     const base = owned[id] ? OWNED_WEIGHT[rarityOf(id)] : 1;
     return (favs.includes(id) ? Math.max(base * 1.15, player.favW || FAV_WEIGHT) : base) * devMul(player, id);
@@ -88,7 +95,7 @@ function devPoolChoices(p, boost, dr, maxed) {
   const count = boost ? 4 : 3, choices = [], have = countCards(p);
   const pool = ['common', 'rare', 'epic', 'legend'].flatMap(k => RARITY_LIST[k].map(id => [id, (boost ? COMEBACK_WEIGHTS[k] : (dr.tier[k] != null && k !== 'legend' ? dr.tier[k] : RARITY[k].weight)) / RARITY_LIST[k].length]));
   while (choices.length < count) {
-    const list = pool.filter(([id]) => !choices.includes(id) && !maxed.includes(id));
+    const list = pool.filter(([id]) => cardEligible(id, p) && !choices.includes(id) && !maxed.includes(id));
     if (!list.length) break;
     const w = list.map(([id, base]) => base * (have[id] ? OWNED_WEIGHT[rarityOf(id)] : 1) * devMul(p, id));
     if (!w.some(x => x > 0)) w.fill(1);
@@ -124,13 +131,13 @@ function drawChoices(p, boost = false) {
   }
   if (G.exp && G.expPack) { // 원정 모드: 특정 등급 카드 팩 (해당 등급에서만 뽑음)
     const k = G.expPack; G.expPack = null;
-    const pool = RARITY_LIST[k].filter(id => id !== 'thief' && !maxed.includes(id) && !disabledCards.includes(id));
+    const pool = RARITY_LIST[k].filter(id => cardEligible(id, p) && id !== 'thief' && !maxed.includes(id) && !disabledCards.includes(id));
     const picks = [];
     while (picks.length < count && pool.length) picks.push(pool.splice((RNG.next() * pool.length) | 0, 1)[0]);
     if (picks.length) return { choices: picks, deal: null };
   }
   if (G.adminNext && G.adminNext.length && godOn() && !Net.active) { // 관리자 패널: 다음 선택창 지정
-    const fixed = G.adminNext.filter(id => CARD_DEFS[id]).slice(0, count);
+    const fixed = G.adminNext.filter(id => CARD_DEFS[id] && cardEligible(id, p)).slice(0, count);
     while (fixed.length < count) fixed.push(rollCard([...fixed, ...maxed], boost, false, countCards(p), p));
     if (!G.adminKeep) G.adminNext = null;
     return { choices: fixed, deal: null };
@@ -147,7 +154,7 @@ function drawChoices(p, boost = false) {
       if (rarityOf(id) === 'common' && pool.length && RNG.next() < 0.5) choices[i] = pickFav(pool, p);
     });
   }
-  const legends = () => RARITY_LIST.legend.filter(id => !choices.includes(id) && !maxed.includes(id));
+  const legends = () => RARITY_LIST.legend.filter(id => cardEligible(id, p) && !choices.includes(id) && !maxed.includes(id));
   if (RNG.next() < legendChance(p) && legends().length) {
     const pool = legends();
     choices[(RNG.next() * count) | 0] = pickFav(pool, p);
@@ -167,7 +174,7 @@ function drawChoices(p, boost = false) {
   }
   // 처음 얻은 전설은 다시 나올 확률이 +10%p 높아 2성 찍기 쉬움
   if (!hasLegend()) {
-    const have = countCards(p), again = RARITY_LIST.legend.filter(id => have[id] === 1 && !choices.includes(id));
+    const have = countCards(p), again = RARITY_LIST.legend.filter(id => cardEligible(id, p) && have[id] === 1 && !choices.includes(id));
     if (again.length && RNG.next() < LEGEND_AGAIN_BONUS) {
       choices[(RNG.next() * count) | 0] = again[(RNG.next() * again.length) | 0];
     }

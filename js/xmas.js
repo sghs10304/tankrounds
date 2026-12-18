@@ -148,3 +148,134 @@ function drawXmasBack() {
   drawGift(1148, g + 6, 30, 24, '#1565c0', '#fff');
   drawGift(1246, g + 4, 36, 28, '#2e7d32', '#ff5252');
 }
+
+const PASS_CHIP = { x: 22, y: 117, w: 330, h: 61 };
+const winterDialog = el('winter');
+const winterNotice = 'tankrounds.christmas2026.seen';
+let winterSelection = 1;
+let winterIntroPending = true;
+try { winterIntroPending = !localStorage.getItem(winterNotice); } catch {}
+
+function drawPassChip() {
+  const { x, y, w, h } = PASS_CHIP;
+  ctx.save();
+  const g = ctx.createLinearGradient(x,y,x+w,y+h);
+  g.addColorStop(0,'#a82242'); g.addColorStop(1,'#331835');
+  ctx.fillStyle=g; rr(x,y,w,h,15); ctx.fill();
+  ctx.strokeStyle='#ffce72'; ctx.lineWidth=2; ctx.stroke();
+  drawGift(x+34,y+47,31,29,'#169573','#ffdd6f');
+  ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font=`900 21px ${FONT}`;
+  ctx.fillText('크리스마스 패스',x+65,y+29);
+  ctx.fillStyle='#ffdb7b';ctx.font=`900 18px ${FONT}`;
+  ctx.fillText(`Lv.${passLevel()}  ▶`,x+242,y+29);
+  ctx.fillStyle='#190c22';rr(x+65,y+39,244,8,4);ctx.fill();
+  const frac = passLevel() === 30 ? 1 : (Profile.winterXP % PASS_STEP) / PASS_STEP;
+  if (frac) { ctx.fillStyle='#6ff5be';rr(x+65,y+39,244*frac,8,4);ctx.fill(); }
+  ctx.restore();
+  if (winterIntroPending && !Net.active && !hubOpen() && !profileOpen() && !tankOpen()) {
+    winterIntroPending = false;
+    openPass(true);
+  }
+}
+
+function winterScene(t) {
+  const main = ctx;
+  ctx = el('winter-art').getContext('2d');
+  ctx.save();
+  try {
+    const sky = ctx.createLinearGradient(0,0,0,340);
+    sky.addColorStop(0,'#071941'); sky.addColorStop(0.68,'#1f548f'); sky.addColorStop(1,'#9be2da');
+    ctx.fillStyle=sky;ctx.fillRect(0,0,1000,340);
+    const glow = ctx.createRadialGradient(745,145,65,745,145,270);
+    glow.addColorStop(0,'#a8fff984');glow.addColorStop(1,'#238be500');
+    ctx.fillStyle=glow;ctx.fillRect(460,0,540,340);
+    dot(745,143,100,'#fff3c4');
+    for (let i=0;i<100;i++) dot(hash01(i*31)*1000, hash01(i+44)*250, 0.5+i%3*0.55, '#dbf6ff');
+    for (let i=0;i<45;i++) {
+      const x=i*24, y=290+21*Math.sin(i*0.24), h=35+hash01(i)*75;
+      poly([x-35,340,x,y-h,x+35,340],'#103460');
+    }
+    for (let i=0;i<3;i++) {
+      ctx.fillStyle=['#81bde6','#c0e8fd','#f3fcff'][i];
+      ctx.beginPath();ctx.moveTo(0,340);
+      for (let x=0;x<=1000;x+=10) ctx.lineTo(x,279+i*22+Math.sin(x/113+i*2)*17);
+      ctx.lineTo(1000,340);ctx.fill();
+    }
+    drawXmasTree(933,323,154);drawXmasTree(855,321,92);
+    drawGift(891,325,46,43,'#d12142','#ffce57');
+    drawGift(955,331,55,38,'#147e6e','#ffefae');
+    drawGift(597,300+Math.sin(t*3)*10,39,33,'#cf1d42','#ffda63');
+    ctx.save();ctx.translate(660+Math.sin(t*1.3)*22,195+Math.sin(t*2.5)*10);ctx.rotate(-0.19);
+    const scale = matchMedia('(max-height:490px) and (min-width:651px)').matches ? 0.76 : 1.16;
+    ctx.scale(scale,scale);drawSleigh(t);ctx.restore();
+    drawStringLights();
+    for(let i=0;i<85;i++){
+      const y=(hash01(i+8)*370+t*(15+i%22))%370-10;
+      dot(hash01(i*9)*1000+Math.sin(i+t)*8,y,1+i%3,'#ffffffad');
+    }
+  } finally { ctx.restore();ctx=main; }
+}
+
+function passDetails(r) {
+  if (r.card) return '전설 · 산타 클로스 — 루돌프 썰매가 착탄점에 선물 폭탄 16~28개를 던져요.';
+  if (r.title) return '전용 칭호 「'+r.name+'」 · 내 프로필에서 장착';
+  if (r.type) return '전용 '+COS_NAMES[r.type]+' 「'+r.name+'」 · 내 탱크에서 장착';
+  return r.name + (r.xp ? ' · 계정 레벨 경험치' : ' · 강화와 꾸미기에 사용하는 달러');
+}
+
+function passPageSize() { return matchMedia('(max-width:650px)').matches ? 3 : 5; }
+function renderPass() {
+  const level = passLevel(), size = passPageSize();
+  const start = Math.floor((winterSelection-1)/size)*size;
+  el('winter-jump').textContent = start + size === 30 ? '내 진도' : '🎅 최종 보상';
+  el('winter-level').textContent = `Lv.${level} / 30`;
+  el('winter-bar').value = level === 30 ? PASS_STEP : Profile.winterXP % PASS_STEP;
+  el('winter-num').textContent = level === 30 ? '모두 획득!' : el('winter-bar').value+' / 150';
+  el('winter-prev').disabled = start === 0;
+  el('winter-next').disabled = start+size >= 30;
+  el('winter-list').replaceChildren(...WINTER_REWARDS.slice(start,start+size).map(r=>{
+    const owned = r.level <= level;
+    const b = make('button', [owned?'earned':'',r.type||r.card||r.title?'special':'',r.level===winterSelection?'current':''].join(' '),null,
+      make('b','','Lv.'+r.level),make('i','',r.icon),make('span','',r.name),make('small','',owned?'✓ 획득':r.card?'전설 카드':r.title?'칭호':r.type?COS_NAMES[r.type]:'잠김'));
+    b.onclick = () => { winterSelection=r.level;renderPass();Sfx.cardMove(); };
+    return b;
+  }));
+  el('winter-detail').textContent = passDetails(WINTER_REWARDS[winterSelection-1]);
+  el('winter-tasks').textContent = '대전 완주 +75 (로컬 +50) · 승리 +25 · 원정 전투 승리 +25 (보스 +100)\n일일 미션 +150 · 주간 +450 · 오늘의 도전 첫 완주 +200'+(Profile.winterDay===kstDay()?' ✓':'');
+}
+function openPass(intro=false) {
+  releaseTouch();
+  winterDialog.classList.toggle('tracking',!intro);
+  el('winter-intro').hidden=!intro;el('winter-track').hidden=intro;
+  el('winter-tag').textContent=intro?'신규 배틀패스 등장!':'무료 시즌 패스';
+  el('winter-sub').textContent=intro?'30레벨 전부 무료 · 보상은 영구 소장':'레벨을 올리면 보상이 자동 지급돼요';
+  winterSelection=Math.min(30,passLevel()+1);
+  if(!intro) renderPass();
+  if(!winterDialog.open) {
+    winterDialog.showModal();
+    winterScene(0);
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(animateWinter);
+  }
+  winterDialog.scrollTop=0;
+  if (!intro) el('winter-jump').focus({preventScroll:true});
+}
+let lastWinterFrame = 0;
+function animateWinter(now) {
+  if(!winterDialog.open) return;
+  if(now-lastWinterFrame>=40) { winterScene(now/1000);lastWinterFrame=now; }
+  requestAnimationFrame(animateWinter);
+}
+function markWinterSeen() { try { localStorage.setItem(winterNotice,'1'); } catch {} }
+winterDialog.addEventListener('close',markWinterSeen);
+el('winter-go').onclick=()=>{markWinterSeen();openPass();};
+el('winter-close').onclick=()=>winterDialog.close();
+el('winter-jump').onclick=()=>{
+  const last = Math.floor((winterSelection-1)/passPageSize()) === 30/passPageSize()-1;
+  winterSelection = last ? Math.min(30, passLevel()+1) : 30;
+  renderPass();
+};
+el('winter-prev').onclick=()=>{winterSelection=Math.max(1,winterSelection-passPageSize());renderPass();};
+el('winter-next').onclick=()=>{winterSelection=Math.min(30,winterSelection+passPageSize());renderPass();};
+el('winter-missions').onclick=()=>{winterDialog.close();openHub('missions');};
+el('ms-pass').onclick=()=>{closeHub();openPass();};
+window.addEventListener('resize',()=>{if(winterDialog.open && !el('winter-track').hidden)renderPass();});

@@ -7,6 +7,7 @@
 /* ---------------------------- 1. 카드 3중첩 각성 ---------------------------- */
 const MAX_STACK = 3;
 const AWAKEN_NAMES = {
+  santa: '성야의 선물 폭격',
   cluster: '은하 확산탄', airstrike: '융단 폭격 사령부', homing: '추적의 신탄', poison: '역병의 근원', bouncer: '무한 탄성구',
   burst: '폭풍 연사포', blackhole: '사건의 지평선', giant: '타이탄 코어', glass: '다이아몬드 대포', leech: '혈월의 송곳니',
   phoenix: '영원의 불사조', volcano: '태양의 화염구', nuke: '종말의 태양', meteor: '혜성 군단', lightning: '천벌의 뇌신',
@@ -592,6 +593,7 @@ function menuClick(x, y) {
   }
   if (G.menuPage === 'codex' && codexClick(x, y)) return;
   if (godButtonAt(x, y)) { openGod(); return; }
+  if (!G.menuPage && inBox(PASS_CHIP, x, y)) { openPass(); return; }
   if (!G.menuPage && fxChipAt(x, y)) { cycleFx(); Sfx.cardMove(); return; }
   if (!G.menuPage && xmasChipAt(x, y)) { toggleXmas(); Sfx.cardMove(); return; }
   const tab = hubTabAt(x, y);
@@ -1019,6 +1021,7 @@ function drawTitle() {
 
   drawShowcase(TITLE_BTNS[G.menuSel]);
   drawTitleProfile();
+  drawPassChip();
   drawHubMenu();
   drawPresenceWidget();
   drawGodButton();

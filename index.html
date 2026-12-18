@@ -409,10 +409,93 @@
     #tank-modal .tk-grid{gap:6px;grid-template-columns:repeat(auto-fill,minmax(90px,1fr))}
     #tank-modal .tk-gridhead{padding:0}
   }
+  #winter{width:min(960px,95vw);max-width:95vw;max-height:94dvh;padding:0;overflow:auto;color:white;background:linear-gradient(155deg,#142953,#090e27 66%);border:2px solid #f8ce77;border-radius:22px;box-shadow:0 0 42px #489bf344;text-align:center;touch-action:pan-y}
+  #winter[open]{animation:winter-in .38s ease-out}
+  #winter::backdrop{background:#030619d9}
+  @keyframes winter-in{from{opacity:0;transform:translateY(28px) scale(.92)}}
+  #winter button,#ms-pass{font:inherit;font-weight:900;border:1px solid #57729a;background:#1a325b;color:white;border-radius:10px;cursor:pointer;padding:10px}
+  #winter button:hover:not(:disabled){filter:brightness(1.25)}
+  #winter button:disabled{opacity:.35;cursor:default}
+  #winter #winter-close{position:absolute;right:10px;top:10px;font:700 26px/1 sans-serif;width:40px;height:40px;padding:0;background:#071433c9;border-radius:50%}
+  .winter-sky{position:relative;overflow:hidden;border-bottom:2px solid #6faad4;background:linear-gradient(#061b48,#205992)}
+  #winter-art{width:100%;height:auto;aspect-ratio:1000/340;box-shadow:none;border-radius:0}
+  .winter-copy{position:absolute;top:23%;left:5%;text-align:left;text-shadow:0 3px 5px #0009;pointer-events:none}
+  #winter-tag{display:inline-block;color:#fff0be;background:#b42242;border:1px solid #ffb978;padding:5px 13px;border-radius:18px;font-size:clamp(12px,1.7vw,16px)}
+  #winter-name{font-size:clamp(21px,4.6vw,48px);letter-spacing:-.05em;margin:.24em 0;color:#fff5cf;font-weight:1000}
+  #winter-sub{margin:0;color:#ccfaff;font-size:clamp(12px,2vw,19px);font-weight:800}
+  #winter-intro{padding:2% 3% 3%;font-size:clamp(15px,2.4vw,22px);font-weight:bold;line-height:1.6}
+  #winter-intro p{margin:0 0 16px}
+  #winter strong,#winter-level{color:#ffdb74}
+  #winter #winter-go,#winter #winter-missions{color:#261828;background:linear-gradient(#ffeb91,#ffb333);border-color:#fff0a2;box-shadow:0 4px #b26125;padding:10px 28px}
+  #winter-track{padding:14px 20px 18px;font-size:16px}
+  .winter-line{display:flex;align-items:center;gap:12px}
+  #winter-tasks{white-space:pre-line}
+  #winter #winter-jump{padding:5px 8px;color:#ffe195;font-size:13px;border-color:#d9974d;background:#51283c}
+  #winter-bar{flex:1;min-width:0;accent-color:#59ebbb;height:16px}
+  #winter-list{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;flex:1;margin:18px 0 8px}
+  #winter-list button{display:flex;flex-direction:column;align-items:center;gap:7px;padding:9px 2px;background:linear-gradient(#274778,#122448);font-size:14px}
+  #winter-list button.special{background:linear-gradient(#8c3049,#361532);border-color:#eea552}
+  #winter-list button.current{outline:3px solid #ffda6b;outline-offset:2px}
+  #winter-list button small{font-size:12px;color:#cae1ff}
+  #winter-list button.earned small{color:#74ffd7}
+  #winter-list i{font:normal 36px/1.2 sans-serif}
+  #winter-detail{color:#ffdf96;min-height:1.4em;margin:7px 0 14px;font-weight:800}
+  .winter-bottom{justify-content:space-between;border-top:1px solid #344465;padding-top:12px;text-align:left;font-size:14px;color:#c9dcff;line-height:1.6}
+  #winter-missions{flex:none}
+  #winter.tracking .winter-sky{height:clamp(124px,26vh,235px)}
+  #winter.tracking #winter-art{position:absolute;top:50%;transform:translateY(-50%)}
+  #winter.tracking .winter-copy{top:12%}
+  @media(max-width:650px){
+    #winter-track{padding:12px 8px;font-size:13px}
+    .winter-line{gap:6px}
+    #winter-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+    #winter-list button{font-size:11px}
+    #winter button{padding:7px 4px}
+    .winter-copy{top:10%}
+    #winter .winter-bottom{font-size:12px}
+    #winter #winter-missions{padding:8px}
+    #winter #winter-close{width:31px;height:31px;font-size:20px;top:5px;right:5px}
+  }
+  @media(max-height:490px) and (min-width:651px){
+    #winter{width:min(820px,95vw)}
+    #winter .winter-sky,#winter.tracking .winter-sky{height:28vh}
+    #winter #winter-art{position:absolute;top:50%;transform:translateY(-50%)}
+    #winter .winter-copy{top:6%}
+    #winter-name{font-size:24px;margin:3px 0}
+    #winter-sub,#winter-tag{font-size:12px}
+    #winter-track{padding:6px 10px;font-size:13px}
+    #winter-list{margin:8px 0 4px}
+    #winter-list button{font-size:12px;gap:2px;padding:3px}
+    #winter-list i{font-size:24px}
+    #winter-detail{margin:4px}
+    .winter-bottom{font-size:12px;padding-top:4px}
+  }
+  @media(prefers-reduced-motion:reduce){#winter[open]{animation:none}}
 </style>
 </head>
 <body>
 <canvas id="game" width="1600" height="900" tabindex="0" aria-label="탱크 라운즈 게임 화면"></canvas>
+<dialog id="winter" aria-labelledby="winter-name">
+  <div class="winter-sky">
+    <canvas id="winter-art" width="1000" height="340" aria-hidden="true"></canvas>
+    <div class="winter-copy">
+      <b id="winter-tag"></b>
+      <h2 id="winter-name">크리스마스 패스</h2>
+      <p id="winter-sub"></p>
+    </div>
+  </div>
+  <button id="winter-close" aria-label="닫기">×</button>
+  <section id="winter-intro">
+    <p>전용 코스튬 5종과 칭호 3종을 모으고<br>30레벨에 전설 카드 <strong>산타 클로스</strong>를 해금하세요!</p>
+    <button id="winter-go">패스 바로가기　▶</button>
+  </section>
+  <section id="winter-track" hidden>
+    <div class="winter-line"><b id="winter-level"></b><progress id="winter-bar" max="150"></progress><span id="winter-num"></span><button id="winter-jump"></button></div>
+    <div class="winter-line"><button id="winter-prev" aria-label="이전 보상">◀</button><div id="winter-list"></div><button id="winter-next" aria-label="다음 보상">▶</button></div>
+    <p id="winter-detail" aria-live="polite"></p>
+    <div class="winter-line winter-bottom"><span id="winter-tasks"></span><button id="winter-missions">미션·도전 ▶</button></div>
+  </section>
+</dialog>
 <noscript>
   <div style="position:fixed;inset:0;overflow:auto;padding:24px;color:#fff;background:#080a1e">
     <h1>탱크 라운즈 (Tank Rounds)</h1>
@@ -623,6 +706,7 @@
       <small>닉네임·레벨·칭호·전적이 모두에게 공개돼요. 실명은 닉네임으로 쓰지 마세요.</small>
     </section>
     <section id="hub-missions" hidden>
+      <button id="ms-pass" class="btn"></button>
       <h3>📅 오늘의 미션 <small id="ms-day"></small></h3>
       <div id="ms-daily"></div>
       <h3>🗓️ 이번 주 미션</h3>
@@ -645,49 +729,50 @@
 </div>
 
 <!-- 기능별 모듈 스크립트 (순서 유지) -->
-<script src="js/core.js?v=103"></script>
-<script src="js/cards.js?v=103"></script>
-<script src="js/extras.js?v=103"></script>
-<script src="js/mobile.js?v=103"></script>
-<script src="js/fxlevel.js?v=103"></script>
-<script src="js/ai.js?v=103"></script>
-<script src="js/features.js?v=103"></script>
-<script src="js/camera.js?v=103"></script>
-<script src="js/legends.js?v=103"></script>
-<script src="js/newcards.js?v=103"></script>
-<script src="js/newcards2.js?v=103"></script>
-<script src="js/line.js?v=103"></script>
-<script src="js/mythic2.js?v=103"></script>
-<script src="js/chiptip.js?v=103"></script>
-<script src="js/anime.js?v=103"></script>
-<script src="js/creatures.js?v=103"></script>
-<script src="js/synergy2.js?v=103"></script>
-<script src="js/synergy3.js?v=103"></script>
-<script src="js/action.js?v=103"></script>
-<script src="js/stars.js?v=103"></script>
-<script src="js/easter.js?v=103"></script>
-<script src="js/match.js?v=103"></script>
-<script src="js/progress.js?v=103"></script>
-<script src="js/cosdata.js?v=103"></script>
-<script src="js/profile.js?v=103"></script>
-<script src="js/killcam.js?v=103"></script>
-<script src="js/cosfx.js?v=103"></script>
-<script src="js/exptheme.js?v=103"></script>
-<script src="js/exprealms.js?v=103"></script>
-<script src="js/expedition.js?v=103"></script>
-<script src="js/adminpanel.js?v=103"></script>
-<script src="js/god.js?v=103"></script>
-<script src="js/patchnotes.js?v=103"></script>
-<script src="js/guard.js?v=103"></script>
-<script src="js/online.js?v=103"></script>
-<script src="js/cloud.js?v=103"></script>
-<script src="js/missions.js?v=103"></script>
-<script src="js/hub.js?v=103"></script>
-<script src="js/network.js?v=103"></script>
-<script src="js/lobby.js?v=103"></script>
-<script src="js/presence.js?v=103"></script>
-<script src="js/invite.js?v=103"></script>
-<script src="js/xmas.js?v=103"></script>
-<script src="js/game.js?v=103"></script>
+<script src="js/core.js?v=104"></script>
+<script src="js/cards.js?v=104"></script>
+<script src="js/extras.js?v=104"></script>
+<script src="js/mobile.js?v=104"></script>
+<script src="js/fxlevel.js?v=104"></script>
+<script src="js/ai.js?v=104"></script>
+<script src="js/features.js?v=104"></script>
+<script src="js/camera.js?v=104"></script>
+<script src="js/legends.js?v=104"></script>
+<script src="js/newcards.js?v=104"></script>
+<script src="js/newcards2.js?v=104"></script>
+<script src="js/line.js?v=104"></script>
+<script src="js/mythic2.js?v=104"></script>
+<script src="js/chiptip.js?v=104"></script>
+<script src="js/christmas.js?v=104"></script>
+<script src="js/anime.js?v=104"></script>
+<script src="js/creatures.js?v=104"></script>
+<script src="js/synergy2.js?v=104"></script>
+<script src="js/synergy3.js?v=104"></script>
+<script src="js/action.js?v=104"></script>
+<script src="js/stars.js?v=104"></script>
+<script src="js/easter.js?v=104"></script>
+<script src="js/match.js?v=104"></script>
+<script src="js/progress.js?v=104"></script>
+<script src="js/cosdata.js?v=104"></script>
+<script src="js/profile.js?v=104"></script>
+<script src="js/killcam.js?v=104"></script>
+<script src="js/cosfx.js?v=104"></script>
+<script src="js/exptheme.js?v=104"></script>
+<script src="js/exprealms.js?v=104"></script>
+<script src="js/expedition.js?v=104"></script>
+<script src="js/adminpanel.js?v=104"></script>
+<script src="js/god.js?v=104"></script>
+<script src="js/patchnotes.js?v=104"></script>
+<script src="js/guard.js?v=104"></script>
+<script src="js/online.js?v=104"></script>
+<script src="js/cloud.js?v=104"></script>
+<script src="js/missions.js?v=104"></script>
+<script src="js/hub.js?v=104"></script>
+<script src="js/network.js?v=104"></script>
+<script src="js/lobby.js?v=104"></script>
+<script src="js/presence.js?v=104"></script>
+<script src="js/invite.js?v=104"></script>
+<script src="js/xmas.js?v=104"></script>
+<script src="js/game.js?v=104"></script>
 </body>
 </html>

@@ -40,24 +40,24 @@ function rollMissions() {
 
 // 매치가 끝날 때 한 번: 진행도를 올리고 새로 달성한 미션의 XP 를 돌려줌
 function missionsAfterMatch(won, stat) {
-  const none = { xp: 0, notes: [] };
+  const none = { xp: 0, pass: 0, notes: [] };
   if (matchMode() === 'local') return none;
   const m = rollMissions();
-  let xp = 0;
+  let xp = 0, pass = 0;
   const notes = [];
-  const apply = (keys, prog, paid, goalOf, reward, label) => {
+  const apply = (keys, prog, paid, goalOf, reward, passXP, label) => {
     for (const k of keys) {
       const d = MISSION_DEFS[k], v = d.get(stat, won);
       prog[k] = Math.min(99999, d.max ? Math.max(prog[k] || 0, v) : (prog[k] || 0) + v);
       if (prog[k] >= goalOf(d) && !paid.includes(k)) {
-        paid.push(k); xp += reward;
+        paid.push(k); xp += reward; pass += passXP;
         notes.push(`${label} 미션 완료: ${d.icon} ${d.text(goalOf(d))} +${reward}XP`);
       }
     }
   };
-  apply(dailyKeys(m.day), m.prog, m.paid, d => d.daily, DAILY_XP, '오늘의');
-  apply(weeklyKeys(m.week), m.wprog, m.wpaid, d => d.weekly, WEEKLY_XP, '주간');
-  return { xp, notes };
+  apply(dailyKeys(m.day), m.prog, m.paid, d => d.daily, DAILY_XP, 150, '오늘의');
+  apply(weeklyKeys(m.week), m.wprog, m.wpaid, d => d.weekly, WEEKLY_XP, 450, '주간');
+  return { xp, notes, pass };
 }
 
 /* ---------------------------- 오늘의 도전 ---------------------------- */
@@ -85,6 +85,7 @@ function missionRow(key, prog, paid, goal, reward) {
 let challengeRequest = 0;
 async function renderMissions() {
   const m = rollMissions();
+  el('ms-pass').textContent = `🎄 패스 Lv.${passLevel()} · 일일 +150 · 주간 +450 · 오늘의 도전 첫 완주 +200 ${Profile.winterDay === m.day ? '✓ 완료' : ''}`;
   el('ms-day').textContent = `(${m.day} · 매일 0시에 바뀜)`;
   el('ms-daily').replaceChildren(...dailyKeys(m.day).map(k => missionRow(k, m.prog, m.paid, MISSION_DEFS[k].daily, DAILY_XP)));
   el('ms-weekly').replaceChildren(...weeklyKeys(m.week).map(k => missionRow(k, m.wprog, m.wpaid, MISSION_DEFS[k].weekly, WEEKLY_XP)));

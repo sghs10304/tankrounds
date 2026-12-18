@@ -249,10 +249,10 @@ function expNext0() {
 } // 바퀴를 넘긴 뒤 (이미 다음 칸)
 
 /* ---------------------------- 적 덱 ---------------------------- */
-function expCardPool(rarityWeights, exclude) {
+function expCardPool(rarityWeights, exclude, recipient = null) {
   const list = [];
   for (const [k, w] of Object.entries(rarityWeights)) {
-    const ids = RARITY_LIST[k].filter(id => id !== 'thief' && !exclude.includes(id) && !disabledCards.includes(id));
+    const ids = RARITY_LIST[k].filter(id => cardEligible(id, recipient) && id !== 'thief' && !exclude.includes(id) && !disabledCards.includes(id));
     for (const id of ids) list.push([id, w / ids.length]);
   }
   return list;
@@ -415,6 +415,8 @@ function expRoundOver() {
     expFight(x.type);
     return;
   }
+  advancePass(x.type === 'boss' ? 100 : 25);
+  saveProfile();
   const rw = expReward(x.type, x.node, x.fork);
   x.hp = Math.min(1, left + rw.heal);
   const bonus = left >= 0.6 && x.type !== 'boss' ? 25 : 0; // 체력을 많이 남기고 이기면 보너스 코인
@@ -697,7 +699,7 @@ function expView(view) {
     if (!x.shop) {
       const me = players[0], maxed = maxedCards(me), w = { common: 40, rare: 35, epic: 20 + x.node, legend: 6 };
       const ids = [];
-      while (ids.length < 3) ids.push(expRoll(expCardPool(w, [...ids, ...maxed])));
+      while (ids.length < 3) ids.push(expRoll(expCardPool(w, [...ids, ...maxed], players[0])));
       x.shop = ids.map(id => ({ id, price: expPrice(EXP_PRICE[rarityOf(id)] || 50), sold: false }));
     }
     exSec(box, '카드 구매', '사면 바로 덱에 들어와요');

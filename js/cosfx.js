@@ -38,6 +38,11 @@ const vGrad = (x0, y0, x1, y1, stops) => { const g = ctx.createLinearGradient(x0
 
 /* ---------------------------- 머리 장식 (추가분) ---------------------------- */
 const HAT2 = {
+  hollycrown() {
+    polyP([-12,-31,-15,-46,-6,-39,0,-52,6,-39,15,-46,12,-31], '#f9be32', '#723728');
+    for (let i = -2; i <= 2; i++) circ(i*5,-33,3,i % 2 ? '#079167' : '#f32648','#fff9d5',0.7);
+    polyP(starPts(0,-50,6,3),'#fff9b5','#ffa216');
+  },
   tophat() { rr(-15, -34, 33, 4.5, 2); ctx.fillStyle = '#1c1c1c'; ctx.fill(); rr(-9, -53, 22, 20, 2); ctx.fillStyle = '#2a2a2e'; ctx.fill(); ctx.fillStyle = '#c62828'; ctx.fillRect(-9, -39, 22, 4.5); ctx.fillStyle = 'rgba(255,255,255,0.15)'; ctx.fillRect(-6, -51, 3, 16); },
   beanie() { ctx.fillStyle = '#ef5350'; ctx.beginPath(); ctx.ellipse(1, -30, 14, 12, 0, Math.PI, 0); ctx.fill(); rr(-14, -32, 30, 6, 3); ctx.fillStyle = '#b71c1c'; ctx.fill(); circ(1, -43, 4.5, '#fff', '#bbb'); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1; for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(1 + i * 4, -32); ctx.lineTo(1 + i * 3, -40); ctx.stroke(); } },
   chef() { for (const [x, y, r] of [[-6, -43, 7], [8, -43, 7], [1, -48, 8.5]]) circ(x, y, r, '#fff', '#cfd8dc'); rr(-9, -40, 21, 10, 2); ctx.fillStyle = '#fafafa'; ctx.fill(); ctx.strokeStyle = '#cfd8dc'; ctx.stroke(); },
@@ -118,7 +123,12 @@ function drawPaint(kind, base) {
   const t = G.time, X0 = -22, X1 = 24, Y0 = -32, Y1 = -8;
   ctx.save(); paintClip();
   const dark = shade(base, -0.45), light = shade(base, 0.5);
-  if (kind === 'stripe') { ctx.fillStyle = dark; ctx.globalAlpha = 0.55; for (let x = X0 + 2; x < X1; x += 7) ctx.fillRect(x, Y0, 3.2, 26); }
+  if (kind === 'peppermint') {
+    ctx.fillStyle = '#e6344a'; ctx.fillRect(-24,-34,50,30);
+    for (let i = -36; i <= 26; i += 12) polyP([i,-34,i+5,-34,i+18,-6,i+13,-6], '#fff4de');
+    ctx.fillStyle='#08694e'; ctx.fillRect(-24,-15,50,4);
+  }
+  else if (kind === 'stripe') { ctx.fillStyle = dark; ctx.globalAlpha = 0.55; for (let x = X0 + 2; x < X1; x += 7) ctx.fillRect(x, Y0, 3.2, 26); }
   else if (kind === 'racing') { ctx.fillStyle = '#fff'; ctx.fillRect(-4, Y0, 5, 26); ctx.fillStyle = '#d50000'; ctx.fillRect(2, Y0, 2.2, 26); ctx.fillRect(-6.2, Y0, 1.6, 26); }
   else if (kind === 'camo') { const cs = ['#4b5320', '#6b5b3a', '#2f3a1f', '#8a8a5a']; for (let i = 0; i < 18; i++) { ctx.fillStyle = cs[i % 4]; ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.ellipse(X0 + hsh(i) * 46, Y0 + hsh(i + 50) * 24, 4 + hsh(i + 9) * 5, 2.5 + hsh(i + 3) * 3, hsh(i) * 3, 0, TAU); ctx.fill(); } }
   else if (kind === 'checker') { ctx.globalAlpha = 0.6; for (let x = 0; x < 12; x++) for (let y = 0; y < 7; y++) if ((x + y) % 2) { ctx.fillStyle = '#111'; ctx.fillRect(X0 + x * 4, Y0 + y * 4, 4, 4); } }
@@ -298,6 +308,10 @@ const PET_ORBIT = new Set(['ufo', 'bee', 'butterfly', 'orb', 'bat', 'star', 'fai
 const PET_GLOW = { orb: '170,120,255', star: '255,230,120', fairy: '255,190,255', angel: '255,250,200', phoenix: '255,140,40', ghost: '200,230,255', ufo: '120,255,200' };
 function drawPet(kind, side) {
   if (!on(kind)) return;
+  if (kind === 'fawn') {
+    ctx.save(); ctx.translate(-side * 41, -13 + 2 * Math.sin(G.time * 5)); ctx.scale(side * 0.32, 0.32);
+    drawReindeer(G.time); ctx.restore(); return;
+  }
   const item = COSMETICS.pet[kind]; if (!item) return;
   const t = G.time;
   let x, y, flip = side;
@@ -317,7 +331,7 @@ function drawPet(kind, side) {
 }
 
 /* ---------------------------- 포탄 궤적 (추가분) ---------------------------- */
-const TRAIL_PREVIEW = { heart: '#ff4081', snow: '#e1f5fe', sakura: '#ffc1d6', lightning: '#80d8ff', coin: '#ffd600', music: '#b388ff', confetti: '#ff9100', toxic: '#aeea00', pixel: '#00e676', galaxy: '#7c4dff', ember: '#ff9100', ink: '#455a64', leaf: '#8bc34a', skull: '#eceff1', shadow: '#4a148c' };
+const TRAIL_PREVIEW = { yuletide: '#ffe558', heart: '#ff4081', snow: '#e1f5fe', sakura: '#ffc1d6', lightning: '#80d8ff', coin: '#ffd600', music: '#b388ff', confetti: '#ff9100', toxic: '#aeea00', pixel: '#00e676', galaxy: '#7c4dff', ember: '#ff9100', ink: '#455a64', leaf: '#8bc34a', skull: '#eceff1', shadow: '#4a148c' };
 const COS_CONFETTI = ['#ff1744', '#ffea00', '#00e676', '#00b0ff', '#d500f9', '#ff9100'];
 const _customTrail = customTrail;
 customTrail = function (s, emit = P) {
@@ -325,7 +339,8 @@ customTrail = function (s, emit = P) {
   if (!kind || !TRAIL_PREVIEW[kind] || s.isLava) return _customTrail(s, emit);
   const x = s.x + fxRand(-2, 2), y = s.y + fxRand(-2, 2);
   const emo = (ch, n = 0.35) => { if (Math.random() < n) emit(x, y, fxRand(-30, 30), fxRand(-40, 5), { life: fxRand(0.6, 1), size: fxRand(4, 6), kind: 'emoji', ch, grav: 0.15 }); };
-  if (kind === 'heart') emo('💖', 0.5);
+  if (kind === 'yuletide') emo(['🎄','⭐','🎁'][Math.floor(s.age * 15) % 3], 0.55);
+  else if (kind === 'heart') emo('💖', 0.5);
   else if (kind === 'snow') { emo('❄️', 0.4); emit(x, y, fxRand(-20, 20), fxRand(-10, 25), { life: fxRand(0.5, 0.9), size: fxRand(1.6, 3), color: '#fff', grav: 0.1 }); }
   else if (kind === 'sakura') emo('🌸', 0.5);
   else if (kind === 'lightning') emit(x, y, fxRand(-90, 90), fxRand(-90, 90), { life: fxRand(0.15, 0.3), size: fxRand(1.5, 2.6), color: Math.random() < 0.5 ? '#80d8ff' : '#fff', grav: 0, kind: 'spark' });

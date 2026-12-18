@@ -1032,7 +1032,7 @@ canvas.addEventListener('mousemove', e => {
   const hov = G.menuPage ? -1 : menuButtonAt(x, y);
   if (hov !== -1 && hov !== G.menuSel) { G.menuSel = hov; Sfx.cardMove(); }
   hoverTitleBtn = hov;
-  canvas.style.cursor = hov !== -1 || godButtonAt(x, y) || hubTabAt(x, y) || G.menuPage === 'codex' || (G.menuPage && y > 770) ? 'pointer' : 'default';
+  canvas.style.cursor = hov !== -1 || (!G.menuPage && inBox(PASS_CHIP, x, y)) || godButtonAt(x, y) || hubTabAt(x, y) || G.menuPage === 'codex' || (G.menuPage && y > 770) ? 'pointer' : 'default';
 });
 
 canvas.addEventListener('click', e => {
@@ -1069,6 +1069,7 @@ canvas.addEventListener('click', e => {
 });
 
 window.addEventListener('keydown', e => {
+  if (winterDialog.open) return;
   if (document.getElementById('p2p-modal').style.display === 'flex') return;
   if (typeof expOpen === 'function' && expOpen()) return;
   if (tankOpen()) { if (e.code === 'Escape') closeTank(); return; }
@@ -1082,6 +1083,7 @@ window.addEventListener('keydown', e => {
   if (!e.repeat && !was) onKeyDown(e.code);
 });
 window.addEventListener('keyup', e => {
+  if (winterDialog.open) return;
   if (document.getElementById('p2p-modal').style.display === 'flex' || profileOpen() || tankOpen() || godOpen() || hubOpen()) return;
   if (BLOCK_KEYS.has(e.code)) e.preventDefault();
   keys[e.code] = false;

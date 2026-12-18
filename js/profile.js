@@ -68,6 +68,9 @@ const COSMETICS = {
 };
 
 for (const [type, items] of Object.entries(COS_EXTRA)) COSMETICS[type] = Object.assign(COSMETICS[type] || {}, items);
+for (const reward of WINTER_REWARDS) {
+  if (reward.type) COSMETICS[reward.type][reward.id] = { name: reward.name, icon: reward.icon, passLevel: reward.level };
+}
 const COS_TYPES = COS_TABS.map(t => t[0]);
 const cosDefault = type => Object.keys(COSMETICS[type])[0];
 
@@ -123,9 +126,11 @@ function applyUpgrades(s, p) {
 }
 const upgRerolls = p => { const u = upgOf(p); return u && u.slot ? (u.slot >= 5 ? 2 : u.slot >= 2 ? 1 : 0) : 0; };
 
-const cosmeticUnlocked = (type, key, stats, owned = Profile.owned) => {
+const cosmeticUnlocked = (type, key, stats, owned = Profile.owned, level = passLevel(), dev = Profile.dev) => {
   const item = COSMETICS[type][key];
   if (!item) return false;
+  if (item.passLevel) return level >= item.passLevel;
+  if (dev) return true;
   if (item.price) return owned.includes(type + ':' + key);
   if (!item.need) return true;
   const a = ACHIEVEMENTS.find(x => x.id === item.need);
@@ -147,9 +152,13 @@ function cleanProfile(raw) {
   const money = Math.floor(Number(src.money));
   const ni = (v, max) => { const n = Math.floor(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(max, n) : 0; };
   const upg = cleanUpgrades(src.upg);
-  const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && (dev || cosmeticUnlocked(type, key, stats, owned)) ? key : fallback;
+  const winterXP = ni(src.winterXP, PASS_MAX);
+  const winterDay = /^\d{4}-\d{2}-\d{2}$/.test(src.winterDay) ? src.winterDay : '';
+  const progress = cleanProgress(src, dev);
+  if (TITLES[progress.title]?.passLevel > passLevel(winterXP)) progress.title = '';
+  const pick = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) && cosmeticUnlocked(type, key, stats, owned, passLevel(winterXP), dev) ? key : fallback;
   return {
-    ...cleanProgress(src, dev),
+    ...progress, winterXP, winterDay,
     nick: cleanNick(src.nick), stats, dev, owned, upg, expBest: ni(src.expBest, 9999), expClears: ni(src.expClears, 99999), expRuns: ni(src.expRuns, 99999), money: Number.isFinite(money) && money > 0 ? Math.min(money, 99999999) : 0,
     ...Object.fromEntries(COS_TYPES.map(t => [t, pick(t, src[t], cosDefault(t))]))
   };
@@ -232,6 +241,7 @@ function drawUnlockToast() {
 /* ---------------------------- 게임에 적용 ---------------------------- */
 const publicProfile = () => ({
   nick: Profile.nick, ...Object.fromEntries(COS_TYPES.map(t => [t, Profile[t]])),
+  unlockedCards: FULL_POOL.filter(id => CARD_DEFS[id].passLevel <= passLevel()),
   pid: Profile.pid, upg: cleanUpgrades(Profile.upg),
   sum: { played: Profile.stats.played, wins: Profile.stats.wins, kills: rec('kills'), longest: rec('longest'), combo: rec('bestCombo') },
   lv: myLevel(), titleText: myTitleText(), core: Profile.core, favs: Profile.favs.slice(), favW: godOn() ? Profile.god.favWeight : FAV_WEIGHT
@@ -243,6 +253,7 @@ function cleanPublic(raw) {
   const known = (type, key, fallback) => typeof key === 'string' && Object.hasOwn(COSMETICS[type], key) ? key : fallback;
   return {
     nick: cleanNick(src.nick), ...Object.fromEntries(COS_TYPES.map(t => [t, known(t, src[t], cosDefault(t))])),
+    unlockedCards: FULL_POOL.filter(id => CARD_DEFS[id].passLevel && Array.isArray(src.unlockedCards) && src.unlockedCards.includes(id)),
     upg: src.upg ? cleanUpgrades(src.upg) : null,
     lv: Math.floor(num(src.lv, 1, MAX_LEVEL, 1)), titleText: cleanTitle(src.titleText),
     core: typeof src.core === 'string' && Object.hasOwn(CORES, src.core) ? src.core : 'none',
@@ -677,14 +688,14 @@ function renderTank() {
   else {
     const tab = COS_TABS.find(t => t[0] === tankTab), keys = Object.keys(COSMETICS[tankTab]);
     el('tk-gtitle').textContent = tab ? tab[1] : '';
-    el('tk-gcount').textContent = `해금 ${keys.filter(k => Profile.dev || cosmeticUnlocked(tankTab, k, Profile.stats)).length} / ${keys.length}`;
+    el('tk-gcount').textContent = `해금 ${keys.filter(k => cosmeticUnlocked(tankTab, k, Profile.stats)).length} / ${keys.length}`;
   }
   const on = document.querySelector('.tk-tab.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   for (const type of Object.keys(COSMETICS)) {
     const box = el('pf-' + type);
     box.textContent = '';
     for (const [key, item] of Object.entries(COSMETICS[type])) {
-      const open = Profile.dev || cosmeticUnlocked(type, key, Profile.stats);
+      const open = cosmeticUnlocked(type, key, Profile.stats);
       const a = item.need ? ACHIEVEMENTS.find(x => x.id === item.need) : null;
       const b = document.createElement('button');
       b.type = 'button';
@@ -704,6 +715,7 @@ function renderTank() {
       const sub = document.createElement('small');
       const id = type + ':' + key;
       if (Profile[type] === key) sub.textContent = '✔ 장착 중';
+      else if (!open && item.passLevel) sub.textContent = `🎄 패스 Lv.${item.passLevel}`;
       else if (open) sub.textContent = '장착 가능';
       else if (!open && item.price) { b.classList.add('shop'); if (pendingBuy === id) b.classList.add('pend'); sub.textContent = `$${item.price}`; }
       else if (!open && a) {
@@ -714,6 +726,11 @@ function renderTank() {
       }
       if (!b.contains(sub)) b.appendChild(sub);
       b.addEventListener('click', () => {
+        if (!open && item.passLevel) {
+          pendingBuy = ''; tryOn = { type, key }; renderTank();
+          setTankStatus(`🎄 「${item.name}」 미리보기 · 크리스마스 패스 ${item.passLevel}레벨 보상`);
+          return;
+        }
         if (!open && item.price) {
           if (pendingBuy === id) {
             if (Profile.money < item.price) { setTankStatus(`💸 달러가 부족해요 (필요 $${item.price} · 보유 $${Profile.money})`); return; }
@@ -839,7 +856,7 @@ function tabLabel(b, label) { // '🎨 색상' → 위에 큰 이모지, 아래�
 for (const t of document.querySelectorAll('.tk-tab')) t.addEventListener('click', () => { tankTab = t.dataset.tab; pendingBuy = ''; tryOn = null; setTankStatus(''); Sfx.cardMove(); renderTank(); });
 el('tk-random').addEventListener('click', () => {
   for (const type of Object.keys(COSMETICS)) {
-    const ok = Object.keys(COSMETICS[type]).filter(k => Profile.dev || cosmeticUnlocked(type, k, Profile.stats));
+    const ok = Object.keys(COSMETICS[type]).filter(k => cosmeticUnlocked(type, k, Profile.stats));
     Profile[type] = ok[Math.floor(Math.random() * ok.length)];
   }
   saveProfile(); Sfx.cardMove(); renderTank();

@@ -37,7 +37,7 @@ function hookThief(ctx_, owner) {
   if (!e) return;
   const lv = owner.stats.thief, star = owner.stats.awakened.includes('thief');
   const have = countCards(owner);
-  const pool = [...new Set(e.cards)].filter(id => id !== 'thief' && (have[id] || 0) < MAX_STACK && (star || rarityOf(id) !== 'legend') && rarityOf(id) !== 'mythic' && !(e.loans || []).includes(id));
+  const pool = [...new Set(e.cards)].filter(id => cardEligible(id, owner) && id !== 'thief' && (have[id] || 0) < MAX_STACK && (star || rarityOf(id) !== 'legend') && rarityOf(id) !== 'mythic' && !(e.loans || []).includes(id));
   const got = [];
   for (let i = 0; i < lv && pool.length; i++) {
     const id = pool.splice((rand(0, pool.length)) | 0, 1)[0];
