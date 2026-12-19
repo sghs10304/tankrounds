@@ -530,8 +530,15 @@ function openTank() {
   setTankStatus('');
   renderTank();
   cancelAnimationFrame(previewRaf);
-  const loop = () => { if (!tankOpen()) return; drawPreview(); previewRaf = requestAnimationFrame(loop); };
-  loop();
+  let lastPreview = -Infinity;
+  const loop = now => {
+    if (!tankOpen()) return;
+    if (now-lastPreview >= [100, 65, 32, 16][fxLv]) {
+      drawPreview(); lastPreview = now;
+    }
+    previewRaf = requestAnimationFrame(loop);
+  };
+  loop(performance.now());
 }
 
 function closeTank() {
@@ -679,6 +686,10 @@ function renderTank() {
   const names = COS_NAMES;
   el('tk-money').textContent = `💵 $${Profile.money}`;
   el('tk-name').textContent = Profile.nick || 'P1';
+  const preview = el('pf-preview');
+  if (menuMotion() && tankOpen()) {
+    preview.animate([{opacity:.78,scale:'.985'},{opacity:1,scale:'1'}],{duration:180,easing:'ease-out'});
+  }
   const sum = el('tk-sum'); sum.textContent = '';
   for (const type of COS_TYPES) {
     const item = COSMETICS[type][Profile[type]];

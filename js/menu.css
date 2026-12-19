@@ -1,0 +1,84 @@
+/* 격납고와 시즌 창은 같은 프레임을 사용하고 콘텐츠 고유 색상은 유지한다. */
+body {
+  --menu-key:#62f4ff;
+  --menu-edge:linear-gradient(115deg,#00e5ff,#617cff 54%,#ce71ff);
+  --menu-action:linear-gradient(125deg,#52f5ff,#7da2ff);
+  --menu-light:#00e5ff35;
+  --menu-fill:linear-gradient(150deg,#10183c,#070a20 75%);
+}
+body.xmas {
+  --menu-key:#ffdc7d;
+  --menu-edge:linear-gradient(120deg,#ff5252,#69f0ae 35%,#ffd54f 55%,#69f0ae 75%,#ff5252);
+  --menu-action:linear-gradient(125deg,#ff776a,#ffce67);
+  --menu-light:#ff95663d;
+}
+body #clan,body #winter,body:not(.xmas) #tank-modal .pf-box {
+  border:2px solid transparent;border-radius:19px;
+  background:var(--menu-fill) padding-box,var(--menu-edge) border-box;
+  box-shadow:0 0 28px var(--menu-light),0 18px 68px #020313aa;
+}
+#clan header {background:linear-gradient(110deg,var(--menu-light),transparent 70%);border-color:#5469ac70}
+#clan header strong {font-style:italic;text-shadow:0 0 11px var(--menu-key)}
+#clan header strong::before,#clan h3,#winter-level,#winter-detail {color:var(--menu-key)}
+#clan .cl-row,#clan .cl-options {background:#080e28;border:1px solid #384681}
+#clan .cl-hero {background:radial-gradient(ellipse at center,var(--menu-light),transparent 68%),#080e28;border:1px solid #465990}
+#clan-nav button,#clan button:not(.danger,.gold,.selected,[style]),#clan input,#clan select {background:#090f2b;border-color:#405084}
+#clan-nav button.selected,#clan input:focus,#winter-list button.current {
+  color:white;border-color:var(--menu-key);box-shadow:inset 0 0 24px var(--menu-light),0 0 10px var(--menu-light);
+  outline:1px solid var(--menu-key);outline-offset:1px;
+}
+#clan button.gold,#winter #winter-go,#winter #winter-missions,#ms-pass {
+  background:var(--menu-action);border:1px solid var(--menu-key);color:#060b20;box-shadow:0 0 14px var(--menu-light)
+}
+#clan #clan-close,#winter #winter-close {border-radius:12px;border:1px solid #6471a9;background:#080e27;color:white;font:800 19px/1 system-ui;width:40px;min-height:40px;padding:0}
+#clan .cl-welcome {display:flex;align-items:center;gap:16px;padding:14px 18px;
+  background:linear-gradient(110deg,var(--menu-light),transparent 85%),repeating-linear-gradient(120deg,#fff0 0 14px,#ffffff05 14px 16px);
+  border-left:3px solid var(--menu-key);border-radius:4px 14px 14px 4px}
+#clan .cl-welcome p {margin-top:4px}
+#clan .cl-welcome .cl-badge {width:48px}
+body:not(.xmas) #winter-list button.special {background:linear-gradient(140deg,#403581,#1a1544);border-color:#a48bff}
+body:not(.xmas) #winter #winter-jump,body:not(.xmas) #winter-tag {background:#092655;border-color:#78ddff;color:#bdfcff}
+body:not(.xmas) #winter-name {color:white;text-shadow:0 0 15px #00cfff96,0 3px 5px #01041c}
+body:not(.xmas) #winter-bar {accent-color:#57edff}
+#winter-list button.current {outline-color:var(--menu-key)}
+body.xmas #clan header {padding-top:20px}
+body.xmas #clan header::after {top:2px}
+@keyframes menuOpen {from{opacity:.2;translate:0 14px;scale:.975}}
+@keyframes menuRise {from{opacity:.3;translate:0 8px}}
+@keyframes menuFill {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes menuSelect {from{scale:.94;filter:brightness(1.55)}}
+@keyframes menuStamp {from{opacity:.4;scale:1.12;rotate:-5deg}}
+@keyframes menuEquip {from{box-shadow:inset 0 0 30px var(--menu-light),0 0 12px var(--menu-key)}}
+@media(prefers-reduced-motion:no-preference) {
+  body:not([data-menu-fx="0"]) :is(.pf-box,.modal-box,#clan[open],#winter[open]) {animation:menuOpen .22s ease-out}
+  body:not([data-menu-fx="0"]) :is(.tk-grid.on,#clan-body>*,#hub-modal details[open]>ul,.rk-row,.ms-row,.ex-node,#winter-list.enter button) {
+    animation:menuRise .2s ease-out backwards;
+  }
+  body:not([data-menu-fx="0"]) :is(.rk-row,.ms-row,.ex-node,#winter-list.enter button):nth-child(2){animation-delay:35ms}
+  body:not([data-menu-fx="0"]) :is(.rk-row,.ms-row,.ex-node,#winter-list.enter button):nth-child(3){animation-delay:70ms}
+  body:not([data-menu-fx="0"]) :is(.rk-row,.ms-row,.ex-node,#winter-list.enter button):nth-child(n+4){animation-delay:100ms}
+  body:not([data-menu-fx="0"]) :is(.pf-xp i,.ms-bar i,#clan progress,#winter-bar){animation:menuFill .42s ease-out}
+  body:not([data-menu-fx="0"]) :is(.pf-chip.on,.ms-row.done em,#winter-list button.current i,.mode-btn.on){animation:menuSelect .21s ease-out}
+  body:not([data-menu-fx="0"]) #clan .cl-hero .cl-badge svg {animation:menuStamp .26s ease-out}
+  body:not([data-menu-fx="0"]) #tank-modal .tk-item.on {animation:menuEquip .32s ease-out}
+  body:not([data-menu-fx="0"]) :is(#winter,#clan,.pf-box,.modal-box) button {transition:translate .14s,box-shadow .16s,filter .16s,border-color .16s}
+  @media(hover:hover){
+    body:not([data-menu-fx="0"]) :is(#winter,#clan,.pf-box,.modal-box) button:enabled:hover {translate:0 -2px}
+  }
+  body:not([data-menu-fx="0"]) :is(#winter,#clan,.pf-box,.modal-box) button:enabled:active {translate:0 1px}
+}
+body[data-menu-fx="0"] #winter[open],body:is([data-menu-fx="0"],[data-menu-fx="1"]) :is(.pf-box,.modal-box,#clan header)::after,
+body:is([data-menu-fx="0"],[data-menu-fx="1"]) :is(#clan .cl-shine,.ex-node.now i,.ex-head h2){animation:none}
+body[data-menu-fx="0"] #exp-modal :is(.ex-box,.ex-pick,.ex-item){animation:none}
+.rk-row:nth-child(-n+3) b {color:var(--menu-key)}
+@media(max-height:540px) {
+  #clan .cl-save {position:static}
+  body.xmas #clan header {padding-top:12px}
+  #clan .cl-welcome {padding:7px 10px}
+  #clan .cl-welcome .cl-badge {width:36px}
+}
+@media(max-width:500px) {
+  #clan .cl-welcome {gap:8px;padding:9px}
+  #clan .cl-welcome .cl-badge {width:32px}
+  #clan .cl-row input {min-width:110px}
+}

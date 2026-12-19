@@ -643,6 +643,8 @@ function drawCodex() {
   ctx.fillText(`⭐ 선호 ${Profile.favs.length} / ${favSlots()}  ${Profile.favs.map(id => CARD_DEFS[id].icon).join(' ')}`, W - 110, 130);
   codexPageList().forEach((id, i) => {
     const r = RARITY[rarityOf(id)], x = codexX(i), y = codexY(i), w = CODEX_CELL.w - 12, h = CODEX_CELL.h, mid = x + w / 2;
+    const k = menuEase(G.time-menuView.at,i*.008);
+    ctx.save(); ctx.translate((1-k)*22, (1-k)*9);
     const open = Profile.codex.includes(id), fav = Profile.favs.includes(id);
     ctx.fillStyle = open ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.5)'; rr(x, y, w, h, 14); ctx.fill();
     ctx.strokeStyle = fav ? '#fff59d' : r.color; ctx.lineWidth = fav ? 6 : rarityOf(id) === 'legend' ? 4 : 2;
@@ -653,6 +655,7 @@ function drawCodex() {
       ctx.font = `900 54px ${FONT}`; ctx.fillStyle = '#2f3358'; ctx.fillText('?', mid, y + 62);
       ctx.font = `900 18px ${FONT}`; ctx.fillStyle = '#6a70a0'; ctx.fillText('???', mid, y + 88);
       ctx.font = `12px ${FONT}`; ctx.fillText('🔒 미확인 카드', mid, y + 140);
+      ctx.restore();
       return;
     }
     const d = CARD_DEFS[id];
@@ -660,6 +663,7 @@ function drawCodex() {
     ctx.font = `900 16px ${FONT}`; ctx.fillText(`${fav ? '⭐ ' : ''}${d.name}`, mid, y + 88, w - 12);
     ctx.font = `12px ${FONT}`; ctx.fillStyle = '#cdd1f0'; ctx.fillText(d.desc[0], mid, y + 134, w - 12);
     ctx.fillStyle = '#ffd54f'; ctx.fillText('눌러서 자세히 보기', mid, y + 166, w - 12);
+    ctx.restore();
   });
   ctx.textAlign = 'center';
   if (G.codexHint && G.time - G.codexHint < 2 && G.time >= G.codexHint) {
@@ -667,7 +671,11 @@ function drawCodex() {
   }
   ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = '#c8ccec';
   ctx.fillText(`◀ 이전        [ ${G.codexPage + 1} / ${codexPages()} ]  여기를 누르면 닫기 (Esc)        다음 ▶`, W / 2, 815);
-  if (G.codexSel) drawCodexDetail(G.codexSel);
+  if (G.codexSel) {
+    const k = menuEase(G.time-menuView.detailAt);
+    ctx.save();ctx.translate(W/2,H/2);ctx.scale(.94+.06*k,.94+.06*k);ctx.translate(-W/2,-H/2);
+    drawCodexDetail(G.codexSel);ctx.restore();
+  }
 }
 
 function drawCodexDetail(id) {

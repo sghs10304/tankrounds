@@ -486,6 +486,7 @@ const codexPages = () => Math.ceil(codexList().length / (CODEX_COLS * CODEX_ROWS
 
 function activateMenu(mode) {
   canvas.style.cursor = 'default';
+  menuView.at = G.time;
   Sfx.cardPick();
   if (mode !== 'ai') G.ai = null;
   if (mode === 'battle') { G.menuPage = 'battle'; G.battleSel = 0; }
@@ -567,7 +568,7 @@ function menuKey(code) {
 const aiButtonAt = (x, y) => AI_BTNS.findIndex(b => x >= b.x - 12 && x <= b.x + b.w + 12 && y >= b.y - 18 && y <= b.y + b.h + 18);
 
 function menuButtonAt(x, y) {
-  return TITLE_BTNS.findIndex(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  return TITLE_BTNS.findIndex((b,i) => x >= b.x && x <= b.x + b.w + (menuView.offsets[i] || 0) && y >= b.y && y <= b.y + b.h);
 }
 
 function menuClick(x, y) {
@@ -646,6 +647,7 @@ function drawMenuBattle() {
   const left = { x: 690, y: 838 }, right = { x: 1515, y: 822 };
   drawMenuTank(left.x, left.y, 1, '#4fc3f7');
   drawMenuTank(right.x, right.y, -1, '#ff8a65');
+  if (!menuDecor()) return;
   const cycle = 2.4, n = Math.floor(G.time / cycle), t = (G.time % cycle) / cycle;
   const a = n % 2 ? right : left, b = n % 2 ? left : right;
   if (t < 0.7) {
@@ -679,11 +681,12 @@ function drawShowcase(info) {
   info.lines.forEach((l, i) => ctx.fillText(l, px + 36, py + 94 + i * 30, 380));
 
   // 대표 카드 3장이 부채꼴로 돌아가며 등장
-  const list = codexList(), step = Math.floor(G.time / 2.6), k = clamp((G.time % 2.6) / 0.35, 0, 1);
+  const time = menuDecor() ? G.time : .5;
+  const list = codexList(), step = Math.floor(time / 2.6), k = clamp((time % 2.6) / 0.35, 0, 1);
   for (let i = 0; i < 3; i++) {
     const id = list[((step * 3 + i) * 7) % list.length];
     ctx.save();
-    ctx.translate(px + 545 + (i - 1) * 105, py + 205 + Math.abs(i - 1) * 18 + Math.sin(G.time * 2 + i) * 5);
+    ctx.translate(px + 545 + (i - 1) * 105, py + 205 + Math.abs(i - 1) * 18 + Math.sin(time * 2 + i) * 5);
     ctx.rotate((i - 1) * 0.16);
     ctx.scale(0.47 * Math.max(0.05, k), 0.47);
     ctx.drawImage(getCardFace(id, 0), -CARD_W / 2, -CARD_H / 2);
@@ -729,7 +732,11 @@ function drawMenuPanel(title) {
 function drawHelp() {
   drawMenuPanel('❔ 게임 방법');
   ctx.textAlign = 'left'; ctx.font = `22px ${FONT}`; ctx.fillStyle = '#e9ebff';
-  HELP_LINES.forEach((l, i) => ctx.fillText(l, 300, 200 + i * 42));
+  HELP_LINES.forEach((l, i) => {
+    const k = menuEase(G.time-menuView.at,i*.012);
+    ctx.globalAlpha = k; ctx.fillText(l,300-18*(1-k),200+i*42);
+  });
+  ctx.globalAlpha = 1;
   ctx.textAlign = 'center'; ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = '#9aa0c8';
   ctx.fillText('여기를 누르면 닫기 (Esc)', W / 2, 815);
 }
@@ -775,6 +782,7 @@ function getLogo() {
 function drawLogo(cx, y) {
   const logo = getLogo();
   ctx.drawImage(logo, cx - 500, y);
+  if (!menuDecor()) return;
   const t = G.time % 3.6;
   if (t > 0.9) return;
   if (!logoShine) logoShine = makeLayer(1000, 210);
@@ -863,19 +871,21 @@ function battleCardAt(x, y, local = G.menuPage === 'local') {
 function drawChoiceCard(b, i, sel, t, cx, cy, scale = 1, opacity = 1, voters = []) {
   const k = clamp((t - i * 0.09) / 0.38, 0, 1), ease = 1 - (1 - k) ** 3;
   if (ease <= 0) return;
-  const sc = scale * (sel ? 1.06 : 0.97), lift = sel ? -10 + Math.sin(G.time * 3) * 4 : 0;
+  const inMenu = G.state === 'title', animated = !inMenu || menuDecor();
+  const focus = inMenu ? menuFocus(i, sel) : Number(sel);
+  const sc = scale * (.97 + .09*focus), lift = focus * (-10 + (animated ? Math.sin(G.time*3)*4 : 0));
   ctx.save();
   ctx.globalAlpha = opacity * ease;
   ctx.translate(cx, cy + lift + (1 - ease) * 220);
   ctx.scale(sc * Math.max(0.05, ease), sc);
   const L = -CARD_W / 2, T = -CARD_H / 2;
   if (sel) {
-    ctx.globalAlpha = opacity * ease * (0.65 + 0.25 * Math.sin(G.time * 5));
+    ctx.globalAlpha = opacity * ease * (animated ? .65 + .25*Math.sin(G.time*5) : .7);
     ctx.drawImage(getCardGlow(b.color), L - CARD_PAD, T - CARD_PAD);
     ctx.globalAlpha = opacity * ease;
   }
   ctx.drawImage(getMenuCardFace(b), L, T);
-  if (sel) { // 선택 카드 위를 지나가는 광택
+  if (sel && animated) { // 선택 카드 위를 지나가는 광택
     const sx = L - 160 + ((G.time * 0.7) % 1.6) * (CARD_W + 260);
     ctx.save();
     roundPath(ctx, L, T, CARD_W, CARD_H, 24); ctx.clip();
@@ -899,12 +909,11 @@ function drawChoiceCard(b, i, sel, t, cx, cy, scale = 1, opacity = 1, voters = [
 function drawBattleChoice(local = false) {
   const cards = local ? LOCAL_BTNS : BATTLE_BTNS;
   const selected = local ? G.localSel : G.battleSel;
-  if (G._bcKey !== G.menuPage) { G._bcKey = G.menuPage; G._bcAt = G.time; } // 페이지가 바뀔 때마다 카드가 다시 올라옴
-  const t = G.time - G._bcAt;
+  const t = menuMotion() ? G.time - menuView.at : 1;
   ctx.fillStyle = 'rgba(4,5,16,0.86)'; ctx.fillRect(0, 0, W, H);
   drawMenuSnow();
   ctx.fillStyle = cards[selected].color;
-  for (let i = 0; i < 36; i++) { // 떠오르는 불티
+  for (let i = 0, n=menuDecor()?fxN(36):0; i < n; i++) { // 떠오르는 불티
     const y = H - ((G.time * (28 + (i % 7) * 11) + i * 173) % H);
     ctx.globalAlpha = 0.15 + (i % 4) * 0.1;
     ctx.fillRect((i * 271) % W + Math.sin(G.time + i) * 22, y, 3 + (i % 3), 3 + (i % 3));
@@ -925,12 +934,11 @@ function drawBattleChoice(local = false) {
 
 function drawAiSelect() {
   const cards = AI_BTNS, selected = G.aiSel;
-  if (G._bcKey !== 'ai') { G._bcKey = 'ai'; G._bcAt = G.time; }
-  const t = G.time - G._bcAt;
+  const t = menuMotion() ? G.time - menuView.at : 1;
   ctx.fillStyle = 'rgba(4,5,16,0.86)'; ctx.fillRect(0, 0, W, H);
   drawMenuSnow();
   ctx.fillStyle = cards[selected].color;
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0, n=menuDecor()?fxN(36):0; i < n; i++) {
     const y = H - ((G.time * (28 + (i % 7) * 11) + i * 173) % H);
     ctx.globalAlpha = 0.15 + (i % 4) * 0.1;
     ctx.fillRect((i * 271) % W + Math.sin(G.time + i) * 22, y, 3 + (i % 3), 3 + (i % 3));
@@ -942,44 +950,17 @@ function drawAiSelect() {
   ctx.strokeText(head, W / 2, 98); ctx.fillStyle = cards[selected].color; ctx.fillText(head, W / 2, 98);
   ctx.font = `18px ${FONT}`; ctx.fillStyle = '#c8ccec';
   ctx.fillText('상대의 조준 실력을 골라요', W / 2, 136);
-  cards.forEach((b, i) => {
-    const sel = i === selected;
-    const k = clamp((t - i * 0.09) / 0.38, 0, 1), ease = 1 - (1 - k) ** 3;
-    if (ease <= 0) return;
-    const sc = sel ? 1.06 : 0.97, lift = sel ? -10 + Math.sin(G.time * 3) * 4 : 0;
-    ctx.save();
-    ctx.globalAlpha = ease;
-    ctx.translate(b.x + CARD_W / 2, b.y + CARD_H / 2 + lift + (1 - ease) * 220);
-    ctx.scale(sc * Math.max(0.05, ease), sc);
-    const L = -CARD_W / 2, T = -CARD_H / 2;
-    if (sel) {
-      ctx.globalAlpha = ease * (0.65 + 0.25 * Math.sin(G.time * 5));
-      ctx.drawImage(getCardGlow(b.color), L - CARD_PAD, T - CARD_PAD);
-      ctx.globalAlpha = ease;
-    }
-    ctx.drawImage(getMenuCardFace(b), L, T);
-    if (sel) {
-      const sx = L - 160 + ((G.time * 0.7) % 1.6) * (CARD_W + 260);
-      ctx.save();
-      roundPath(ctx, L, T, CARD_W, CARD_H, 24); ctx.clip();
-      ctx.globalAlpha = ease * 0.09; ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.moveTo(sx, T); ctx.lineTo(sx + 60, T); ctx.lineTo(sx - 50, -T); ctx.lineTo(sx - 110, -T); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-    ctx.textAlign = 'center';
-    ctx.fillStyle = sel ? b.color : '#2c2f55'; ctx.beginPath(); ctx.arc(0, -T - 34, 19, 0, TAU); ctx.fill();
-    ctx.font = `bold 20px ${FONT}`; ctx.fillStyle = sel ? '#111' : '#c8ccec'; ctx.fillText(String(i + 1), 0, -T - 27);
-    ctx.restore();
-  });
+  cards.forEach((b, i) => drawChoiceCard(b, i, i === selected, t, b.x + CARD_W / 2, b.y + CARD_H / 2));
   ctx.globalAlpha = 1;
   ctx.textAlign = 'center'; ctx.font = `17px ${FONT}`; ctx.fillStyle = '#9aa0c8';
   ctx.fillText(IS_TOUCH ? '카드를 한 번 누르면 선택, 한 번 더 누르면 시작!  (아래를 누르면 뒤로)' : '카드 클릭 / 숫자 1~3  ·  ← → 이동 후 Space·Enter  ·  Esc 뒤로', W / 2, 770);
 }
 
 function drawTitle() {
+  trackMenuPage();
   ctx.drawImage(getMenuBackdrop(), 0, 0);
   ctx.fillStyle = '#fff';
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0, n = menuDecor()?fxN(60):0; i < n; i++) {
     ctx.globalAlpha = 0.25 + 0.6 * Math.abs(Math.sin(G.time * (0.6 + (i % 5) * 0.2) + i));
     ctx.fillRect((i * 271 + G.time * (4 + i % 3)) % W, (i * 97) % 420, 2 + (i % 2), 2 + (i % 2));
   }
@@ -991,8 +972,8 @@ function drawTitle() {
   if (G.menuPage === 'battle') { drawBattleChoice(false); return; }
   if (G.menuPage === 'local') { drawBattleChoice(true); return; }
 
-  const xmas = xmasOn(), logoY = 44 + Math.sin(G.time * 1.8) * 5;
-  drawRays(W / 2, 160, 1000, 0.22);
+  const xmas = xmasOn(), logoY = 44 + (menuDecor() ? Math.sin(G.time * 1.8) * 5 : 0);
+  if (menuDecor()) drawRays(W / 2, 160, 1000, 0.22);
   if (xmas) drawXmasBack();
   drawMenuBattle();
   if (xmas) drawStringLights();
@@ -1004,12 +985,15 @@ function drawTitle() {
 
   TITLE_BTNS.forEach((b, i) => {
     const on = G.menuSel === i;
-    const slide = (1 - (1 - clamp((G.stateT - i * 0.07) / 0.35, 0, 1)) ** 3);
-    const x = b.x - (1 - slide) * 620 + (on ? 26 : 0);
+    const slide = menuEase(G.stateT,i*.07,.35);
+    const shift = on ? (menuView.down && !menuView.hover ? 19 : 26) : 0;
+    const prev = menuView.offsets[i] ?? shift;
+    menuView.offsets[i] = menuMotion() ? prev+(shift-prev)*menuView.blend : shift;
+    const x = b.x - (1-slide)*620 + menuView.offsets[i];
     ctx.fillStyle = on ? 'rgba(30,34,84,0.97)' : 'rgba(10,11,36,0.82)';
     ctx.beginPath(); ctx.moveTo(x + 18, b.y); ctx.lineTo(x + b.w, b.y); ctx.lineTo(x + b.w - 18, b.y + b.h); ctx.lineTo(x, b.y + b.h); ctx.closePath(); ctx.fill();
     ctx.save();
-    if (on) { ctx.shadowColor = b.color; ctx.shadowBlur = 20; }
+    if (on && menuDecor()) { ctx.shadowColor = b.color; ctx.shadowBlur = 20; }
     ctx.strokeStyle = on ? b.color : 'rgba(120,150,255,0.35)'; ctx.lineWidth = on ? 3.5 : 1.5; ctx.stroke();
     ctx.restore();
     ctx.fillStyle = b.color; ctx.fillRect(x + 8, b.y + 14, 7, b.h - 28);
@@ -1017,7 +1001,7 @@ function drawTitle() {
     ctx.font = `34px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(b.icon, x + 36, b.y + 43);
     ctx.font = `italic 900 28px ${FONT}`; ctx.fillStyle = on ? '#fff' : '#c9cdee'; ctx.fillText(b.title, x + 102, b.y + 42);
     ctx.font = `bold 15px ${FONT}`; ctx.fillStyle = b.color;
-    ctx.textAlign = 'right'; ctx.fillText(on ? `▶▶` : String(i + 1), x + b.w - 40 + (on ? Math.sin(G.time * 8) * 5 : 0), b.y + 39);
+    ctx.textAlign = 'right'; ctx.fillText(on ? `▶▶` : String(i + 1), x + b.w - 40 + (on && menuDecor() ? Math.sin(G.time * 8) * 5 : 0), b.y + 39);
   });
 
   drawShowcase(TITLE_BTNS[G.menuSel]);
@@ -1026,10 +1010,16 @@ function drawTitle() {
   if (Clan.open) {
     const cc = Clan.chip;
     ctx.save();
-    ctx.fillStyle = '#132846'; rr(cc.x,cc.y,cc.w,cc.h,16); ctx.fill();
-    ctx.strokeStyle = '#61e8dc'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.textAlign = 'left'; ctx.fillStyle = '#a2fff2'; ctx.font = '900 25px '+FONT;
-    ctx.fillText('🛡️  클랜   '+(Clan.info()?.tag||''),cc.x+16,cc.y+38);
+    ctx.fillStyle = xmas ? '#102e32' : '#0b102bee'; rr(cc.x,cc.y,cc.w,cc.h,16); ctx.fill();
+    ctx.strokeStyle = xmas ? '#69f0ae' : '#00e5ff'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '900 21px '+FONT;
+    ctx.beginPath();
+    const cx=cc.x+34, cy=cc.y+28;
+    ctx.moveTo(cx-14,cy-12); ctx.lineTo(cx,cy-16); ctx.lineTo(cx+14,cy-12);
+    ctx.quadraticCurveTo(cx+15,cy+9,cx,cy+17); ctx.quadraticCurveTo(cx-15,cy+9,cx-14,cy-12);
+    ctx.fillStyle=xmas?'#205a42':'#243b80'; ctx.fill(); ctx.stroke();
+    ctx.fillStyle=xmas?'#ffdf83':'#a5faff'; ctx.textAlign='center';ctx.fillText('★',cx,cy+7);
+    ctx.textAlign='left';ctx.fillStyle='#fff';ctx.fillText('클랜   '+(Clan.info()?.tag||''),cc.x+65,cc.y+37);
     ctx.fillText('›',cc.x+cc.w-32,cc.y+36);
     ctx.restore();
   }
@@ -1038,12 +1028,13 @@ function drawTitle() {
   drawGodButton();
   drawXmasChip();
   drawFxChip();
+  drawChipFocus();
   if (xmas) {
-    drawSnow(26, 0.5, 52, 500);
+    if (menuDecor()) drawSnow(26, 0.5, 52, 500);
     ctx.fillStyle = 'rgba(10,11,36,0.85)'; rr(146, 802, 400, 26, 13); ctx.fill(); // 눈 위에서도 안내 글이 보이게
   }
   ctx.textAlign = 'center'; ctx.font = `bold 17px ${FONT}`;
-  ctx.globalAlpha = 0.6 + 0.4 * Math.sin(G.time * 3.5); ctx.fillStyle = '#fff';
+  ctx.globalAlpha = menuDecor() ? 0.6 + 0.4 * Math.sin(G.time * 3.5) : 1; ctx.fillStyle = '#fff';
   ctx.fillText(IS_TOUCH ? '원하는 메뉴를 터치하세요' : '↑↓ 선택  ·  Enter 시작  ·  마우스 클릭 가능', 346, 820);
   ctx.globalAlpha = 1;
 }

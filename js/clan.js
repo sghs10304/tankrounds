@@ -117,7 +117,12 @@ Clan = (() => {
       warning.style.color='#ffb5ab';
       warning.textContent=blocked?'이름, 태그 또는 소개에 사용할 수 없는 표현이 있어요.':'';
       submit.disabled=!!blocked||!state||(!editing&&(myLevel()<30||Profile.money<2500));
-      hero.replaceChildren(make('small','','CLAN  /  EMBLEM'),badge(parts.join(''),g?.lv),title('['+(tag.value.toUpperCase()||'TAG')+'] '+(name.value||'나의 클랜')));
+      const code=parts.join('');
+      if (hero.dataset.badge!==code) {
+        hero.dataset.badge=code;
+        hero.replaceChildren(make('small','','CLAN  /  EMBLEM'),badge(code,g?.lv),title(''));
+      }
+      hero.lastElementChild.textContent='['+(tag.value.toUpperCase()||'TAG')+'] '+(name.value||'나의 클랜');
     }
     bio.oninput=tag.oninput=name.oninput=preview;
     function redraw() {
@@ -154,6 +159,7 @@ Clan = (() => {
     if(text)send('report',{id:g.id,chat,text},'','신고를 접수했어요.');
   }
   function find() {
+    body.append(box('cl-welcome',badge('05030'),box('cl-flex',title('함께할 클랜 찾기'),note('클랜원과 공동 미션을 완료하고 엠블럼을 성장시켜 보세요.'))));
     const search=field('이름 또는 태그로 검색',20,query);
     const submit=()=>{query=search.value.trim();send('search',{q:query},'find','')};
     search.onkeydown=e=>{if(e.key==='Enter')submit()};

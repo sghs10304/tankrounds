@@ -28,7 +28,7 @@ function drawXmasChip() {
 function drawMenuSnow() {
   if (!xmasOn()) return;
   ctx.globalAlpha = 0.4; ctx.drawImage(getSnowGround(), 0, 0); ctx.globalAlpha = 1; // 아래쪽 눈 쌓인 언덕
-  drawSnow(80, 0.8, 40, 900);
+  if (menuDecor()) drawSnow(80, 0.8, 40, 900);
   drawStringLights();
 }
 
@@ -70,6 +70,7 @@ function drawSnow(count, alpha, speed, seed) {
 }
 
 function drawXmasTree(cx, base, h) {
+  const time = menuDecor() ? G.time : 0;
   ctx.save();
   ctx.fillStyle = '#5d3a1a'; ctx.fillRect(cx - h * 0.05, base - h * 0.12, h * 0.1, h * 0.16);
   for (let i = 0; i < 3; i++) {
@@ -83,13 +84,13 @@ function drawXmasTree(cx, base, h) {
   const colors = ['#ff5252', '#ffd54f', '#40c4ff', '#ff80ab'];
   for (let i = 0; i < 11; i++) {
     const k = (i + 0.5) / 11, y = base - h * (0.16 + k * 0.66), half = h * 0.27 * (1 - k * 0.78);
-    ctx.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin(G.time * 2.4 + i * 1.7));
+    ctx.globalAlpha = 0.55 + 0.45 * Math.abs(Math.sin(time * 2.4 + i * 1.7));
     ctx.fillStyle = colors[i % colors.length];
     ctx.beginPath(); ctx.arc(cx + (hash01(i + h) * 2 - 1) * half, y, Math.max(2.5, h * 0.025), 0, TAU); ctx.fill();
   }
   ctx.globalAlpha = 1;
   // 꼭대기 별
-  const sy = base - h * 0.99, r = h * 0.085 * (1 + 0.08 * Math.sin(G.time * 4));
+  const sy = base - h * 0.99, r = h * 0.085 * (1 + 0.08 * Math.sin(time * 4));
   ctx.shadowColor = '#ffe082'; ctx.shadowBlur = 18; ctx.fillStyle = '#ffe34d';
   ctx.beginPath();
   for (let i = 0; i < 10; i++) {
@@ -110,6 +111,7 @@ function drawGift(x, base, w, h, box, ribbon) {
 
 // 화면 맨 위의 꼬마전구 줄
 function drawStringLights() {
+  const time = menuDecor() ? G.time : 0;
   const colors = ['#ff5252', '#69f0ae', '#ffd54f', '#40c4ff', '#ff80ab'];
   const wire = x => 2 + Math.sin((x % 200) / 200 * Math.PI) * 20;
   ctx.save();
@@ -117,7 +119,7 @@ function drawStringLights() {
   for (let x = 0; x <= W; x += 10) ctx.lineTo(x, wire(x));
   ctx.stroke();
   for (let x = 20, i = 0; x < W; x += 40, i++) {
-    const y = wire(x) + 8, color = colors[i % colors.length], glow = 0.45 + 0.55 * Math.abs(Math.sin(G.time * 2 + (i % 3) * 2.1));
+    const y = wire(x) + 8, color = colors[i % colors.length], glow = 0.45 + 0.55 * Math.abs(Math.sin(time * 2 + (i % 3) * 2.1));
     ctx.globalAlpha = glow * 0.28; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y + 2, 15, 0, TAU); ctx.fill();
     ctx.globalAlpha = 0.45 + glow * 0.55; ctx.beginPath(); ctx.ellipse(x, y + 2, 5, 8, 0, 0, TAU); ctx.fill();
     ctx.globalAlpha = 1; ctx.fillStyle = '#2e4a3a'; ctx.fillRect(x - 3, y - 8, 6, 5);
@@ -139,7 +141,7 @@ function drawSantaHat(x, y, s, tilt = 0) {
 // 메뉴 글자와 버튼보다 뒤에 그림
 function drawXmasBack() {
   ctx.drawImage(getSnowGround(), 0, 0);
-  drawSnow(130, 0.85, 34, 0);
+  if (menuDecor()) drawSnow(130, 0.85, 34, 0);
   drawXmasTree(640, frontHill(640) + 8, 112);
   drawXmasTree(1190, frontHill(1190) + 12, 196);
   drawXmasTree(1300, frontHill(1300) + 10, 116);
@@ -160,13 +162,14 @@ function drawPassChip() {
   const { x, y, w, h } = PASS_CHIP;
   ctx.save();
   const g = ctx.createLinearGradient(x,y,x+w,y+h);
-  g.addColorStop(0,'#a82242'); g.addColorStop(1,'#331835');
+  const festive=xmasOn();
+  g.addColorStop(0,festive?'#a82242':'#282254'); g.addColorStop(1,festive?'#331835':'#0b102b');
   ctx.fillStyle=g; rr(x,y,w,h,15); ctx.fill();
   ctx.strokeStyle='#ffce72'; ctx.lineWidth=2; ctx.stroke();
-  drawGift(x+34,y+47,31,29,'#169573','#ffdd6f');
+  drawGift(x+34,y+47,31,29,festive?'#169573':'#6343ce',festive?'#ffdd6f':'#95f7ff');
   ctx.textAlign='left';ctx.fillStyle='#fff';ctx.font=`900 21px ${FONT}`;
   ctx.fillText('크리스마스 패스',x+65,y+29);
-  ctx.fillStyle='#ffdb7b';ctx.font=`900 18px ${FONT}`;
+  ctx.fillStyle=festive?'#ffdb7b':'#a4eeff';ctx.font=`900 18px ${FONT}`;
   ctx.fillText(`Lv.${passLevel()}  ▶`,x+242,y+29);
   ctx.fillStyle='#190c22';rr(x+65,y+39,244,8,4);ctx.fill();
   const frac = passLevel() === 30 ? 1 : (Profile.winterXP % PASS_STEP) / PASS_STEP;
@@ -178,10 +181,13 @@ function drawPassChip() {
   }
 }
 
-function winterScene(t) {
-  const main = ctx;
-  ctx = el('winter-art').getContext('2d');
-  ctx.save();
+// 하늘과 지형은 고정하고 움직이는 썰매와 전구만 매번 덧그린다.
+let winterBackdrop;
+function getWinterBackdrop() {
+  if (winterBackdrop) return winterBackdrop;
+  const [layer,pen] = makeLayer(1000,340);
+  const main=ctx;
+  ctx=pen;
   try {
     const sky = ctx.createLinearGradient(0,0,0,340);
     sky.addColorStop(0,'#071941'); sky.addColorStop(0.68,'#1f548f'); sky.addColorStop(1,'#9be2da');
@@ -201,6 +207,16 @@ function winterScene(t) {
       for (let x=0;x<=1000;x+=10) ctx.lineTo(x,279+i*22+Math.sin(x/113+i*2)*17);
       ctx.lineTo(1000,340);ctx.fill();
     }
+    winterBackdrop=layer;
+    return layer;
+  } finally { ctx=main; }
+}
+function winterScene(t) {
+  const main = ctx;
+  ctx = el('winter-art').getContext('2d');
+  ctx.save();
+  try {
+    ctx.drawImage(getWinterBackdrop(),0,0);
     drawXmasTree(933,323,154);drawXmasTree(855,321,92);
     drawGift(891,325,46,43,'#d12142','#ffce57');
     drawGift(955,331,55,38,'#147e6e','#ffefae');
@@ -208,8 +224,9 @@ function winterScene(t) {
     ctx.save();ctx.translate(660+Math.sin(t*1.3)*22,195+Math.sin(t*2.5)*10);ctx.rotate(-0.19);
     const scale = matchMedia('(max-height:490px) and (min-width:651px)').matches ? 0.76 : 1.16;
     ctx.scale(scale,scale);drawSleigh(t);ctx.restore();
+    if (!xmasOn()) return;
     drawStringLights();
-    for(let i=0;i<85;i++){
+    for(let i=0,n=menuDecor()?fxN(85):0;i<n;i++){
       const y=(hash01(i+8)*370+t*(15+i%22))%370-10;
       dot(hash01(i*9)*1000+Math.sin(i+t)*8,y,1+i%3,'#ffffffad');
     }
@@ -233,7 +250,10 @@ function renderPass() {
   el('winter-num').textContent = level === 30 ? '모두 획득!' : el('winter-bar').value+' / 150';
   el('winter-prev').disabled = start === 0;
   el('winter-next').disabled = start+size >= 30;
-  el('winter-list').replaceChildren(...WINTER_REWARDS.slice(start,start+size).map(r=>{
+  const list=el('winter-list'), page=start+'-'+size;
+  list.classList.toggle('enter',!winterDialog.open || list.dataset.page!==page);
+  list.dataset.page=page;
+  list.replaceChildren(...WINTER_REWARDS.slice(start,start+size).map(r=>{
     const owned = r.level <= level;
     const b = make('button', [owned?'earned':'',r.type||r.card||r.title?'special':'',r.level===winterSelection?'current':''].join(' '),null,
       make('b','','Lv.'+r.level),make('i','',r.icon),make('span','',r.name),make('small','',owned?'✓ 획득':r.card?'전설 카드':r.title?'칭호':r.type?COS_NAMES[r.type]:'잠김'));
@@ -255,16 +275,17 @@ function openPass(intro=false) {
   if(!winterDialog.open) {
     winterDialog.showModal();
     winterScene(0);
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(animateWinter);
+    cancelAnimationFrame(winterRAF);
+    if(menuDecor()) winterRAF=requestAnimationFrame(animateWinter);
   }
   winterDialog.scrollTop=0;
   if (!intro) el('winter-jump').focus({preventScroll:true});
 }
-let lastWinterFrame = 0;
+let lastWinterFrame = 0, winterRAF = 0;
 function animateWinter(now) {
-  if(!winterDialog.open) return;
-  if(now-lastWinterFrame>=40) { winterScene(now/1000);lastWinterFrame=now; }
-  requestAnimationFrame(animateWinter);
+  if(!winterDialog.open || !menuDecor()) return;
+  if(now-lastWinterFrame >= (fxLv===3?40:65)) { winterScene(now/1000);lastWinterFrame=now; }
+  winterRAF=requestAnimationFrame(animateWinter);
 }
 function markWinterSeen() { try { localStorage.setItem(winterNotice,'1'); } catch {} }
 winterDialog.addEventListener('close',markWinterSeen);

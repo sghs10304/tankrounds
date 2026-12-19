@@ -1020,18 +1020,27 @@ canvas.addEventListener('mousemove', e => {
   if (G.menuPage === 'battle' || G.menuPage === 'local') {
     const i = battleCardAt(x, y, G.menuPage === 'local');
     const key = G.menuPage === 'local' ? 'localSel' : 'battleSel';
-    if (i !== -1 && G[key] !== i) { G[key] = i; Sfx.cardMove(); }
+    if (!IS_TOUCH && i !== -1 && G[key] !== i) { G[key] = i; Sfx.cardMove(); }
     hoverTitleBtn = -1;
     canvas.style.cursor = i !== -1 || y > 740 ? 'pointer' : 'default';
     return;
   }
+  if (G.menuPage === 'ai') {
+    const i = aiButtonAt(x,y);
+    if (!IS_TOUCH && i >= 0 && G.aiSel !== i) { G.aiSel=i; Sfx.cardMove(); }
+    canvas.style.cursor = i >= 0 || y > 740 ? 'pointer' : 'default';
+    return;
+  }
+  const chip = menuChipAt(x,y);
+  if (chip && chip !== menuView.hover) Sfx.cardMove();
+  menuView.hover = chip;
   if (!G.menuPage && presenceHit(x, y)) {
     hoverTitleBtn = -1; canvas.style.cursor = 'pointer'; return;
   }
   const hov = G.menuPage ? -1 : menuButtonAt(x, y);
   if (hov !== -1 && hov !== G.menuSel) { G.menuSel = hov; Sfx.cardMove(); }
   hoverTitleBtn = hov;
-  canvas.style.cursor = hov !== -1 || (!G.menuPage && inBox(PASS_CHIP, x, y)) || godButtonAt(x, y) || hubTabAt(x, y) || G.menuPage === 'codex' || (G.menuPage && y > 770) ? 'pointer' : 'default';
+  canvas.style.cursor = hov !== -1 || chip || godButtonAt(x, y) || hubTabAt(x, y) || G.menuPage === 'codex' || (G.menuPage && y > 770) ? 'pointer' : 'default';
 });
 
 canvas.addEventListener('click', e => {
@@ -2550,7 +2559,7 @@ function frame(now) {
   last = now;
   G.time += raw;
   update(raw, elapsed);
-  draw();
+  if (shouldPaintMenu(now)) draw();
   updateTouchUI();
   requestAnimationFrame(frame);
 }
