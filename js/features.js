@@ -630,9 +630,9 @@ function getMenuBackdrop() {
   return cv;
 }
 
-function drawMenuTank(x, y, dir, color) {
+function drawMenuTank(x, y, dir, color, kick) {
   ctx.save();
-  ctx.translate(x, y); ctx.scale(dir * 2.1, 2.1);
+  ctx.translate(x-dir*kick*8, y); ctx.scale(dir * 2.1, 2.1);
   ctx.fillStyle = '#05030f'; rr(-26, -10, 52, 12, 6); ctx.fill();
   ctx.fillStyle = color; rr(-20, -21, 40, 13, 5); ctx.fill();
   ctx.beginPath(); ctx.arc(0, -21, 10, Math.PI, 0); ctx.fill();
@@ -645,11 +645,18 @@ function drawMenuTank(x, y, dir, color) {
 // 배경에서 두 탱크가 계속 포탄을 주고받는 장면 (시간으로만 계산)
 function drawMenuBattle() {
   const left = { x: 690, y: 838 }, right = { x: 1515, y: 822 };
-  drawMenuTank(left.x, left.y, 1, '#4fc3f7');
-  drawMenuTank(right.x, right.y, -1, '#ff8a65');
-  if (!menuDecor()) return;
+  const full = menuFull();
   const cycle = 2.4, n = Math.floor(G.time / cycle), t = (G.time % cycle) / cycle;
   const a = n % 2 ? right : left, b = n % 2 ? left : right;
+  const kick = full ? Math.max(0,1-t*12)**2 : 0;
+  drawMenuTank(left.x, left.y, 1, '#4fc3f7', a===left ? kick : 0);
+  drawMenuTank(right.x, right.y, -1, '#ff8a65', a===right ? kick : 0);
+  if (!menuScenes()) return;
+  const muzzleX = a.x + (n%2 ? -57 : 57);
+  if (kick > 0) {
+    ctx.fillStyle='#fff3aa';
+    starShape(muzzleX,a.y-84,38*kick,G.time*7);
+  }
   if (t < 0.7) {
     const k = t / 0.7;
     ctx.fillStyle = '#fff3c4';
@@ -657,12 +664,29 @@ function drawMenuBattle() {
       const q = k - i * 0.018;
       if (q < 0) break;
       ctx.globalAlpha = 1 - i * 0.11;
-      ctx.beginPath(); ctx.arc(lerp(a.x, b.x, q), lerp(a.y - 60, b.y - 20, q) - Math.sin(q * Math.PI) * 190, 7 - i * 0.6, 0, TAU); ctx.fill();
+      const x=lerp(muzzleX,b.x,q), y=lerp(a.y-84,b.y-20,q)-Math.sin(q*Math.PI)*77;
+      if (full) {
+        ctx.fillStyle = n%2 ? '#ff884155' : '#46ceff55';
+        ctx.beginPath();ctx.arc(x,y,15-i,0,TAU);ctx.fill();
+      }
+      ctx.fillStyle='#fff3c4';
+      ctx.beginPath();ctx.arc(x,y,7-i*.6,0,TAU);ctx.fill();
     }
   } else {
     const k = (t - 0.7) / 0.3;
     ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ffca28';
     ctx.beginPath(); ctx.arc(b.x, b.y - 25, 18 + k * 52, 0, TAU); ctx.fill();
+    if (full) {
+      ctx.save();
+      ctx.strokeStyle='#fff6bd';ctx.lineWidth=4*(1-k);
+      ctx.beginPath();ctx.ellipse(b.x,b.y-16,25+105*k,8+28*k,0,0,TAU);ctx.stroke();
+      for(let i=0;i<16;i++){
+        const v=hash01(i+17)*180+65;
+        ctx.fillStyle=i%2?'#ffa640':'#fff2a2';
+        starShape(b.x+Math.cos(i*2.4)*v*k,b.y-18-v*k*2+235*k*k,5-3*k,k*6+i);
+      }
+      ctx.restore();
+    }
     for (let i = 0; i < 14; i++) {
       const ang = i / 14 * TAU;
       ctx.fillRect(b.x + Math.cos(ang) * k * 110, b.y - 25 + Math.sin(ang) * k * 80, 7, 7);
@@ -681,14 +705,17 @@ function drawShowcase(info) {
   info.lines.forEach((l, i) => ctx.fillText(l, px + 36, py + 94 + i * 30, 380));
 
   // 대표 카드 3장이 부채꼴로 돌아가며 등장
-  const time = menuDecor() ? G.time : .5;
-  const list = codexList(), step = Math.floor(time / 2.6), k = clamp((time % 2.6) / 0.35, 0, 1);
+  const time = menuScenes() ? G.time : .8, full = menuFull();
+  const step = Math.floor(time/2.6), cards = showcaseCards(step);
   for (let i = 0; i < 3; i++) {
-    const id = list[((step * 3 + i) * 7) % list.length];
+    const turn = clamp((time%2.6 - (full ? i*.11 : 0))/.48,0,1);
+    const k = Math.cos(turn*Math.PI);
+    const id = cards[k>0 ? 1 : 0][i];
     ctx.save();
     ctx.translate(px + 545 + (i - 1) * 105, py + 205 + Math.abs(i - 1) * 18 + Math.sin(time * 2 + i) * 5);
     ctx.rotate((i - 1) * 0.16);
-    ctx.scale(0.47 * Math.max(0.05, k), 0.47);
+    if (full) ctx.translate(0,-13*Math.sin(turn*Math.PI));
+    ctx.scale(0.47 * Math.max(0.025, Math.abs(k)), 0.47);
     ctx.drawImage(getCardFace(id, 0), -CARD_W / 2, -CARD_H / 2);
     if (!Profile.codex.includes(id)) { // 아직 못 뽑아 본 카드는 가려서
       ctx.fillStyle = 'rgba(12,13,38,0.96)'; rr(-CARD_W / 2 + 8, -CARD_H / 2 + 8, CARD_W - 16, CARD_H - 16, 20); ctx.fill();
@@ -975,13 +1002,17 @@ function drawTitle() {
   const xmas = xmasOn(), logoY = 44 + (menuDecor() ? Math.sin(G.time * 1.8) * 5 : 0);
   if (menuDecor()) drawRays(W / 2, 160, 1000, 0.22);
   if (xmas) drawXmasBack();
+  const flyX = menuFull() ? (G.time % 10)*253 - 210 : -1000;
+  if (menuFull()) drawMenuFlyby(xmas, flyX);
   drawMenuBattle();
   if (xmas) drawStringLights();
   drawLogo(W / 2, logoY);
   if (xmas) drawSantaHat(W / 2 - 308, logoY + 36, 3.1, -0.42);
   ctx.textAlign = 'center';
   ctx.font = `bold 21px ${FONT}`; ctx.fillStyle = '#ffe7c2';
+  ctx.globalAlpha = clamp((Math.abs(flyX-W/2)-395)/110,0,1);
   ctx.fillText(`CARD  ARTILLERY  BATTLE  ·  ${CARD_POOL.length}종 카드  ·  3·5·7승제 투표`, W / 2, 272);
+  ctx.globalAlpha = 1;
 
   TITLE_BTNS.forEach((b, i) => {
     const on = G.menuSel === i;

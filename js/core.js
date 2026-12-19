@@ -287,7 +287,7 @@ const Terrain = {
     this.dirt = makeBiomeDirt(this.biome);
     this.dirtPat = this.c.createPattern(this.dirt, 'no-repeat');
   },
-  generate(spawnXs) {
+  generateHeights(spawnXs) {
     this.cuts.length = 0;
     const amps = [88, 46, 24, 11], wls = [1250, 560, 260, 105];
     const waves = amps.map((a, i) => ({ a: a * rand(0.7, 1.2), wl: wls[i] * rand(0.85, 1.2), ph: rand(0, TAU) }));
@@ -306,16 +306,24 @@ const Terrain = {
         this.top[x] = lerp(this.top[x], h0, s);
       }
     }
-    this.rebuild();
+    // 철판 배치에는 정수 높이만 필요하다. 최종 지형은 배치 후 한 번만 만든다.
+    for (let x = 0; x < WW; x++) this.top[x] = Math.round(this.top[x]);
   },
   rebuild() {
     const b = BIOME_DEFS[this.biome] || BIOME_DEFS.grass;
-    this.mask.fill(0);
-    for (let x = 0; x < WW; x++) this.top[x] = Math.round(this.top[x]);
-    for (let y = 0; y < H; y++) {
-      const row = y * WW;
-      for (let x = 0; x < WW; x++) if (y >= this.top[x]) this.mask[row + x] = 1;
+    // 전부 공기이거나 전부 흙인 행은 한꺼번에 처리한다.
+    let high = H, low = 0;
+    for (let x = 0; x < WW; x++) {
+      const y = this.top[x] = clamp(Math.round(this.top[x]), 0, H);
+      if (y < high) high = y;
+      if (y > low) low = y;
     }
+    this.mask.fill(0, 0, high * WW);
+    for (let y = high; y < low; y++) {
+      const row = y * WW;
+      for (let x = 0; x < WW; x++) this.mask[row + x] = +(y >= this.top[x]);
+    }
+    this.mask.fill(1, low * WW);
     const c = this.c;
     c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, WW, H);
     c.fillStyle = this.dirtPat;
@@ -332,7 +340,10 @@ const Terrain = {
     c.fillStyle = '#262a38'; c.fillRect(0, H - BEDROCK, WW, BEDROCK);
     c.fillStyle = '#3a3e50'; c.fillRect(0, H - BEDROCK, WW, 3);
     this.applySteel();
-    this.recompute(0, WW - 1);
+    // 원래 표면보다 위에 걸친 철판만 높이를 바꾼다.
+    for (const b of this.steel) {
+      for (let x = b.x; x < b.x + b.w; x++) this.top[x] = Math.min(this.top[x], b.y);
+    }
   },
   solid(x, y) {
     x = x | 0; y = y | 0;
@@ -370,11 +381,17 @@ const Terrain = {
       const dy = y - cy, rd = Math.sqrt(Math.max(0, r2 - dy * dy));
       const xa = Math.max(x0, Math.ceil(cx - rd)), xb = Math.min(x1, Math.floor(cx + rd));
       const row = y * WW;
-      for (let x = xa; x <= xb; x++) this.mask[row + x] = 0;
+      if (xa <= xb) this.mask.fill(0, row + xa, row + xb + 1);
     }
     this.cuts.push({ cx, cy, r, x0, x1 });
     this.applySteel(x0, x1, false);
-    this.recompute(x0, x1, true);
+    // 지하의 빈 공간은 mask에 남겨 두고, 사라진 지표면만 다시 찾는다.
+    for (let x = x0; x <= x1; x++) {
+      let y = this.top[x];
+      if (y < y0 || y > y1 || this.mask[y * WW + x]) continue;
+      do { y++; } while (y < H && !this.mask[y * WW + x]);
+      this.top[x] = y;
+    }
     if (this.cuts.length > 300) this.flushCuts();
   },
   raise(cx, cy, r) {

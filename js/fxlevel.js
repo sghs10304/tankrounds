@@ -25,7 +25,7 @@ function updateFxLoad() {
   fxLoad += (target - fxLoad) * (target < fxLoad ? 0.5 : 0.1);
 }
 const fxN = n => fxLv === 0 ? 0 : Math.max(1, Math.ceil(n * FX_PART[fxLv] * fxLoad)); // 파티클·장식 개수 보정 (꺼짐이면 0)
-function cycleFx() { fxLv = fxLv === 0 ? 3 : fxLv - 1; syncMenuFX(); try { localStorage.setItem(FX_KEY, String(fxLv)); } catch {} }
+function cycleFx() { fxLv = fxLv === 0 ? 3 : fxLv - 1; choseFullMenuFX = fxLv === 3; syncMenuFX(); try { localStorage.setItem(FX_KEY, String(fxLv)); } catch {} }
 
 const FX_CHIP = { x: 1368, y: 226, w: 212, h: 32 };
 const fxChipAt = (x, y) => x >= FX_CHIP.x && x <= FX_CHIP.x + FX_CHIP.w && y >= FX_CHIP.y && y <= FX_CHIP.y + FX_CHIP.h;

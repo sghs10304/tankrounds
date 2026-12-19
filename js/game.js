@@ -181,7 +181,7 @@ function setupField() {
   }
 
   Terrain.steel = [];
-  Terrain.generate(spawnXs);
+  Terrain.generateHeights(spawnXs);
   Terrain.steel = placeSteel(spawnXs);
   if (Net.active && Net.isHost) BattleSync.round();
   Terrain.rebuild();
@@ -490,19 +490,19 @@ const TURN_DAMAGE_CAP = 0.65;
 const procFactor = n => Math.pow(Math.max(1, n), -0.35);
 // 능력으로 생긴 피해(바로 주는 것과 나중에 터지는 것 모두)에 배율 k 를 적용
 function withProc(k, fn) {
-  const marks = [G.pending.length, G.shells.length, G.fields.length, G.poisons.length];
+  const pendingAt=G.pending.length, shellAt=G.shells.length, fieldAt=G.fields.length, poisonAt=G.poisons.length;
   const prev = G.procScale;
   G.procScale = k;
   const result = fn();
   G.procScale = prev;
   if (k !== 1) {
-    for (let i = marks[0]; i < G.pending.length; i++) {
+    for (let i = pendingAt; i < G.pending.length; i++) {
       const d = G.pending[i].custom || G.pending[i].chainBoom;
       if (d) d.damage *= k;
     }
-    for (let i = marks[1]; i < G.shells.length; i++) if (G.shells[i].child) G.shells[i].damage *= k;
-    for (let i = marks[2]; i < G.fields.length; i++) if (G.fields[i].full) continue; else if (!LEGEND_FIELDS[G.fields[i].type] || MINI_FIELDS.has(G.fields[i].type)) G.fields[i].k = k;
-    for (let i = marks[3]; i < G.poisons.length; i++) G.poisons[i].dmg *= k;
+    for (let i = shellAt; i < G.shells.length; i++) if (G.shells[i].child) G.shells[i].damage *= k;
+    for (let i = fieldAt; i < G.fields.length; i++) if (G.fields[i].full) continue; else if (!LEGEND_FIELDS[G.fields[i].type] || MINI_FIELDS.has(G.fields[i].type)) G.fields[i].k = k;
+    for (let i = poisonAt; i < G.poisons.length; i++) G.poisons[i].dmg *= k;
   }
   return result;
 }
@@ -672,7 +672,7 @@ function stepShell(s, dt) {
   G.cur = s;
   const ox = s.x, oy = s.y;
   s.vx += G.wind * G.windAccel * dt; s.vy += G.gravity * dt;
-  withProc(s.k || 1, () => runHooks(owner, 'onUpdate', s, dt));
+  if (owner.stats.hooks.onUpdate.length) withProc(s.k || 1, () => runHooks(owner, 'onUpdate', s, dt));
   s.x += s.vx * dt; s.y += s.vy * dt;
   if (!s.child || s.path) { const pa = s.path || (s.path = []); if (pa.length < 2400) pa.push(s.x, s.y); } // 킬캠용 궤적 기록
   s.trailT += dt;
@@ -690,6 +690,7 @@ function stepShell(s, dt) {
 
   for (let i = G.crates.length - 1; i >= 0; i--) {
     const cr = G.crates[i];
+    if (Math.abs(s.x - cr.x) > cr.r + s.r || Math.abs(s.y - cr.y) > cr.r + s.r) continue;
     if (Math.hypot(s.x - cr.x, s.y - cr.y) <= cr.r + s.r) {
       collectCrate(cr, i, owner);
     }
@@ -697,6 +698,7 @@ function stepShell(s, dt) {
   if (G.portals.length === 2 && s.portalCd <= 0) {
     for (let i = 0; i < 2; i++) {
       const pt = G.portals[i];
+      if (Math.abs(s.x - pt.x) > pt.r || Math.abs(s.y - pt.y) > pt.r) continue;
       if (Math.hypot(s.x - pt.x, s.y - pt.y) <= pt.r) {
         const dst = G.portals[1 - i];
         s.x = dst.x; s.y = dst.y; s.portalCd = 0.35;
@@ -792,7 +794,7 @@ function detonate(s, hit) {
   awakenBlast(s);
   runHooks(owner, 'onDetonate', c, owner);
   explode(c, owner);
-  withProc(s.k || 1, () => runHooks(owner, 'onExplode', c));
+  if (owner.stats.hooks.onExplode.length) withProc(s.k || 1, () => runHooks(owner, 'onExplode', c));
   cardImpactFx(s, c);
 }
 function explode(c, attacker) {
@@ -2038,6 +2040,25 @@ function drawHpBar(p, x, y, w, h, color, fromRight) {
   ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.2; rr(x, y, w, h, h / 2); ctx.stroke();
 }
 
+// 장착 카드가 변할 때만 표시 순서와 글자 폭을 다시 계산한다.
+const hudDecks = new WeakMap();
+function hudCards(p, compact) {
+  const cached = hudDecks.get(p);
+  if (cached && cached.compact === compact && cached.cards.length === p.cards.length &&
+      cached.cards.every((id, i) => id === p.cards[i])) return cached.labels;
+  const counts = countCards(p), labels = [];
+  for (const id of CARD_POOL) {
+    const n = counts[id];
+    if (!n) continue;
+    const d = CARD_DEFS[id];
+    const label = compact ? `${n >= MAX_STACK ? '✨' : ''}${d.icon}${n > 1 ? n : ''}`
+      : n >= MAX_STACK ? `✨${d.icon} ${AWAKEN_NAMES[id]}` : `${d.icon} ${d.short}${n > 1 ? ' ×' + n : ''}`;
+    labels.push({ id, d, label, w: ctx.measureText(label).width + (compact ? 10 : 16) });
+  }
+  hudDecks.set(p, { compact, cards: p.cards.slice(), labels });
+  return labels;
+}
+
 function drawHUD() {
   G.chipRects.length = 0; // 카드 칸 위치 (말풍선용)
   if (IS_TOUCH) { drawMobileHUD(); return; }
@@ -2077,13 +2098,9 @@ function drawHUD() {
         ctx.fillText(statusTxt, x0 + 305, 76);
       }
 
-      const counts = countCards(p);
       let cx = x0, cy = 84;
       ctx.font = `13px ${FONT}`;
-      for (const id of CARD_POOL) {
-        if (!counts[id]) continue;
-        const d = CARD_DEFS[id], label = counts[id] >= MAX_STACK ? `✨${d.icon} ${AWAKEN_NAMES[id]}` : `${d.icon} ${d.short}${counts[id] > 1 ? ' ×' + counts[id] : ''}`;
-        const w = ctx.measureText(label).width + 16;
+      for (const {id,d,label,w} of hudCards(p, false)) {
         if (cx + w > x0 + pw) { cx = x0; cy += 24; }
         G.chipRects.push({ x: cx, y: cy, w, h: 21, pid: i, id });
         ctx.fillStyle = 'rgba(0,0,0,0.55)'; rr(cx, cy, w, 21, 10.5); ctx.fill();
@@ -2121,14 +2138,9 @@ function drawHUD() {
       ctx.fillText(p.alive ? `${Math.ceil(hp)} / ${p.roundMaxHp}` : '👻 유령', x0 + pw / 2, 44);
 
       // 카드 아이콘 요약
-      const counts = countCards(p);
       let cx = x0;
       ctx.font = `12px ${FONT}`;
-      for (const id of CARD_POOL) {
-        if (!counts[id]) continue;
-        const d = CARD_DEFS[id];
-        const label = `${counts[id] >= MAX_STACK ? '✨' : ''}${d.icon}${counts[id] > 1 ? counts[id] : ''}`;
-        const w = ctx.measureText(label).width + 10;
+      for (const {id,d,label,w} of hudCards(p, true)) {
         if (cx + w > x0 + pw) break;
         G.chipRects.push({ x: cx, y: 54, w, h: 20, pid: i, id });
         ctx.fillStyle = 'rgba(0,0,0,0.6)'; rr(cx, 54, w, 20, 8); ctx.fill();
@@ -2317,6 +2329,8 @@ function getCardFace(id, have) {
     x.fillStyle = '#14001f'; roundPath(x, 36, CARD_H - 98, CARD_W - 72, 32, 16); x.fill();
     x.font = `900 16px ${FONT}`; x.fillStyle = '#ffea00'; x.fillText(star ? '★★★ 3성 완성! ★★★' : '✨ Lv.3 MAX 각성! ✨', mid, CARD_H - 76);
   }
+  // 로비에 오래 머물러도 카드 원본 캔버스가 계속 쌓이지 않게 한다.
+  if (faceCache.size >= 40) faceCache.delete(faceCache.keys().next().value);
   faceCache.set(key, cv);
   return cv;
 }

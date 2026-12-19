@@ -3,7 +3,13 @@
 // 화면 연출만 관리한다. 매치 상태와 시뮬레이션 시간은 변경하지 않는다.
 const reduceMenuMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const menuMotion = () => !fxOff() && !reduceMenuMotion.matches;
-const menuDecor = () => menuMotion() && fxLv >= 2;
+// 메뉴의 포격과 카드 교체는 낮음에서도 유지한다.
+// 사용자가 직접 높음을 선택하면 기기의 기본 동작 줄이기보다 우선한다.
+let choseFullMenuFX = false;
+try { choseFullMenuFX = localStorage.getItem(FX_KEY) === '3'; } catch {}
+const menuScenes = () => menuMotion() || (fxLv === 3 && choseFullMenuFX);
+const menuDecor = () => menuScenes() && fxLv >= 2;
+const menuFull = () => menuScenes() && fxLv === 3;
 function syncMenuFX() {
   document.body.dataset.menuFx = menuMotion() ? String(fxLv) : '0';
 }
@@ -78,3 +84,45 @@ document.addEventListener("DOMContentLoaded", () => {
     }).observe(node,{childList:true,subtree:true,characterData:true});
   }
 });
+
+// 메뉴 전용 비행 연출. 로고와 버튼 뒤를 지나가며 전투 난수는 사용하지 않는다.
+function drawMenuFlyby(winter, x) {
+  const t = G.time;
+  if (x > W + 350) return;
+  const y = 275 + 7*Math.sin(t*3);
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(.07*Math.cos(t*3));
+  if (winter) {
+    for (let i=0;i<22;i++) {
+      const f=(t*1.1+i/22)%1;
+      ctx.globalAlpha=1-f;
+      ctx.fillStyle=i%2?'#fff3a4':'#fffbf0';
+      starShape(-96-f*240,12+Math.sin(i*17+t*4)*(5+f*25),2+3*(1-f),t+i);
+    }
+    ctx.globalAlpha=1;
+    ctx.scale(.61,.61);
+    drawSleigh(t);
+  } else {
+    for (const side of [-1,1]) drawJetShape(-112,side*25,1,.45);
+    drawJetShape(0,0,1,.87);
+  }
+  ctx.restore();
+}
+
+// 메뉴 카드의 순서만 섞는다. 같은 묶음에 중복되지 않도록 세 장씩 고른다.
+let showcaseDeck = [], showcaseStep = -1;
+function showcaseCards(step) {
+  if (step !== showcaseStep) {
+    const pool = codexList();
+    const next = [];
+    for (let i=0;i<3;i++) {
+      const index = Math.floor(hash01(step*3+i+421)*pool.length);
+      next.push(pool[index]);
+      pool[index]=pool.pop();
+    }
+    showcaseDeck = [next,showcaseDeck[0] || next];
+    showcaseStep = step;
+  }
+  return showcaseDeck;
+}

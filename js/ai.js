@@ -13,8 +13,17 @@ const isAi = p => aiOn() && p.id === AI_ID;
 // 지금 이 기기의 사람이 카드를 고를 차례인지
 const humanCanPick = () => Net.active ? G.cardLoser === Net.myId : !(aiOn() && G.cardLoser === AI_ID);
 
+// 같은 프레임의 후보들이 공유하는 빈 하늘의 경계. 화면 아래쪽으로 y가 증가한다.
+function botClearSky(p, target) {
+  const r = 4 * p.stats.shellSize;
+  let limit = Math.min(H, p.y - 30*p.stats.tankScale - r, target.y - 30*target.stats.tankScale - r);
+  for (const b of G.barrels) limit = Math.min(limit, b.y - 30 - r);
+  for (let x=0; x<WW; x++) if (Terrain.top[x] < limit) limit = Terrain.top[x];
+  return limit - 1;
+}
+
 // 포탄 궤적을 미리 계산해서 목표와 얼마나 가까이 떨어지는지 점수화 (작을수록 좋음)
-function simulateShot(p, target, angle, power) {
+function simulateShot(p, target, angle, power, clearSky = -Infinity) {
   const st = p.stats, a = angle * Math.PI / 180;
   const saved = p.angle;
   p.angle = angle;
@@ -24,15 +33,17 @@ function simulateShot(p, target, angle, power) {
   let x = m.x, y = m.y, vx = Math.cos(a) * sp, vy = -Math.sin(a) * sp;
   const tx = target.x, ty = target.y - 14 * target.stats.tankScale;
   const r = 4 * st.shellSize;
-  const steps = Math.ceil(600 * mapSpeed());
+  const steps = Math.ceil(600 * mapSpeed()), arena = arenaOn();
   for (let i = 0; i < steps; i++) {
     vx += G.wind * G.windAccel * dt; vy += G.gravity * dt;
     const ox = x, oy = y;
     x += vx * dt; y += vy * dt;
-    if (arenaOn()) {
+    if (arena) {
       if (y <= ARENA_CEIL && vy < 0 && oy > ARENA_CEIL) { vy = -vy * 0.85; y = ARENA_CEIL + 1; }
       if (x < 0 || x >= WW) { vx = -vx * 0.92; x = clamp(x, 1, WW - 1); }
     }
+    // 양 끝이 모두 안전한 구간에 있을 때만 중간점 검사 생략. 이동 계산은 동일하다.
+    if (oy < clearSky && y < clearSky && ox >= 1 && ox < WW-1 && x >= 1 && x < WW-1) continue;
     const n = Math.max(1, Math.ceil(Math.hypot(x - ox, y - oy) / 7));
     for (let k = 1; k <= n; k++) {
       const px = ox + (x - ox) * k / n, py = oy + (y - oy) * k / n;
@@ -87,9 +98,10 @@ function updateBot(p, dt) {
   if (b.phase === 'solve') {
     // 렉이 없도록 여러 프레임에 나눠 계산
     const end = Math.min(b.jobs.length, b.next + 110);
+    const clearSky = botClearSky(p, target);
     for (; b.next < end; b.next++) {
       const [angle, power] = b.jobs[b.next];
-      const score = simulateShot(p, target, angle, power);
+      const score = simulateShot(p, target, angle, power, clearSky);
       if (score < b.best.score) b.best = { score, angle, power };
     }
     if (b.next < b.jobs.length) return;
