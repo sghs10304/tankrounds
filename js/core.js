@@ -254,24 +254,37 @@ const Terrain = {
   },
   // 구덩이 그림은 모아뒀다가 한 번에 그린다 (판정용 mask는 즉시 갱신되므로 결과는 동일, 폭발이 몰릴 때만 빨라짐)
   cuts: [],
+  airTop: 0, // 이 높이보다 위는 항상 빈 공간 (지형이 깎여도 보수적으로 유지)
   flushCuts() {
     const cuts = this.cuts;
     if (!cuts.length) return;
     const c = this.c, yLim = H - BEDROCK;
-    let x0 = WW, x1 = 0;
-    c.save();
-    c.beginPath(); c.rect(0, 0, WW, yLim); c.clip();
-    c.globalCompositeOperation = 'destination-out';
-    c.fillStyle = '#000';
-    c.beginPath();
-    for (const k of cuts) { c.moveTo(k.cx + k.r, k.cy); c.arc(k.cx, k.cy, k.r, 0, TAU); x0 = Math.min(x0, k.x0); x1 = Math.max(x1, k.x1); }
-    c.fill();
-    c.restore();
+    let x0 = WW, x1 = 0, y0 = H, y1 = 0;
+    for (const k of cuts) {
+      x0 = Math.min(x0, k.x0); x1 = Math.max(x1, k.x1);
+      y0 = Math.min(y0, Math.floor(k.cy - k.r)); y1 = Math.max(y1, Math.ceil(k.cy + k.r));
+    }
+    // 각 구덩이의 모양·합성 방식은 유지하되 해당 영역만 합성한다.
+    // 가장자리 안티앨리어싱을 위해 2px 여유를 두고 기반암은 이전처럼 보호.
+    const left = Math.max(0, x0 - 2), right = Math.min(WW, x1 + 3);
+    const top = Math.max(0, y0 - 2), bottom = Math.min(yLim, y1 + 3);
+    if (right > left && bottom > top) {
+      c.save();
+      c.beginPath(); c.rect(left, top, right - left, bottom - top); c.clip();
+      c.globalCompositeOperation = 'destination-out';
+      c.fillStyle = '#000';
+      c.beginPath();
+      for (const k of cuts) { c.moveTo(k.cx + k.r, k.cy); c.arc(k.cx, k.cy, k.r, 0, TAU); }
+      c.fill();
+      c.restore();
+    }
     cuts.length = 0;
-    this.applySteel(x0, x1);
+    // mask는 carve에서 이미 즉시 복원했다. 여기서는 철판 그림만 복원한다.
+    for (const b of this.steel) if (!(b.x > x1 || b.x + b.w < x0)) drawSteelBlock(c, b);
   },
   resize(w) {
     this.cuts.length = 0;
+    this.airTop = 0;
     this.top = new Float32Array(w);
     this.mask = new Uint8Array(w * H);
     if (this.cv) { this.cv.width = w; this.cv.height = H; }
@@ -341,7 +354,9 @@ const Terrain = {
     c.fillStyle = '#3a3e50'; c.fillRect(0, H - BEDROCK, WW, 3);
     this.applySteel();
     // 원래 표면보다 위에 걸친 철판만 높이를 바꾼다.
+    this.airTop = high;
     for (const b of this.steel) {
+      this.airTop = Math.min(this.airTop, b.y);
       for (let x = b.x; x < b.x + b.w; x++) this.top[x] = Math.min(this.top[x], b.y);
     }
   },
@@ -377,14 +392,23 @@ const Terrain = {
     const x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(WW - 1, Math.ceil(cx + r));
     const y0 = Math.max(0, Math.floor(cy - r)), y1 = Math.min(yLim - 1, Math.ceil(cy + r));
     const r2 = r * r;
-    for (let y = y0; y <= y1; y++) {
+    // mask에서 모든 열의 지표면보다 위는 확실히 빈 공간이다.
+    // 공중 폭발이나 지표면 폭발의 위쪽 절반은 0을 다시 기록할 필요가 없다.
+    let firstSolid = H;
+    for (let x = x0; x <= x1; x++) firstSolid = Math.min(firstSolid, this.top[x]);
+    for (let y = Math.max(y0, firstSolid); y <= y1; y++) {
       const dy = y - cy, rd = Math.sqrt(Math.max(0, r2 - dy * dy));
       const xa = Math.max(x0, Math.ceil(cx - rd)), xb = Math.min(x1, Math.floor(cx + rd));
       const row = y * WW;
       if (xa <= xb) this.mask.fill(0, row + xa, row + xb + 1);
     }
     this.cuts.push({ cx, cy, r, x0, x1 });
-    this.applySteel(x0, x1, false);
+    for (const b of this.steel) {
+      const left = Math.max(x0, b.x), right = Math.min(x1 + 1, b.x + b.w);
+      const top = Math.max(y0, b.y), bottom = Math.min(y1 + 1, b.y + b.h, H);
+      if (left >= right) continue;
+      for (let y = top; y < bottom; y++) this.mask.fill(1, y * WW + left, y * WW + right);
+    }
     // 지하의 빈 공간은 mask에 남겨 두고, 사라진 지표면만 다시 찾는다.
     for (let x = x0; x <= x1; x++) {
       let y = this.top[x];
@@ -407,6 +431,7 @@ const Terrain = {
       const yTop = Math.max(0, Math.floor(base - h));
       const yBot = Math.min(yLim - 1, Math.ceil(Math.max(base, this.top[x])));
       if (yBot < yTop) continue;
+      this.airTop = Math.min(this.airTop, yTop);
       for (let y = yTop; y <= yBot; y++) this.mask[y * WW + x] = 1;
       c.globalCompositeOperation = 'source-over';
       c.drawImage(this.dirt, x, yTop, 1, yBot - yTop + 1, x, yTop, 1, yBot - yTop + 1);

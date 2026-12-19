@@ -357,13 +357,21 @@ function showBanner(text, sub, color, dur = 1.7) { G.banner = { text, sub, color
 const getDirtColors = () => (BIOME_DEFS[G.biome] || BIOME_DEFS.grass).debris;
 const FIRE_COLORS = ['#ffd54f', '#ff9800', '#ff5722', '#ffffff'];
 
-function addParticle(o) {
-  if (fxLv === 0) return; // 이펙트 꺼짐: 장식 입자는 아예 만들지 않음
-  if (G.particles.length > 450) G.particles.splice(0, 40);
-  o.max = o.life; G.particles.push(o);
-}
+// 입자 수, 제거 순서와 속성은 유지하고 사라진 객체의 저장 공간만 재사용한다.
+const particlePool = [];
 function P(x, y, vx, vy, o) {
-  addParticle(Object.assign({ x, y, vx, vy, life: 1, size: 3, color: '#fff', grav: 1, ground: false, kind: 'dot', grow: 0, drag: 0 }, o));
+  if (fxLv === 0) return;
+  const ps = G.particles;
+  if (ps.length > 450) {
+    for (let i = 0; i < 40; i++) particlePool.push(ps[i]);
+    ps.copyWithin(0, 40); ps.length -= 40;
+  }
+  const p = particlePool.pop() || {};
+  p.x = x; p.y = y; p.vx = vx; p.vy = vy;
+  p.life = p.max = o.life ?? 1; p.size = o.size ?? 3; p.color = o.color ?? '#fff';
+  p.grav = o.grav ?? 1; p.ground = o.ground ?? false; p.kind = o.kind ?? 'dot';
+  p.grow = o.grow ?? 0; p.drag = o.drag ?? 0; p.ch = o.ch;
+  ps.push(p);
 }
 function burst(x, y, n, o) {
   const { colors, speed = 300, life = 0.8, size = 3, grav = 1, spread = TAU, dir = -Math.PI / 2, ground = false, kind = 'dot', grow = 0, drag = 0 } = o;
@@ -394,7 +402,7 @@ function updateParticles(dt) {
   for (let i = ps.length - 1; i >= 0; i--) {
     const p = ps[i];
     p.life -= dt;
-    if (p.life <= 0) { ps[i] = ps[ps.length - 1]; ps.pop(); continue; }
+    if (p.life <= 0) { ps[i] = ps[ps.length - 1]; ps.pop(); if (particlePool.length < 451) particlePool.push(p); continue; }
     p.vy += G.gravity * p.grav * dt;
     if (p.drag) { const f = Math.exp(-p.drag * dt); p.vx *= f; p.vy *= f; }
     if (p.kind === 'smoke' || p.kind === 'dust') p.vx += G.wind * 5 * dt;
@@ -711,6 +719,29 @@ function stepShell(s, dt) {
   }
 
   const dx = s.x - ox, dy = s.y - oy, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 3));
+  // 구간 전체에 지형·탱크·드럼통이 없음을 확인한 경우에만 중간점 충돌 검사를 생략한다.
+  // 위성/아레나/벽은 기존 검사로 보내고, 마지막 좌표의 연산 순서도 동일하게 유지한다.
+  if (n >= 3 && !arenaOn() && (!s.lead || s.child || s.ghost || !satelliteActive())) {
+    const left = Math.min(ox, s.x) - 1e-7, right = Math.max(ox, s.x) + 1e-7;
+    const top = Math.min(oy, s.y) - 1e-7, bottom = Math.max(oy, s.y) + 1e-7;
+    if (left > 0 && right < WW && bottom < Terrain.airTop) {
+      let clear = true;
+      for (const p of players) {
+        if (!p.alive || (p === owner && s.age < 0.25)) continue;
+        const scale = p.stats.tankScale, half = 21 * scale;
+        if (right >= p.x - half - s.r && left <= p.x + half + s.r &&
+            bottom >= p.y - 30 * scale - s.r && top <= p.y + 3) { clear = false; break; }
+      }
+      if (clear) for (const b of G.barrels) {
+        if (b.fuse === 0 && right >= b.x - 12 - s.r && left <= b.x + 12 + s.r &&
+            bottom >= b.y - 30 - s.r && top <= b.y + s.r) { clear = false; break; }
+      }
+      if (clear) {
+        s.x = ox + dx * n / n; s.y = oy + dy * n / n;
+        return !(s.x < -250 || s.x > WW + 250 || s.y > H + 250 || s.age > 22);
+      }
+    }
+  }
   for (let k = 1; k <= n; k++) {
     const px = ox + dx * k / n, py = oy + dy * k / n;
     s.x = px; s.y = py;
@@ -1898,8 +1929,16 @@ function drawShell(s) {
 }
 
 // 배경과 날씨는 화면 기준, 나머지는 카메라를 적용한 월드 기준
-function drawParticleList(particles) {
+function drawParticleList(particles, bounds = null) {
   for (const p of particles) {
+    if (bounds && p.kind !== 'emoji') {
+      // 불꽃의 꼬리와 안티앨리어싱까지 포함한 넉넉한 경계. 화면에 닿는 것은 모두 그린다.
+      const tailX = p.kind === 'spark' ? p.x - p.vx * 0.04 : p.x;
+      const tailY = p.kind === 'spark' ? p.y - p.vy * 0.04 : p.y;
+      const pad = p.size * 2 + bounds.pad;
+      if (Math.max(p.x, tailX) + pad < bounds.left || Math.min(p.x, tailX) - pad > bounds.right ||
+          Math.max(p.y, tailY) + pad < bounds.top || Math.min(p.y, tailY) - pad > bounds.bottom) continue;
+    }
     const k = clamp(p.life / p.max, 0, 1);
     if (p.kind === 'spark') {
       ctx.globalAlpha = k; ctx.strokeStyle = p.color; ctx.lineWidth = p.size;
@@ -1937,6 +1976,10 @@ function drawWorld() {
   drawDoomClock();
   ctx.save();
   applyCamera();
+  // 카메라뿐 아니라 화면 흔들림까지 포함한 실제 화면 영역.
+  const matrix = ctx.getTransform();
+  const bounds = { left: -matrix.e / matrix.a, right: (W - matrix.e) / matrix.a,
+    top: -matrix.f / matrix.d, bottom: (H - matrix.f) / matrix.d, pad: 3 / Math.min(matrix.a, matrix.d) };
   ctx.strokeStyle = 'rgba(255,255,255,0.13)'; ctx.lineWidth = 1.5;
   ctx.beginPath();
   for (const s of G.streaks) { ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + Math.sign(G.wind || 1) * s.l, s.y); }
@@ -1960,7 +2003,13 @@ function drawWorld() {
     if (G.ghost) { if (isMyTurnControl(p)) drawGhostHUD(p); }
     else if (p && p.alive) { drawProtractorHUD(p); drawPerfectGauge(p); }
   }
-  for (const s of G.shells) { drawAwakenAura(s); drawShell(s); }
+  for (const s of G.shells) {
+    // 화면 밖 오라/일반 자탄만 건너뛴다. 특수 대형 아이콘은 기존대로 렌더링.
+    const pad = Math.max((s.r + 3) * 3.84, 45 + s.r * 1.4) + bounds.pad;
+    const outside = s.x + pad < bounds.left || s.x - pad > bounds.right || s.y + pad < bounds.top || s.y - pad > bounds.bottom;
+    if (!outside) drawAwakenAura(s);
+    if (!outside || !s.child || s.icon || s.sawing || s.drilling) drawShell(s);
+  }
   drawChatBubbles();
 
   for (const l of G.lightnings) {
@@ -1988,7 +2037,7 @@ function drawWorld() {
   }
   ctx.globalCompositeOperation = 'source-over';
 
-  drawParticleList(G.particles);
+  drawParticleList(G.particles, bounds);
   ctx.textAlign = 'center'; ctx.font = `bold ${Math.round(24 * textBoost())}px ${FONT}`;
   for (const f of G.floaters) {
     ctx.globalAlpha = 1 - (f.t / f.life) ** 2; ctx.fillStyle = '#000'; ctx.fillText(f.text, f.x + 1, f.y + 1);
