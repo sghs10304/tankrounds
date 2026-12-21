@@ -35,7 +35,7 @@
 ## 작업 절차
 1. 코드 수정 → `node --check js/<수정한 파일>.js`
 2. 테스트: `tools/README.md` 참고 (`smoke`, `determinism`, `shot`, `exp`). 그리기 변경은 **스크린샷을 직접 보고** 확인한다.
-3. `js/patchnotes.js`에 항목 추가(+ 필요하면 `APP_VERSION`), `index.html`의 캐시 버스터 일괄 증가: `sed -i 's/?v=OLD/?v=NEW/g' index.html` (현재 `?v=87`).
+3. `js/patchnotes.js`에 항목 추가(+ 필요하면 `APP_VERSION`), `index.html`의 캐시 버스터 일괄 증가: `sed -i 's/?v=OLD/?v=NEW/g' index.html` (현재 `?v=118`).
 4. 매 릴리스마다 `node tools/release.js`를 실행하고 생성된 `latest.json`도 함께 커밋한다. 온라인 입장과 업데이트 안내가 이 파일의 버전과 캐시 번호를 확인한다.
 5. 커밋 후 `main`에 푸시. 사용자에게는 무엇이 바뀌었고 **데미지/판정이 바뀌었는지**, 어디까지 검증했는지(헤드리스 스크린샷뿐인지, 실기기 확인 여부)를 짧게 알린다.
 

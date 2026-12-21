@@ -53,6 +53,7 @@ function setState(s) {
   G.state = s; G.stateT = 0;
   if (changed) trackState(s);
   if (changed && typeof GameUpdate !== 'undefined') GameUpdate.onState(s);
+  if (changed && typeof RushPromo !== 'undefined') RushPromo.onState(s);
   if (changed) document.getElementById("urgent-notice")?.classList.toggle("in-battle", s === "aiming" || s === "resolving");
   if (changed && (s === 'roundEnd' || s === 'matchOver' || s === 'title')) for (const p of players) returnLoans(p);
   if (changed && s === 'title') { syncCards(); G.exp = null; closeExp(); }
